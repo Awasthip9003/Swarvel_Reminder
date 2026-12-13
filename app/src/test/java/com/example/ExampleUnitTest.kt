@@ -5,6 +5,7 @@ import com.example.data.AppLanguage
 import com.example.data.SyncSettings
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
+import com.example.data.TaskRepository
 import com.example.network.SheetGetResponse
 import com.example.network.SheetTaskDto
 import com.example.news.DailyNewsRssParser
@@ -382,5 +383,228 @@ class ExampleUnitTest {
     assertTrue(feed.births.first().isIndiaRelevant)
     assertEquals(OnThisDayType.BIRTH, feed.births.first().type)
     assertEquals(OnThisDayType.DEATH, feed.deaths.first().type)
+  }
+
+  @Test
+  fun parseGoogleTranslatePayload_extractsJoinedTranslatedSegments() {
+    val samplePayload =
+      """
+      [
+        [
+          ["#0# रजनीकांत — ", "#0# Rajinikanth — ", null, null, 10],
+          ["भारतीय अभिनेते", "Indian actor", null, null, 10]
+        ],
+        null,
+        "en"
+      ]
+      """.trimIndent()
+    val decoded = NewsAndHistoryRepository.parseGoogleTranslatePayload(samplePayload)
+    assertEquals("#0# रजनीकांत — भारतीय अभिनेते", decoded)
+    assertEquals("", NewsAndHistoryRepository.parseGoogleTranslatePayload(""))
+  }
+
+  @Test
+  fun appStrings_allLanguagesExposeVoiceStopAndInternetSyncStrings() {
+    val mr = com.example.ui.AppStrings.forLanguage(AppLanguage.MARATHI)
+    val hi = com.example.ui.AppStrings.forLanguage(AppLanguage.HINDI)
+    val en = com.example.ui.AppStrings.forLanguage(AppLanguage.ENGLISH)
+
+    assertEquals("थांबवा", mr.stopVoiceBtn)
+    assertEquals("रोकें", hi.stopVoiceBtn)
+    assertEquals("Stop", en.stopVoiceBtn)
+
+    assertTrue(mr.internetSyncTitle.isNotBlank())
+    assertTrue(hi.internetSyncTitle.isNotBlank())
+    assertTrue(en.internetSyncTitle.isNotBlank())
+    assertTrue(mr.statusOnlineSynced("10:00 AM").contains("10:00 AM"))
+  }
+
+  @Test
+  fun dailyNewsRssParser_sortsLatestNewsFirst() {
+    val xml =
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0">
+        <channel>
+          <item>
+            <title>Older Morning Story - BBC</title>
+            <link>https://example.com/old</link>
+            <pubDate>Sun, 13 Dec 2026 06:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Breaking Latest Update - Lokmat</title>
+            <link>https://example.com/latest</link>
+            <pubDate>Sun, 13 Dec 2026 14:45:00 GMT</pubDate>
+          </item>
+        </channel>
+      </rss>
+      """.trimIndent()
+    val parsed = DailyNewsRssParser.parse(xml, maxItems = 10)
+    assertEquals(2, parsed.size)
+    assertEquals("Breaking Latest Update", parsed[0].title)
+    assertEquals("Older Morning Story", parsed[1].title)
+    assertTrue(parsed[0].publishedAtMillis > parsed[1].publishedAtMillis)
+  }
+
+  @Test
+  fun dailyNewsRssParser_undatedItemNeverOutranksTimestampedLatestNews() {
+    val xml =
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0">
+        <channel>
+          <item>
+            <title>Undated Evergreen Feature - Portal</title>
+            <link>https://example.com/undated</link>
+            <pubDate></pubDate>
+          </item>
+          <item>
+            <title>Actual Breaking News - Lokmat</title>
+            <link>https://example.com/breaking</link>
+            <pubDate>Sun, 13 Dec 2026 09:15:00 GMT</pubDate>
+          </item>
+        </channel>
+      </rss>
+      """.trimIndent()
+    val parsed = DailyNewsRssParser.parse(xml, maxItems = 10)
+    assertEquals(2, parsed.size)
+    assertEquals("Actual Breaking News", parsed[0].title)
+    assertEquals("Undated Evergreen Feature", parsed[1].title)
+    assertEquals(0L, parsed[1].publishedAtMillis)
+  }
+
+  @Test
+  fun appStrings_allLanguagesExposeHistoryAndSearchStrings() {
+    val langs = listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)
+    for (lang in langs) {
+      val s = com.example.ui.AppStrings.forLanguage(lang)
+      assertTrue(s.completedHistoryBanner("औषध").contains("औषध"))
+      assertTrue(s.historySummaryStats(3, 1).contains("3"))
+      assertTrue(s.searchHistoryMatches.isNotBlank())
+    }
+  }
+
+  @Test
+  fun hinduPanchang_dec13_2026_matchesActualDateVaarTithiNakshatraAcrossTimezones() {
+    val originalTz = TimeZone.getDefault()
+    try {
+      for (tzId in listOf("America/Los_Angeles", "UTC", "Asia/Kolkata")) {
+        val tz = TimeZone.getTimeZone(tzId)
+        TimeZone.setDefault(tz)
+        val cal =
+          Calendar.getInstance(tz).apply {
+            set(2026, Calendar.DECEMBER, 13, 18, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+          }
+        val info = HinduPanchangEngine.forMillis(cal.timeInMillis, AppLanguage.MARATHI)
+        val outCal = Calendar.getInstance(tz).apply { timeInMillis = info.dateMillis }
+        assertEquals("Year mismatch in $tzId", 2026, outCal.get(Calendar.YEAR))
+        assertEquals("Month mismatch in $tzId", Calendar.DECEMBER, outCal.get(Calendar.MONTH))
+        assertEquals("Day mismatch in $tzId", 13, outCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals("Vaar mismatch in $tzId", "रविवार", info.vaarName)
+        assertEquals("मार्गशीर्ष", info.masaName)
+        assertEquals("शुक्ल", info.pakshaName)
+        assertEquals("चतुर्थी", info.tithiName)
+        assertEquals("श्रवण", info.nakshatraName)
+      }
+    } finally {
+      TimeZone.setDefault(originalTz)
+    }
+  }
+
+  @Test
+  fun hinduPanchang_may2026_detectsAdhikaJyeshtha() {
+    val may20 =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.MAY, 20, 8, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val info = HinduPanchangEngine.forMillis(may20, AppLanguage.MARATHI)
+    assertTrue(info.isAdhikaMasa)
+    assertEquals("अधिक ज्येष्ठ", info.masaName)
+  }
+
+  @Test
+  fun rashiBhavishya_consecutiveDaysWithSameMoonSign_producesFreshDailyInsights() {
+    val dec13 =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 13, 8, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val dec14 =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 14, 8, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+
+    for (rashiIdx in 0 until 12) {
+      val f1 = RashiBhavishyaEngine.forecastFor(dec13, rashiIdx, AppLanguage.MARATHI)
+      val f2 = RashiBhavishyaEngine.forecastFor(dec14, rashiIdx, AppLanguage.MARATHI)
+      assertNotEquals(
+        "Rashi $rashiIdx headline should update daily",
+        f1.headline,
+        f2.headline,
+      )
+    }
+  }
+
+  @Test
+  fun syncSettings_isMorningSyncNeededForToday_checksFiveAmCutoff() {
+    val todayAt6Am =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 13, 6, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val todayAt535Am =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 13, 5, 35, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val yesterdayAt6Am = todayAt6Am - 24L * 60L * 60L * 1000L
+
+    assertTrue(
+      SyncSettings(internetAutoSyncAllowed = true, lastMorningSyncMillis = 0L)
+        .isMorningSyncNeededForToday(todayAt6Am)
+    )
+    assertTrue(
+      SyncSettings(internetAutoSyncAllowed = true, lastMorningSyncMillis = yesterdayAt6Am)
+        .isMorningSyncNeededForToday(todayAt6Am)
+    )
+    assertFalse(
+      SyncSettings(internetAutoSyncAllowed = true, lastMorningSyncMillis = todayAt535Am)
+        .isMorningSyncNeededForToday(todayAt6Am)
+    )
+    assertFalse(
+      SyncSettings(internetAutoSyncAllowed = false, lastMorningSyncMillis = 0L)
+        .isMorningSyncNeededForToday(todayAt6Am)
+    )
+  }
+
+  @Test
+  fun taskRepository_computeInitialDelayToMorningMillis_targetsNextMorningFiveThirty() {
+    val beforeFiveThirty =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 13, 4, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val delayBefore = TaskRepository.computeInitialDelayToMorningMillis(beforeFiveThirty, 5, 30)
+    assertEquals(90L * 60_000L, delayBefore)
+
+    val afterFiveThirty =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 13, 8, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val delayAfter = TaskRepository.computeInitialDelayToMorningMillis(afterFiveThirty, 5, 30)
+    assertTrue(delayAfter in (21L * 3_600_000L)..(22L * 3_600_000L))
+  }
+
+  @Test
+  fun appStrings_allLanguagesExposeRashiDailyUpdatedLabel() {
+    for (lang in listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)) {
+      val s = com.example.ui.AppStrings.forLanguage(lang)
+      assertTrue(s.rashiDailyUpdatedLabel("13 Dec").contains("13 Dec"))
+      assertTrue(s.internetAutoSyncToggleDesc.contains("5:30") || s.internetAutoSyncToggleDesc.contains("५:३०"))
+    }
   }
 }

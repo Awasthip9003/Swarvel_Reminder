@@ -21,7 +21,7 @@ class AppContainer(context: Application) {
   private val database = AppDatabase.getInstance(context)
   val settingsPreferences = SettingsPreferences(context)
   val googleSheetApi = GoogleSheetApi()
-  val newsRepository = NewsAndHistoryRepository()
+  val newsRepository = NewsAndHistoryRepository(cacheDir = context.filesDir)
   val alarmScheduler = AlarmScheduler(context)
   val taskRepository =
     TaskRepository(
@@ -42,7 +42,13 @@ class SmaranApp : Application(), Configuration.Provider {
   override val workManagerConfiguration: Configuration
     get() =
       Configuration.Builder()
-        .setWorkerFactory(SmaranWorkerFactory(container.taskRepository))
+        .setWorkerFactory(
+          SmaranWorkerFactory(
+            repository = container.taskRepository,
+            newsRepository = container.newsRepository,
+            settingsPreferences = container.settingsPreferences,
+          )
+        )
         .build()
 
   override fun onCreate() {

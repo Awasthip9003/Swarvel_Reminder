@@ -93,10 +93,12 @@ fun WeekCalendarStrip(
   selectedDayKey: Long?,
   language: AppLanguage,
   strings: UiStrings,
+  nowMillis: Long = System.currentTimeMillis(),
   onSelectDay: (Long?) -> Unit,
 ) {
+  val todayStart = startOfDayMillis(nowMillis)
   val dayItems =
-    remember(tasks, language) {
+    remember(tasks, language, todayStart) {
       val locale =
         when (language) {
           AppLanguage.MARATHI -> Locale("mr", "IN")
@@ -105,7 +107,6 @@ fun WeekCalendarStrip(
         }
       val dayFmt = SimpleDateFormat("EEE", locale)
       val numFmt = SimpleDateFormat("d", Locale.getDefault())
-      val todayStart = startOfDayMillis(System.currentTimeMillis())
       val taskDayKeys = tasks.map { startOfDayMillis(it.triggerAtMillis) }.toSet()
 
       (-3..3).map { offset ->

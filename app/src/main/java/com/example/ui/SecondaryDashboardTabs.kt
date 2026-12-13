@@ -39,12 +39,15 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
 import com.example.panchang.RashiBhavishyaEngine
 import java.util.Calendar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -115,7 +118,7 @@ fun CalendarTabContent(
           (selectedDayKey == null || startOfDayMillis(task.triggerAtMillis) == selectedDayKey)
       }
     }
-  val now = System.currentTimeMillis()
+  val now = uiState.currentTimeMillis
   val tomorrowStart = startOfDayMillis(now) + 24 * 60 * 60_000L
 
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -130,6 +133,7 @@ fun CalendarTabContent(
           selectedDayKey = selectedDayKey,
           language = uiState.syncSettings.language,
           strings = strings,
+          nowMillis = now,
           onSelectDay = { selectedDayKey = it },
         )
       }
@@ -231,6 +235,7 @@ fun CalendarTabContent(
           strings = strings,
           morningHour = uiState.syncSettings.morningPanchangHour,
           morningMinute = uiState.syncSettings.morningPanchangMinute,
+          nowMillis = now,
           onListenPanchang = onListenPanchang,
           onAddReminderForFestival = onAddFestivalReminder,
         )
@@ -252,7 +257,9 @@ fun HistoryTabContent(
         .filter { it.isCompleted || it.isSkipped }
         .sortedByDescending { it.updatedAtMillis }
     }
-  val dateFmt = remember { SimpleDateFormat("dd MMM • h:mm a", Locale.getDefault()) }
+  val completedHistoryCount = remember(historyTasks) { historyTasks.count { it.isCompleted } }
+  val skippedHistoryCount = remember(historyTasks) { historyTasks.count { it.isSkipped } }
+  val dateFmt = remember { SimpleDateFormat("dd MMM, yyyy • h:mm a", Locale.getDefault()) }
 
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -260,6 +267,47 @@ fun HistoryTabContent(
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      if (historyTasks.isNotEmpty()) {
+        item(key = "history_summary") {
+          Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth().testTag("history_summary_card"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.History,
+                  contentDescription = strings.navHistory,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(18.dp),
+                )
+                Text(
+                  text = strings.navHistory,
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+              }
+              Text(
+                text = strings.historySummaryStats(completedHistoryCount, skippedHistoryCount),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+          }
+        }
+      }
+
       if (historyTasks.isEmpty()) {
         item(key = "history_empty") {
           Surface(
@@ -348,7 +396,7 @@ fun HistoryTabContent(
                     )
                   }
                   Text(
-                    text = dateFmt.format(Date(task.triggerAtMillis)),
+                    text = dateFmt.format(Date(task.updatedAtMillis)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
@@ -398,6 +446,7 @@ fun MoreTabContent(
   onToggleMorningPanchang: (Boolean) -> Unit,
   onPickMorningPanchangTime: () -> Unit,
   onPreviewMorningPanchang: () -> Unit,
+  onToggleInternetAutoSync: (Boolean) -> Unit = {},
 ) {
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -436,7 +485,10 @@ fun MoreTabContent(
               null
             }
           }
-        val daysUntilBday = remember(settings) { settings.daysUntilBirthday() }
+        val daysUntilBday =
+          remember(settings, uiState.currentTimeMillis) {
+            settings.daysUntilBirthday(uiState.currentTimeMillis)
+          }
 
         Surface(
           shape = RoundedCornerShape(20.dp),
@@ -491,21 +543,21 @@ fun MoreTabContent(
                 Text(
                   text =
                     when {
-                      settings.isBirthdayToday() -> strings.birthdayTodayBadge
+                      settings.isBirthdayToday(uiState.currentTimeMillis) -> strings.birthdayTodayBadge
                       birthDateText != null -> "$birthDateText • ${rashiMeta.symbol} ${rashiMeta.shortName}"
                       else -> "${strings.birthDatePlaceholder} • ${rashiMeta.symbol} ${rashiMeta.shortName}"
                     },
                   style = MaterialTheme.typography.bodySmall,
                   color =
-                    if (settings.isBirthdayToday()) MaterialTheme.colorScheme.primary
+                    if (settings.isBirthdayToday(uiState.currentTimeMillis)) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                   fontWeight =
-                    if (settings.isBirthdayToday()) FontWeight.Bold else FontWeight.Normal,
+                    if (settings.isBirthdayToday(uiState.currentTimeMillis)) FontWeight.Bold else FontWeight.Normal,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
               }
-              if (!settings.isBirthdayToday() && daysUntilBday != null) {
+              if (!settings.isBirthdayToday(uiState.currentTimeMillis) && daysUntilBday != null) {
                 Text(
                   text = strings.birthdayCountdownMsg(daysUntilBday),
                   style = MaterialTheme.typography.labelSmall,
@@ -783,6 +835,76 @@ fun MoreTabContent(
           onPickTime = onPickMorningPanchangTime,
           onPreviewMorningVoice = onPreviewMorningPanchang,
         )
+      }
+
+      // Internet Auto-Sync Permission & Live Status Card
+      item(key = "more_internet_auto_sync") {
+        val syncTimeStr =
+          remember(uiState.lastFullSyncMillis, uiState.syncSettings.language) {
+            if (uiState.lastFullSyncMillis > 0L) {
+              SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(uiState.lastFullSyncMillis))
+            } else {
+              "--"
+            }
+          }
+        Surface(
+          shape = RoundedCornerShape(20.dp),
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+          modifier = Modifier.fillMaxWidth().testTag("internet_auto_sync_card"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier.size(40.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(
+                    Brush.linearGradient(
+                      if (uiState.isOnline) listOf(AmberAccent, CoralAccentStart)
+                      else listOf(HeroStartLight, HeroMidLight)
+                    )
+                  ),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = if (uiState.isOnline) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
+                contentDescription = strings.internetAutoSyncToggle,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                text = strings.internetAutoSyncToggle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text =
+                  if (uiState.isOnline) strings.statusOnlineSynced(syncTimeStr)
+                  else strings.statusOffline,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+              )
+              Text(
+                text = strings.internetAutoSyncToggleDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Switch(
+              checked = uiState.syncSettings.internetAutoSyncAllowed,
+              onCheckedChange = onToggleInternetAutoSync,
+              modifier = Modifier.testTag("internet_auto_sync_switch"),
+            )
+          }
+        }
       }
 
       // Action List Items: Voice Settings, Test Voice, Name, Google Sheets Sync

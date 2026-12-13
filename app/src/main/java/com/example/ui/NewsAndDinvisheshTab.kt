@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +44,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -111,6 +113,10 @@ fun NewsAndDinvisheshTab(
   onAddNewsReminder: (String) -> Unit,
   onShiftOnThisDayDate: (Int) -> Unit,
   onRefreshOnThisDay: () -> Unit,
+  isSpeaking: Boolean = false,
+  onStopSpeaking: () -> Unit = {},
+  isOnline: Boolean = true,
+  currentTimeMillis: Long = System.currentTimeMillis(),
 ) {
   var onThisDayFilter by rememberSaveable { mutableStateOf(OnThisDayFilter.ALL) }
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -205,8 +211,21 @@ fun NewsAndDinvisheshTab(
                   fontWeight = FontWeight.ExtraBold,
                   color = Color.White,
                 )
+                val updatedSubtext =
+                  remember(newsUiState.lastNewsUpdatedMillis, isOnline, language) {
+                    if (!isOnline) {
+                      strings.statusOffline
+                    } else if (newsUiState.lastNewsUpdatedMillis > 0L) {
+                      val t =
+                        SimpleDateFormat("h:mm a", Locale.getDefault())
+                          .format(Date(newsUiState.lastNewsUpdatedMillis))
+                      strings.lastUpdatedLabel(t)
+                    } else {
+                      strings.newsImportantBadge
+                    }
+                  }
                 Text(
-                  text = strings.newsImportantBadge,
+                  text = updatedSubtext,
                   style = MaterialTheme.typography.labelMedium,
                   color = Color.White.copy(alpha = 0.88f),
                 )
@@ -215,7 +234,31 @@ fun NewsAndDinvisheshTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                if (newsUiState.articles.isNotEmpty()) {
+                if (isSpeaking) {
+                  FilledTonalButton(
+                    onClick = onStopSpeaking,
+                    colors =
+                      ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color.White,
+                        contentColor = RubyPrimary,
+                      ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize().testTag("news_stop_voice_btn"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.StopCircle,
+                      contentDescription = strings.stopVoiceBtn,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                      text = strings.stopVoiceBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                    )
+                  }
+                } else if (newsUiState.articles.isNotEmpty()) {
                   FilledTonalButton(
                     onClick = { onListenTopHeadlines(newsUiState.articles) },
                     colors =
@@ -283,10 +326,19 @@ fun NewsAndDinvisheshTab(
             }
           }
           else -> {
+            if (newsUiState.isLoadingNews) {
+              item(key = "news_refreshing_indicator") {
+                LinearProgressIndicator(
+                  modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
             items(newsUiState.articles, key = { "news_${it.id}" }) { article ->
               NewsArticleCard(
                 article = article,
                 strings = strings,
+                currentTimeMillis = currentTimeMillis,
                 onListen = {
                   val speech =
                     if (article.summary.isNotBlank()) "${article.title}. ${article.summary}"
@@ -385,10 +437,11 @@ fun NewsAndDinvisheshTab(
 fun TodayNewsAndHistoryPreviewCard(
   newsUiState: NewsUiState,
   strings: UiStrings,
+  currentTimeMillis: Long = System.currentTimeMillis(),
   onOpenDailyNews: () -> Unit,
   onOpenBirthsDeaths: () -> Unit,
 ) {
-  val topHeadline = newsUiState.articles.firstOrNull()
+  val latestHeadlines = newsUiState.articles.take(2)
   val feed = newsUiState.onThisDayFeed
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -461,9 +514,21 @@ fun TodayNewsAndHistoryPreviewCard(
         }
       }
 
-      if (topHeadline != null) {
+      latestHeadlines.forEach { headline ->
+        val relTime =
+          if (headline.publishedAtMillis > 0L) {
+            DateUtils.getRelativeTimeSpanString(
+              headline.publishedAtMillis,
+              currentTimeMillis,
+              DateUtils.MINUTE_IN_MILLIS,
+            ).toString()
+          } else {
+            ""
+          }
+        val suffix =
+          if (relTime.isNotBlank()) "${headline.source} • $relTime" else headline.source
         Text(
-          text = "• ${topHeadline.title} (${topHeadline.source})",
+          text = "• ${headline.title} ($suffix)",
           style = MaterialTheme.typography.bodySmall,
           fontWeight = FontWeight.Medium,
           color = MaterialTheme.colorScheme.onSurface,
@@ -619,15 +684,17 @@ private fun NewsTopicsFilterRow(
 private fun NewsArticleCard(
   article: NewsArticle,
   strings: UiStrings,
+  currentTimeMillis: Long,
   onListen: () -> Unit,
   onSetReminder: () -> Unit,
 ) {
   val context = LocalContext.current
+  val minuteKey = currentTimeMillis / 60_000L
   val relativeTime =
-    remember(article.publishedAtMillis) {
+    remember(article.publishedAtMillis, minuteKey) {
       DateUtils.getRelativeTimeSpanString(
         article.publishedAtMillis,
-        System.currentTimeMillis(),
+        currentTimeMillis,
         DateUtils.MINUTE_IN_MILLIS,
       ).toString()
     }

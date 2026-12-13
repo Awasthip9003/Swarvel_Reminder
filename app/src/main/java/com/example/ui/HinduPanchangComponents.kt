@@ -159,8 +159,18 @@ fun HinduPanchangTodayCard(
             )
           }
           Column {
+            val panchangDateLabel =
+              remember(info.dateMillis, strings) {
+                val locale =
+                  when (strings.navToday) {
+                    MarathiUiStrings.navToday -> Locale("mr", "IN")
+                    HindiUiStrings.navToday -> Locale("hi", "IN")
+                    else -> Locale.ENGLISH
+                  }
+                SimpleDateFormat("d MMMM yyyy", locale).format(Date(info.dateMillis))
+              }
             Text(
-              text = strings.panchangTodayTitle,
+              text = "${strings.panchangTodayTitle} • $panchangDateLabel",
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.primary,
@@ -361,14 +371,16 @@ fun UpcomingFestivalsSection(
   strings: UiStrings,
   morningHour: Int,
   morningMinute: Int,
+  nowMillis: Long = System.currentTimeMillis(),
   onListenPanchang: (HinduPanchangInfo) -> Unit,
   onAddReminderForFestival: (String, Long) -> Unit,
 ) {
   var selectedFilter by rememberSaveable { mutableStateOf(PanchangListFilter.ALL) }
+  val dayAnchor = remember(nowMillis) { startOfDayMillis(nowMillis) }
   val allUpcoming =
-    remember(language) {
+    remember(language, dayAnchor) {
       HinduPanchangEngine.upcomingSpecialDays(
-        startMillis = System.currentTimeMillis(),
+        startMillis = nowMillis,
         horizonDays = 45,
         language = language,
       )

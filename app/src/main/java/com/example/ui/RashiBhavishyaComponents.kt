@@ -69,6 +69,10 @@ import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.RubyPrimary
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 @Composable
 fun DailyRashiBhavishyaCard(
   dateMillis: Long,
@@ -80,11 +84,24 @@ fun DailyRashiBhavishyaCard(
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   var showAllRashisSheet by remember { mutableStateOf(false) }
+  val locale =
+    remember(language) {
+      when (language) {
+        AppLanguage.MARATHI -> Locale.forLanguageTag("mr-IN")
+        AppLanguage.HINDI -> Locale.forLanguageTag("hi-IN")
+        AppLanguage.ENGLISH -> Locale.ENGLISH
+      }
+    }
+  val dayAnchor = remember(dateMillis) { startOfDayMillis(dateMillis) }
 
   val allRashis = remember(language) { RashiBhavishyaEngine.getAllRashis(language) }
   val forecast =
-    remember(dateMillis, selectedRashiIndex, language) {
-      RashiBhavishyaEngine.forecastFor(dateMillis, selectedRashiIndex, language)
+    remember(dayAnchor, selectedRashiIndex, language) {
+      RashiBhavishyaEngine.forecastFor(dayAnchor, selectedRashiIndex, language)
+    }
+  val dailyDateLabel =
+    remember(forecast.panchangInfo.dateMillis, locale) {
+      SimpleDateFormat("d MMM", locale).format(Date(forecast.panchangInfo.dateMillis))
     }
 
   val cardBgBrush =
@@ -166,18 +183,40 @@ fun DailyRashiBhavishyaCard(
               color = Color.White,
             )
           }
-          Column {
-            Text(
-              text = strings.rashiSectionTitle,
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.ExtraBold,
-              color = MaterialTheme.colorScheme.primary,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text(
+                text = strings.rashiSectionTitle,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+              )
+              Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                border = BorderStroke(0.8.dp, AmberAccent.copy(alpha = 0.45f)),
+                modifier = Modifier.testTag("rashi_daily_updated_badge"),
+              ) {
+                Text(
+                  text = strings.rashiDailyUpdatedLabel(dailyDateLabel),
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  maxLines = 1,
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+              }
+            }
             Text(
               text =
-                "${strings.rashiChandraPrefix}: ${forecast.panchangInfo.chandraRashiName} • " +
+                "${forecast.panchangInfo.vaarName} • ${forecast.panchangInfo.tithiName} • " +
+                  "${strings.rashiChandraPrefix}: ${forecast.panchangInfo.chandraRashiName} • " +
                   "${strings.rashiNakshatraPrefix}: ${forecast.panchangInfo.nakshatraName}",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -456,11 +495,24 @@ private fun AllRashisBottomSheet(
   onDismiss: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val locale =
+    remember(language) {
+      when (language) {
+        AppLanguage.MARATHI -> Locale.forLanguageTag("mr-IN")
+        AppLanguage.HINDI -> Locale.forLanguageTag("hi-IN")
+        AppLanguage.ENGLISH -> Locale.ENGLISH
+      }
+    }
+  val dayAnchor = remember(dateMillis) { startOfDayMillis(dateMillis) }
   val allForecasts =
-    remember(dateMillis, language) {
-      RashiBhavishyaEngine.allForecastsForDate(dateMillis, language)
+    remember(dayAnchor, language) {
+      RashiBhavishyaEngine.allForecastsForDate(dayAnchor, language)
     }
   val firstInfo = allForecasts.firstOrNull()?.panchangInfo
+  val dailyDateLabel =
+    remember(firstInfo?.dateMillis, locale) {
+      firstInfo?.let { SimpleDateFormat("d MMM yyyy", locale).format(Date(it.dateMillis)) }.orEmpty()
+    }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -484,7 +536,8 @@ private fun AllRashisBottomSheet(
         Spacer(Modifier.height(2.dp))
         Text(
           text =
-            "${firstInfo.vaarName} • ${firstInfo.masaName} ${firstInfo.pakshaName} ${firstInfo.tithiName} • " +
+            "${strings.rashiDailyUpdatedLabel(dailyDateLabel)} • ${firstInfo.vaarName} • " +
+              "${firstInfo.masaName} ${firstInfo.pakshaName} ${firstInfo.tithiName} • " +
               "${strings.rashiChandraPrefix}: ${firstInfo.chandraRashiName}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,

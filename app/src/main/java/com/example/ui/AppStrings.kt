@@ -245,6 +245,7 @@ interface UiStrings {
   val panchangFilterAmavasyaTithi: String
   val panchangFilterFestivals: String
   val rashiSectionTitle: String
+  val rashiDailyUpdatedLabel: (String) -> String
   val rashiChandraPrefix: String
   val rashiNakshatraPrefix: String
   val rashiListenDesc: String
@@ -282,6 +283,21 @@ interface UiStrings {
   val msgNotifGranted: String
   val msgNotifDenied: String
   val msgCopiedScript: String
+  val stopVoiceBtn: String
+  val voicePlayingLabel: String
+  val internetSyncTitle: String
+  val internetSyncDesc: String
+  val internetAllowBtn: String
+  val internetDenyBtn: String
+  val internetAutoSyncToggle: String
+  val internetAutoSyncToggleDesc: String
+  val statusOnlineSynced: (String) -> String
+  val statusOffline: String
+  val lastUpdatedLabel: (String) -> String
+  val msgAllDataSynced: String
+  val completedHistoryBanner: (String) -> String
+  val historySummaryStats: (Int, Int) -> String
+  val searchHistoryMatches: String
 }
 
 object AppStrings {

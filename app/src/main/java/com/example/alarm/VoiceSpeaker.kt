@@ -12,6 +12,9 @@ import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.VoiceGender
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class TtsVoiceOption(
   val name: String,
@@ -224,6 +227,12 @@ class VoiceSpeaker(context: Context) {
   private var tts: TextToSpeech? = null
   private var isReady = false
 
+  private val _isSpeaking = MutableStateFlow(false)
+  val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
+
+  private val _speakingLabel = MutableStateFlow<String?>(null)
+  val speakingLabel: StateFlow<String?> = _speakingLabel.asStateFlow()
+
   private data class PendingSpeech(
     val title: String,
     val userName: String,
@@ -232,6 +241,7 @@ class VoiceSpeaker(context: Context) {
     val preferredVoiceName: String,
     val onStatus: ((String) -> Unit)?,
     val rawText: String? = null,
+    val label: String = "",
   )
 
   private var pendingSpeech: PendingSpeech? = null
@@ -258,6 +268,7 @@ class VoiceSpeaker(context: Context) {
                 language = req.language,
                 voiceGender = req.gender,
                 preferredVoiceName = req.preferredVoiceName,
+                label = req.label,
                 onStatus = req.onStatus,
               )
             } else {
@@ -267,6 +278,7 @@ class VoiceSpeaker(context: Context) {
                 language = req.language,
                 voiceGender = req.gender,
                 preferredVoiceName = req.preferredVoiceName,
+                label = req.label,
                 onStatus = req.onStatus,
               )
             }
@@ -290,11 +302,22 @@ class VoiceSpeaker(context: Context) {
     language: AppLanguage = AppLanguage.MARATHI,
     voiceGender: VoiceGender = VoiceGender.FEMALE,
     preferredVoiceName: String = "",
+    label: String = taskTitle,
     onStatus: ((String) -> Unit)? = null,
   ) {
     if (!isReady) {
       pendingSpeech =
-        PendingSpeech(taskTitle, userName, language, voiceGender, preferredVoiceName, onStatus)
+        PendingSpeech(
+          title = taskTitle,
+          userName = userName,
+          language = language,
+          gender = voiceGender,
+          preferredVoiceName = preferredVoiceName,
+          onStatus = onStatus,
+          label = label,
+        )
+      _speakingLabel.value = label.ifBlank { taskTitle }
+      _isSpeaking.value = true
       onStatus?.invoke(initializingMessage(language))
       return
     }
@@ -309,7 +332,15 @@ class VoiceSpeaker(context: Context) {
         taskName = taskTitle,
         voiceGender = voiceGender,
       )
-    speakInternal(engine, text, effectiveLanguage, voiceGender, preferredVoiceName, onStatus)
+    speakInternal(
+      engine = engine,
+      text = text,
+      effectiveLanguage = effectiveLanguage,
+      voiceGender = voiceGender,
+      preferredVoiceName = preferredVoiceName,
+      label = label.ifBlank { taskTitle },
+      onStatus = onStatus,
+    )
   }
 
   fun speakRawText(
@@ -317,17 +348,44 @@ class VoiceSpeaker(context: Context) {
     language: AppLanguage = AppLanguage.MARATHI,
     voiceGender: VoiceGender = VoiceGender.FEMALE,
     preferredVoiceName: String = "",
+    label: String = "",
     onStatus: ((String) -> Unit)? = null,
   ) {
     if (!isReady) {
       pendingSpeech =
-        PendingSpeech("", "", language, voiceGender, preferredVoiceName, onStatus, rawText = rawText)
+        PendingSpeech(
+          title = "",
+          userName = "",
+          language = language,
+          gender = voiceGender,
+          preferredVoiceName = preferredVoiceName,
+          onStatus = onStatus,
+          rawText = rawText,
+          label = label,
+        )
+      _speakingLabel.value = label.ifBlank { rawText.take(40) }
+      _isSpeaking.value = true
       onStatus?.invoke(initializingMessage(language))
       return
     }
     val engine = tts ?: return
     val effectiveLanguage = applyDesiredLanguage(engine, language)
-    speakInternal(engine, rawText, effectiveLanguage, voiceGender, preferredVoiceName, onStatus)
+    speakInternal(
+      engine = engine,
+      text = rawText,
+      effectiveLanguage = effectiveLanguage,
+      voiceGender = voiceGender,
+      preferredVoiceName = preferredVoiceName,
+      label = label.ifBlank { rawText.take(40) },
+      onStatus = onStatus,
+    )
+  }
+
+  fun stop() {
+    pendingSpeech = null
+    runCatching { tts?.stop() }
+    _isSpeaking.value = false
+    _speakingLabel.value = null
   }
 
   private fun initializingMessage(language: AppLanguage): String =
@@ -363,6 +421,7 @@ class VoiceSpeaker(context: Context) {
     effectiveLanguage: AppLanguage,
     voiceGender: VoiceGender,
     preferredVoiceName: String,
+    label: String,
     onStatus: ((String) -> Unit)?,
   ) {
     VoiceSelector.applyVoicePreference(
@@ -372,9 +431,14 @@ class VoiceSpeaker(context: Context) {
       preferredVoiceName = preferredVoiceName,
     )
 
+    _speakingLabel.value = label
+    _isSpeaking.value = true
+
     engine.setOnUtteranceProgressListener(
       object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {
+          _speakingLabel.value = label
+          _isSpeaking.value = true
           val statusMsg =
             when (effectiveLanguage) {
               AppLanguage.MARATHI -> {
@@ -393,10 +457,26 @@ class VoiceSpeaker(context: Context) {
           onStatus?.invoke(statusMsg)
         }
 
-        override fun onDone(utteranceId: String?) = Unit
+        override fun onDone(utteranceId: String?) {
+          _isSpeaking.value = false
+          _speakingLabel.value = null
+        }
 
         @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String?) = Unit
+        override fun onError(utteranceId: String?) {
+          _isSpeaking.value = false
+          _speakingLabel.value = null
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+          _isSpeaking.value = false
+          _speakingLabel.value = null
+        }
+
+        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+          _isSpeaking.value = false
+          _speakingLabel.value = null
+        }
       }
     )
 
@@ -405,11 +485,19 @@ class VoiceSpeaker(context: Context) {
         putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
         putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
       }
-    engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, "preview_${System.currentTimeMillis()}")
+    val result =
+      engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, "preview_${System.currentTimeMillis()}")
+    if (result == TextToSpeech.ERROR) {
+      _isSpeaking.value = false
+      _speakingLabel.value = null
+    }
   }
 
   fun shutdown() {
-    tts?.stop()
+    pendingSpeech = null
+    runCatching { tts?.stop() }
+    _isSpeaking.value = false
+    _speakingLabel.value = null
     tts?.shutdown()
     tts = null
     isReady = false

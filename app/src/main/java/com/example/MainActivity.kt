@@ -24,6 +24,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -119,6 +120,8 @@ class MainActivity : ComponentActivity() {
         var installedVoices by remember { mutableStateOf<List<TtsVoiceOption>>(emptyList()) }
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
+        val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
+        val speakingLabel by voiceSpeaker.speakingLabel.collectAsStateWithLifecycle()
         DisposableEffect(Unit) { onDispose { voiceSpeaker.shutdown() } }
 
         LaunchedEffect(showVoiceDialog) {
@@ -127,11 +130,11 @@ class MainActivity : ComponentActivity() {
           }
         }
 
-        // Refresh Notification and Exact Alarm permissions whenever returning to foreground.
+        // Refresh permissions, live clock, and internet sync whenever returning to foreground.
         DisposableEffect(lifecycleOwner) {
           val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-              viewModel.refreshPermissions()
+              viewModel.onAppResumed()
             }
           }
           lifecycleOwner.lifecycle.addObserver(observer)
@@ -292,9 +295,11 @@ class MainActivity : ComponentActivity() {
                     language = uiState.syncSettings.language,
                     voiceGender = uiState.syncSettings.voiceGender,
                     preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = taskTitle,
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onListenPanchang = { info ->
+                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
                   val spokenPanchang =
                     HinduPanchangEngine.formatMorningVoiceAnnouncement(
                       info = info,
@@ -306,6 +311,7 @@ class MainActivity : ComponentActivity() {
                     language = uiState.syncSettings.language,
                     voiceGender = uiState.syncSettings.voiceGender,
                     preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = strings.panchangTodayTitle,
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onSelectRashi = viewModel::setSelectedRashiIndex,
@@ -321,13 +327,15 @@ class MainActivity : ComponentActivity() {
                     language = uiState.syncSettings.language,
                     voiceGender = uiState.syncSettings.voiceGender,
                     preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = forecast.rashi.name,
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onListenBirthdayWish = {
+                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
                   val wishText =
                     HinduPanchangEngine.formatBirthdayWishVoice(
                       userName = uiState.syncSettings.userName,
-                      ageTurning = uiState.syncSettings.ageTurningToday(),
+                      ageTurning = uiState.syncSettings.ageTurningToday(uiState.currentTimeMillis),
                       language = uiState.syncSettings.language,
                     )
                   voiceSpeaker.speakRawText(
@@ -335,11 +343,13 @@ class MainActivity : ComponentActivity() {
                     language = uiState.syncSettings.language,
                     voiceGender = uiState.syncSettings.voiceGender,
                     preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = strings.birthdayTodayBadge,
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onSelectNewsTopic = viewModel::selectNewsTopic,
                 onRefreshNews = { viewModel.refreshDailyNews(forceRefresh = true) },
                 onListenTopHeadlines = { articles ->
+                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
                   val spokenSummary =
                     articles.take(5).mapIndexed { index, item -> "${index + 1}. ${item.title}." }
                       .joinToString(" ")
@@ -349,6 +359,7 @@ class MainActivity : ComponentActivity() {
                       language = uiState.syncSettings.language,
                       voiceGender = uiState.syncSettings.voiceGender,
                       preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                      label = strings.newsTabDaily,
                     ) { status -> viewModel.showMessage(status) }
                   }
                 },
@@ -358,6 +369,7 @@ class MainActivity : ComponentActivity() {
                     language = uiState.syncSettings.language,
                     voiceGender = uiState.syncSettings.voiceGender,
                     preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = text.take(45),
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onAddNewsReminder = { headline ->
@@ -397,7 +409,49 @@ class MainActivity : ComponentActivity() {
                 onSelectLanguage = viewModel::setLanguage,
                 onDismissBanner = viewModel::clearBannerMessage,
                 onRequestExitApp = { showExitConfirmDialog = true },
+                isSpeaking = isSpeaking,
+                speakingLabel = speakingLabel,
+                onStopSpeaking = voiceSpeaker::stop,
+                onToggleInternetAutoSync = { allowed ->
+                  viewModel.setInternetAutoSync(allowed = allowed, asked = true)
+                },
               )
+
+              if (!uiState.syncSettings.internetConsentAsked) {
+                val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+                AlertDialog(
+                  onDismissRequest = {
+                    viewModel.setInternetAutoSync(allowed = true, asked = true)
+                  },
+                  icon = {
+                    Icon(
+                      imageVector = Icons.Rounded.Wifi,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.primary,
+                    )
+                  },
+                  title = {
+                    Text(text = strings.internetSyncTitle, fontWeight = FontWeight.Bold)
+                  },
+                  text = { Text(text = strings.internetSyncDesc) },
+                  confirmButton = {
+                    Button(
+                      onClick = { viewModel.setInternetAutoSync(allowed = true, asked = true) },
+                      modifier = Modifier.testTag("allow_internet_sync_button"),
+                    ) {
+                      Text(strings.internetAllowBtn)
+                    }
+                  },
+                  dismissButton = {
+                    TextButton(
+                      onClick = { viewModel.setInternetAutoSync(allowed = false, asked = true) },
+                      modifier = Modifier.testTag("deny_internet_sync_button"),
+                    ) {
+                      Text(strings.internetDenyBtn)
+                    }
+                  },
+                )
+              }
 
               if (showAddSheet) {
                 AddTaskSheet(

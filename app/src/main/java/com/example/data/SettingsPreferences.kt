@@ -63,6 +63,9 @@ data class SyncSettings(
   val morningPanchangHour: Int = 7,
   val morningPanchangMinute: Int = 0,
   val selectedRashiIndex: Int = 0,
+  val internetAutoSyncAllowed: Boolean = true,
+  val internetConsentAsked: Boolean = false,
+  val lastMorningSyncMillis: Long = 0L,
 ) {
   val hasBirthDate: Boolean
     get() = birthDay in 1..31 && birthMonth in 1..12
@@ -111,6 +114,28 @@ data class SyncSettings(
     val age = year - birthYear
     return if (age in 1..130) age else null
   }
+
+  fun isMorningSyncNeededForToday(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    if (!internetAutoSyncAllowed) return false
+    if (lastMorningSyncMillis <= 0L) return true
+    val nowCal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val morningWindowToday =
+      java.util.Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(java.util.Calendar.HOUR_OF_DAY, 5)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+      }
+    // If current time is after 5:00 AM today, require sync since 5:00 AM today; otherwise since yesterday's 5:00 AM.
+    val requiredCutoff =
+      if (nowCal.timeInMillis >= morningWindowToday.timeInMillis) {
+        morningWindowToday.timeInMillis
+      } else {
+        morningWindowToday.apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }.timeInMillis
+      }
+    return lastMorningSyncMillis < requiredCutoff
+  }
 }
 
 class SettingsPreferences(private val context: Context) {
@@ -132,6 +157,9 @@ class SettingsPreferences(private val context: Context) {
     val MORNING_PANCHANG_HOUR = androidx.datastore.preferences.core.intPreferencesKey("morning_panchang_hour")
     val MORNING_PANCHANG_MINUTE = androidx.datastore.preferences.core.intPreferencesKey("morning_panchang_minute")
     val SELECTED_RASHI_INDEX = androidx.datastore.preferences.core.intPreferencesKey("selected_rashi_index")
+    val INTERNET_AUTO_SYNC_ALLOWED = booleanPreferencesKey("internet_auto_sync_allowed")
+    val INTERNET_CONSENT_ASKED = booleanPreferencesKey("internet_consent_asked")
+    val LAST_MORNING_SYNC_MILLIS = longPreferencesKey("last_morning_sync_millis")
   }
 
   val settingsFlow: Flow<SyncSettings> =
@@ -153,6 +181,9 @@ class SettingsPreferences(private val context: Context) {
         morningPanchangHour = (prefs[Keys.MORNING_PANCHANG_HOUR] ?: 7).coerceIn(0, 23),
         morningPanchangMinute = (prefs[Keys.MORNING_PANCHANG_MINUTE] ?: 0).coerceIn(0, 59),
         selectedRashiIndex = (prefs[Keys.SELECTED_RASHI_INDEX] ?: 0).coerceIn(0, 11),
+        internetAutoSyncAllowed = prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] ?: true,
+        internetConsentAsked = prefs[Keys.INTERNET_CONSENT_ASKED] ?: false,
+        lastMorningSyncMillis = prefs[Keys.LAST_MORNING_SYNC_MILLIS] ?: 0L,
       )
     }
 
@@ -222,10 +253,23 @@ class SettingsPreferences(private val context: Context) {
     }
   }
 
+  suspend fun setInternetAutoSync(allowed: Boolean, asked: Boolean = true) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] = allowed
+      prefs[Keys.INTERNET_CONSENT_ASKED] = asked
+    }
+  }
+
   suspend fun saveSyncResult(timestampMillis: Long, statusMessage: String) {
     context.dataStore.edit { prefs ->
       prefs[Keys.LAST_SYNC_MILLIS] = timestampMillis
       prefs[Keys.LAST_SYNC_STATUS] = statusMessage
+    }
+  }
+
+  suspend fun saveMorningSyncMillis(timestampMillis: Long) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.LAST_MORNING_SYNC_MILLIS] = timestampMillis
     }
   }
 }

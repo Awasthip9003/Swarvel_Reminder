@@ -14,8 +14,13 @@ object DailyNewsRssParser {
     listOf(
       "EEE, dd MMM yyyy HH:mm:ss zzz",
       "EEE, dd MMM yyyy HH:mm:ss Z",
+      "EEE, d MMM yyyy HH:mm:ss zzz",
+      "EEE, d MMM yyyy HH:mm:ss Z",
+      "EEE, dd MMM yyyy HH:mm zzz",
       "dd MMM yyyy HH:mm:ss zzz",
       "yyyy-MM-dd'T'HH:mm:ss'Z'",
+      "yyyy-MM-dd'T'HH:mm:ssXXX",
+      "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
     )
 
   fun parse(xmlContent: String, maxItems: Int = 25): List<NewsArticle> {
@@ -34,8 +39,8 @@ object DailyNewsRssParser {
     val itemNodes = doc.getElementsByTagName("item")
 
     val articles = mutableListOf<NewsArticle>()
-    val count = minOf(itemNodes.length, maxItems)
-    for (i in 0 until count) {
+    val totalNodes = itemNodes.length
+    for (i in 0 until totalNodes) {
       val itemElement = itemNodes.item(i) as? Element ?: continue
       val rawTitle = childText(itemElement, "title").trim()
       if (rawTitle.isEmpty()) continue
@@ -58,10 +63,13 @@ object DailyNewsRssParser {
           source = derivedSource.ifBlank { "Google News" },
           publishedAtMillis = publishedMillis,
           link = link,
-          isImportant = i < 3,
+          isImportant = false,
         )
     }
     return articles
+      .sortedByDescending { it.publishedAtMillis }
+      .take(maxItems)
+      .mapIndexed { index, article -> article.copy(isImportant = index < 3) }
   }
 
   private fun childText(parent: Element, tagName: String): String {
@@ -119,7 +127,7 @@ object DailyNewsRssParser {
       .replace("&#x2F;", "/")
 
   internal fun parsePubDate(raw: String): Long {
-    if (raw.isBlank()) return System.currentTimeMillis()
+    if (raw.isBlank()) return 0L
     for (pattern in RFC_DATE_FORMATS) {
       val parsed =
         runCatching {
@@ -127,6 +135,6 @@ object DailyNewsRssParser {
         }.getOrNull()
       if (parsed != null) return parsed
     }
-    return System.currentTimeMillis()
+    return 0L
   }
 }

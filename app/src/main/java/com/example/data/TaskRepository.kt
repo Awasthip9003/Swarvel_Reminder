@@ -16,8 +16,10 @@ import com.example.alarm.AlarmScheduler
 import com.example.alarm.PanchangAlarmScheduler
 import com.example.alarm.ScheduleResult
 import com.example.network.GoogleSheetApi
+import com.example.worker.DailyMorningSyncWorker
 import com.example.worker.SyncWorker
 import java.io.IOException
+import java.util.Calendar
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
@@ -136,7 +138,21 @@ class TaskRepository(
   }
 
   suspend fun toggleTaskCompletion(task: TaskEntity): ScheduleResult {
+    val now = System.currentTimeMillis()
     if (task.isDailyRepeat && !task.isCompleted) {
+      val logId = "${task.id}_log_${UUID.randomUUID()}"
+      val historySnapshot =
+        task.copy(
+          id = logId,
+          isCompleted = true,
+          isSkipped = false,
+          isDailyRepeat = false,
+          isSynced = false,
+          updatedAtMillis = now,
+          alarmRequestCode = logId.hashCode(),
+        )
+      taskDao.upsert(historySnapshot)
+
       val nextMillis = TaskEntity.nextDailyTriggerMillis(task.triggerAtMillis)
       val updated =
         task.copy(
@@ -144,7 +160,7 @@ class TaskRepository(
           isCompleted = false,
           isSkipped = false,
           isSynced = false,
-          updatedAtMillis = System.currentTimeMillis(),
+          updatedAtMillis = now,
         )
       taskDao.upsert(updated)
       val result = alarmScheduler.schedule(updated)
@@ -158,7 +174,7 @@ class TaskRepository(
         isCompleted = markDone,
         isSkipped = false,
         isSynced = false,
-        updatedAtMillis = System.currentTimeMillis(),
+        updatedAtMillis = now,
       )
     taskDao.upsert(updated)
     val scheduleResult =
@@ -191,7 +207,21 @@ class TaskRepository(
   }
 
   suspend fun skipTask(task: TaskEntity) {
+    val now = System.currentTimeMillis()
     if (task.isDailyRepeat) {
+      val skipId = "${task.id}_skip_${UUID.randomUUID()}"
+      val historySnapshot =
+        task.copy(
+          id = skipId,
+          isSkipped = true,
+          isCompleted = false,
+          isDailyRepeat = false,
+          isSynced = false,
+          updatedAtMillis = now,
+          alarmRequestCode = skipId.hashCode(),
+        )
+      taskDao.upsert(historySnapshot)
+
       val nextMillis = TaskEntity.nextDailyTriggerMillis(task.triggerAtMillis)
       val updated =
         task.copy(
@@ -199,7 +229,7 @@ class TaskRepository(
           isSkipped = false,
           isCompleted = false,
           isSynced = false,
-          updatedAtMillis = System.currentTimeMillis(),
+          updatedAtMillis = now,
         )
       taskDao.upsert(updated)
       alarmScheduler.schedule(updated)
@@ -211,7 +241,7 @@ class TaskRepository(
         isSkipped = true,
         isCompleted = false,
         isSynced = false,
-        updatedAtMillis = System.currentTimeMillis(),
+        updatedAtMillis = now,
       )
     taskDao.upsert(updated)
     alarmScheduler.cancel(updated.id, updated.alarmRequestCode)
@@ -306,6 +336,22 @@ class TaskRepository(
     }
   }
 
+  suspend fun setInternetAutoSync(allowed: Boolean, asked: Boolean = true) {
+    settingsPreferences.setInternetAutoSync(allowed, asked)
+    if (allowed) {
+      scheduleDailyMorningSync()
+      if (settingsPreferences.getCurrentSettings().isMorningSyncNeededForToday()) {
+        enqueueMorningCatchUpSync()
+      }
+    } else {
+      cancelDailyMorningSync()
+    }
+  }
+
+  suspend fun markMorningSyncCompleted(timestampMillis: Long = System.currentTimeMillis()) {
+    settingsPreferences.saveMorningSyncMillis(timestampMillis)
+  }
+
   suspend fun setMorningPanchangPreference(enabled: Boolean, hour: Int, minute: Int) {
     settingsPreferences.setMorningPanchangPreference(enabled, hour, minute)
     val scheduler = PanchangAlarmScheduler(context)
@@ -340,6 +386,43 @@ class TaskRepository(
     } else {
       cancelBackgroundSync()
     }
+    scheduleDailyMorningSyncIfAllowed()
+  }
+
+  suspend fun scheduleDailyMorningSyncIfAllowed() {
+    val settings = settingsPreferences.getCurrentSettings()
+    if (settings.internetAutoSyncAllowed) {
+      scheduleDailyMorningSync()
+      if (settings.isMorningSyncNeededForToday()) {
+        enqueueMorningCatchUpSync()
+      }
+    } else {
+      cancelDailyMorningSync()
+    }
+  }
+
+  fun scheduleDailyMorningSync() {
+    val wm = workManagerProvider() ?: return
+    scheduleDailyMorningWork(wm)
+  }
+
+  fun enqueueMorningCatchUpSync() {
+    val wm = workManagerProvider() ?: return
+    val constraints =
+      Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    val request =
+      OneTimeWorkRequestBuilder<DailyMorningSyncWorker>()
+        .addTag(TAG_MORNING_INTERNET_SYNC)
+        .setConstraints(constraints)
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+        .build()
+    wm.enqueueUniqueWork(MORNING_CATCHUP_WORK_NAME, ExistingWorkPolicy.KEEP, request)
+  }
+
+  fun cancelDailyMorningSync() {
+    val wm = workManagerProvider() ?: return
+    wm.cancelUniqueWork(PERIODIC_MORNING_SYNC_WORK_NAME)
+    wm.cancelUniqueWork(MORNING_CATCHUP_WORK_NAME)
   }
 
   fun schedulePeriodicSync() {
@@ -488,5 +571,49 @@ class TaskRepository(
     const val TAG_GOOGLE_SHEET_SYNC = "smaran_google_sheet_backup"
     const val PERIODIC_SYNC_WORK_NAME = "smaran_periodic_sheet_sync"
     const val IMMEDIATE_SYNC_WORK_NAME = "smaran_immediate_sheet_sync"
+    const val TAG_MORNING_INTERNET_SYNC = "smaran_daily_morning_internet_sync"
+    const val PERIODIC_MORNING_SYNC_WORK_NAME = "smaran_periodic_morning_internet_sync"
+    const val MORNING_CATCHUP_WORK_NAME = "smaran_morning_catchup_internet_sync"
+    const val MORNING_SYNC_HOUR = 5
+    const val MORNING_SYNC_MINUTE = 30
+
+    fun computeInitialDelayToMorningMillis(
+      nowMillis: Long = System.currentTimeMillis(),
+      targetHour: Int = MORNING_SYNC_HOUR,
+      targetMinute: Int = MORNING_SYNC_MINUTE,
+    ): Long {
+      val target =
+        Calendar.getInstance().apply {
+          timeInMillis = nowMillis
+          set(Calendar.HOUR_OF_DAY, targetHour.coerceIn(0, 23))
+          set(Calendar.MINUTE, targetMinute.coerceIn(0, 59))
+          set(Calendar.SECOND, 0)
+          set(Calendar.MILLISECOND, 0)
+          if (timeInMillis <= nowMillis) {
+            add(Calendar.DAY_OF_MONTH, 1)
+          }
+        }
+      return (target.timeInMillis - nowMillis).coerceAtLeast(1_000L)
+    }
+
+    fun scheduleDailyMorningWork(workManager: WorkManager) {
+      val initialDelay = computeInitialDelayToMorningMillis()
+      val constraints =
+        Constraints.Builder()
+          .setRequiredNetworkType(NetworkType.CONNECTED)
+          .build()
+      val request =
+        PeriodicWorkRequestBuilder<DailyMorningSyncWorker>(24, TimeUnit.HOURS)
+          .addTag(TAG_MORNING_INTERNET_SYNC)
+          .setInitialDelay(initialDelay, TimeUnit.MILLISECONDS)
+          .setConstraints(constraints)
+          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+          .build()
+      workManager.enqueueUniquePeriodicWork(
+        PERIODIC_MORNING_SYNC_WORK_NAME,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request,
+      )
+    }
   }
 }

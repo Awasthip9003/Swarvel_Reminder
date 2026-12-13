@@ -2,7 +2,6 @@ package com.example.panchang
 
 import com.example.data.AppLanguage
 import java.util.Calendar
-import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
@@ -61,7 +60,8 @@ data class UpcomingFestivalItem(
 
 object HinduPanchangEngine {
 
-  private val IST_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
+  private const val SYNODIC_MONTH_DAYS = 29.530588861
+  private const val MEAN_LUNAR_SYNODIC_RATE = 12.19074912
 
   private val VAAR_MR =
     arrayOf("रविवार", "सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार")
@@ -170,9 +170,9 @@ object HinduPanchangEngine {
 
   fun forMillis(dateMillis: Long, language: AppLanguage): HinduPanchangInfo {
     val cal =
-      Calendar.getInstance(IST_ZONE).apply {
+      Calendar.getInstance().apply {
         timeInMillis = dateMillis
-        set(Calendar.HOUR_OF_DAY, 6)
+        set(Calendar.HOUR_OF_DAY, 12)
         set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
@@ -182,8 +182,8 @@ object HinduPanchangEngine {
     val day = cal.get(Calendar.DAY_OF_MONTH)
     val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
 
-    // Sunrise ~ 06:00 IST = 00:30 UTC
-    val jdSunrise = gregorianToJulianDay(year, month, day, 0.5)
+    // Morning Panchang reference at ~07:30 IST = 02:00 UTC (2.0 / 24.0 day fraction from 00:00 UTC)
+    val jdSunrise = gregorianToJulianDay(year, month, day, 2.0 / 24.0)
     val sunLon = sunTrueLongitude(jdSunrise)
     val moonLon = moonTrueLongitude(jdSunrise)
     val elongation = normalizeDegrees(moonLon - sunLon)
@@ -192,18 +192,20 @@ object HinduPanchangEngine {
     val paksha = if (tithiIdx < 15) Paksha.SHUKLA else Paksha.KRISHNA
     val tithiNum = (tithiIdx % 15) + 1
 
-    // Estimate Amanta lunar month using the Sun's sidereal/nirayana longitude at the preceding New Moon
-    // and next New Moon.
-    val daysSinceNewMoon = elongation / 12.190749
-    val prevNewMoonJd = jdSunrise - daysSinceNewMoon
-    val nextNewMoonJd = prevNewMoonJd + 29.530588
-    val ayanamsa = lahiriAyanamsa(jdSunrise)
-    val sunPrevSign = floor(normalizeDegrees(sunTrueLongitude(prevNewMoonJd) - ayanamsa) / 30.0).toInt()
-    val sunNextSign = floor(normalizeDegrees(sunTrueLongitude(nextNewMoonJd) - ayanamsa) / 30.0).toInt()
+    // Amanta lunar month determined from Sun's sidereal sign at exact preceding and next New Moons
+    val prevNewMoonJd = findNearestNewMoonBefore(jdSunrise)
+    val nextNewMoonJd = findNearestNewMoonNear(prevNewMoonJd + SYNODIC_MONTH_DAYS)
+    val sunPrevSign =
+      floor(normalizeDegrees(sunTrueLongitude(prevNewMoonJd) - lahiriAyanamsa(prevNewMoonJd)) / 30.0)
+        .toInt()
+    val sunNextSign =
+      floor(normalizeDegrees(sunTrueLongitude(nextNewMoonJd) - lahiriAyanamsa(nextNewMoonJd)) / 30.0)
+        .toInt()
     val isAdhika = sunPrevSign == sunNextSign
     // Sun entering Mesha (0..30 deg) marks Chaitra (index 0) after previous New Moon (in Meena, sign 11 -> +1 mod 12 = 0)
     val masaIdx = (sunPrevSign + 1) % 12
 
+    val ayanamsa = lahiriAyanamsa(jdSunrise)
     val moonSidereal = normalizeDegrees(moonLon - ayanamsa)
     val sunSidereal = normalizeDegrees(sunLon - ayanamsa)
     val chandraRashiIdx = floor(moonSidereal / 30.0).toInt().coerceIn(0, 11)
@@ -415,9 +417,9 @@ object HinduPanchangEngine {
   ): List<UpcomingFestivalItem> {
     val result = mutableListOf<UpcomingFestivalItem>()
     val cal =
-      Calendar.getInstance(IST_ZONE).apply {
+      Calendar.getInstance().apply {
         timeInMillis = startMillis
-        set(Calendar.HOUR_OF_DAY, 6)
+        set(Calendar.HOUR_OF_DAY, 12)
         set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
@@ -729,7 +731,30 @@ object HinduPanchangEngine {
 
   private fun lahiriAyanamsa(jd: Double): Double {
     val yearsSinceJ2000 = (jd - 2451545.0) / 365.25
-    return 23.85 + 0.01396 * yearsSinceJ2000
+    return 23.85709 + 0.01396 * yearsSinceJ2000
+  }
+
+  private fun findNearestNewMoonBefore(jd: Double): Double {
+    val elongation = normalizeDegrees(moonTrueLongitude(jd) - sunTrueLongitude(jd))
+    var candidate = findNearestNewMoonNear(jd - elongation / MEAN_LUNAR_SYNODIC_RATE)
+    if (candidate > jd + 0.02) {
+      candidate = findNearestNewMoonNear(candidate - SYNODIC_MONTH_DAYS)
+    }
+    return candidate
+  }
+
+  private fun findNearestNewMoonNear(initialJd: Double): Double {
+    var jd = initialJd
+    repeat(4) {
+      val diff = normalizeSigned180(moonTrueLongitude(jd) - sunTrueLongitude(jd))
+      jd -= diff / MEAN_LUNAR_SYNODIC_RATE
+    }
+    return jd
+  }
+
+  private fun normalizeSigned180(deg: Double): Double {
+    val mod = normalizeDegrees(deg)
+    return if (mod > 180.0) mod - 360.0 else mod
   }
 
   private fun normalizeDegrees(deg: Double): Double {

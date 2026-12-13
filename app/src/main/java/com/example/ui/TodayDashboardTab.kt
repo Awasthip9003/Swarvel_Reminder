@@ -23,13 +23,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Speed
@@ -53,7 +58,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,8 +127,9 @@ fun TodayDashboardTab(
   onListenBirthdayWish: () -> Unit,
   onOpenDailyNews: () -> Unit,
   onOpenBirthsDeaths: () -> Unit,
+  onRestoreTask: (TaskEntity) -> Unit = {},
 ) {
-  val now = System.currentTimeMillis()
+  val now = uiState.currentTimeMillis
   val todayStart = startOfDayMillis(now)
   val tomorrowStart = todayStart + 24 * 60 * 60_000L
 
@@ -144,6 +159,21 @@ fun TodayDashboardTab(
   val upcomingTodayTasks =
     filteredActive.filter { it.triggerAtMillis > now && it.triggerAtMillis < tomorrowStart }
   val upcomingLaterTasks = filteredActive.filter { it.triggerAtMillis >= tomorrowStart }
+  val filteredHistoryMatches =
+    remember(allTasks, searchQuery, selectedCategory) {
+      val q = searchQuery.trim().lowercase()
+      if (q.isEmpty()) {
+        emptyList()
+      } else {
+        allTasks
+          .filter { task ->
+            (task.isCompleted || task.isSkipped) &&
+              (selectedCategory == null || task.taskCategory == selectedCategory) &&
+              (task.title.lowercase().contains(q) || task.notes.lowercase().contains(q))
+          }
+          .sortedByDescending { it.updatedAtMillis }
+      }
+    }
 
   Box(
     modifier = Modifier.fillMaxSize(),
@@ -166,7 +196,7 @@ fun TodayDashboardTab(
         }
       }
 
-      // 1. Pill Search Bar
+      // 1. Active Pill Search Bar
       item(key = "search_bar") {
         ReminderSearchBar(
           query = searchQuery,
@@ -246,7 +276,7 @@ fun TodayDashboardTab(
       }
 
       // 4. Primary Focus: Active & Upcoming Reminders right below search/category filters
-      if (filteredActive.isEmpty()) {
+      if (filteredActive.isEmpty() && filteredHistoryMatches.isEmpty()) {
         item(key = "today_empty") {
           TodayEmptyStateCard(
             hasAnyTasks = allTasks.isNotEmpty(),
@@ -334,6 +364,52 @@ fun TodayDashboardTab(
             )
           }
         }
+        if (filteredHistoryMatches.isNotEmpty()) {
+          item(key = "header_search_history") {
+            SectionHeaderRow(
+              dotColor = MaterialTheme.colorScheme.tertiary,
+              title = strings.searchHistoryMatches,
+              count = filteredHistoryMatches.size,
+              titleColor = MaterialTheme.colorScheme.tertiary,
+            )
+          }
+          items(filteredHistoryMatches, key = { "search_hist_${it.id}" }) { task ->
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+              modifier = Modifier.fillMaxWidth().testTag("search_history_card_${task.id}"),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = if (task.isSkipped) strings.skippedBadge else strings.statCompleted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
+                TextButton(
+                  onClick = { onRestoreTask(task) },
+                  modifier = Modifier.minimumInteractiveComponentSize(),
+                ) {
+                  Text(strings.btnRestore, fontWeight = FontWeight.Bold)
+                }
+              }
+            }
+          }
+        }
       }
 
       // 5. Daily Companions (below reminders): Hindu Panchang, Rashifal & News Preview
@@ -369,9 +445,89 @@ fun TodayDashboardTab(
         TodayNewsAndHistoryPreviewCard(
           newsUiState = newsUiState,
           strings = strings,
+          currentTimeMillis = now,
           onOpenDailyNews = onOpenDailyNews,
           onOpenBirthsDeaths = onOpenBirthsDeaths,
         )
+      }
+    }
+  }
+}
+
+@Composable
+internal fun CurrentDateAndTimeStrip(
+  currentTimeMillis: Long,
+  language: AppLanguage,
+  modifier: Modifier = Modifier,
+) {
+  val minuteBucket = currentTimeMillis / 60_000L
+  val (fullDateText, timeText) =
+    remember(minuteBucket, language) {
+      val locale =
+        when (language) {
+          AppLanguage.MARATHI -> Locale("mr", "IN")
+          AppLanguage.HINDI -> Locale("hi", "IN")
+          AppLanguage.ENGLISH -> Locale.ENGLISH
+        }
+      val nowDate = Date(currentTimeMillis)
+      val dateFmt = SimpleDateFormat("EEEE, d MMMM yyyy", locale)
+      val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+      dateFmt.format(nowDate) to timeFmt.format(nowDate)
+    }
+
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+    border = BorderStroke(1.1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+    modifier = modifier.fillMaxWidth().testTag("today_current_date_banner"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.CalendarToday,
+          contentDescription = fullDateText,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(18.dp),
+        )
+        Text(
+          text = fullDateText,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.primary,
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Schedule,
+            contentDescription = timeText,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(13.dp),
+          )
+          Text(
+            text = timeText,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+          )
+        }
       }
     }
   }
@@ -383,54 +539,115 @@ private fun ReminderSearchBar(
   placeholder: String,
   onQueryChange: (String) -> Unit,
 ) {
+  val focusRequester = remember { FocusRequester() }
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
+  var isFocused by remember { mutableStateOf(false) }
+  val interactionSource = remember { MutableInteractionSource() }
+
   Surface(
     shape = RoundedCornerShape(999.dp),
-    color = MaterialTheme.colorScheme.surfaceVariant,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("reminder_search_input"),
+    color = MaterialTheme.colorScheme.surface,
+    shadowElevation = if (isFocused) 7.dp else 4.dp,
+    border =
+      BorderStroke(
+        width = if (isFocused || query.isNotEmpty()) 2.dp else 1.5.dp,
+        color =
+          if (isFocused || query.isNotEmpty()) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+      ),
+    modifier =
+      Modifier.fillMaxWidth()
+        .height(54.dp)
+        .clip(RoundedCornerShape(999.dp))
+        .clickable(interactionSource = interactionSource, indication = null) {
+          focusRequester.requestFocus()
+          keyboardController?.show()
+        }
+        .testTag("reminder_search_input"),
   ) {
     Row(
-      modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+      modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Icon(
-        imageVector = Icons.Rounded.Search,
-        contentDescription = placeholder,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp),
-      )
-
-      Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-        if (query.isEmpty()) {
-          Text(
-            text = placeholder,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-        BasicTextField(
-          value = query,
-          onValueChange = onQueryChange,
-          singleLine = true,
-          textStyle =
-            MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-          cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-          modifier = Modifier.fillMaxWidth(),
+      Box(
+        modifier =
+          Modifier.size(36.dp)
+            .clip(CircleShape)
+            .background(
+              if (isFocused || query.isNotEmpty()) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.primaryContainer
+            ),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Search,
+          contentDescription = placeholder,
+          tint =
+            if (isFocused || query.isNotEmpty()) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(19.dp),
         )
       }
+
+      BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions =
+          KeyboardActions(
+            onSearch = {
+              keyboardController?.hide()
+              focusManager.clearFocus()
+            }
+          ),
+        textStyle =
+          MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+          ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier =
+          Modifier.weight(1f)
+            .height(54.dp)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focusState ->
+              isFocused = focusState.isFocused
+              if (focusState.isFocused) {
+                keyboardController?.show()
+              }
+            },
+        decorationBox = { innerTextField ->
+          Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.CenterStart,
+          ) {
+            if (query.isEmpty()) {
+              Text(
+                text = placeholder,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            innerTextField()
+          }
+        },
+      )
 
       if (query.isNotEmpty()) {
         IconButton(
           onClick = { onQueryChange("") },
-          modifier = Modifier.size(32.dp).testTag("clear_search_button"),
+          modifier = Modifier.size(38.dp).testTag("clear_search_button"),
         ) {
           Icon(
             imageVector = Icons.Rounded.Close,
             contentDescription = "Clear",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
           )
         }

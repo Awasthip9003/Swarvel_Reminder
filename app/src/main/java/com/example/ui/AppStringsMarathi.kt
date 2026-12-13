@@ -260,6 +260,7 @@ internal object MarathiUiStrings : UiStrings {
   override val panchangFilterAmavasyaTithi = "अमावस्या / तिथी"
   override val panchangFilterFestivals = "सण-उत्सव"
   override val rashiSectionTitle = "दैनिक राशी भविष्य (पंचांग आधारे)"
+  override val rashiDailyUpdatedLabel: (String) -> String = { date -> "आजचे अपडेट • $date" }
   override val rashiChandraPrefix = "चंद्र राशी"
   override val rashiNakshatraPrefix = "नक्षत्र"
   override val rashiListenDesc = "राशी भविष्य ऐका"
@@ -303,4 +304,22 @@ internal object MarathiUiStrings : UiStrings {
   override val msgNotifGranted = "नोटिफिकेशन परवानगी मिळाली!"
   override val msgNotifDenied = "नोटिफिकेशन बंद आहेत — अलार्म कार्ड दिसणार नाही"
   override val msgCopiedScript = "Apps Script Code.gs क्लिपबोर्डवर कॉपी केले!"
+  override val stopVoiceBtn = "थांबवा"
+  override val voicePlayingLabel = "आवाज सुरू आहे"
+  override val internetSyncTitle = "इंटरनेट ऑटो-अपडेट परवानगी"
+  override val internetSyncDesc =
+    "बातम्या, दिनविशेष, पंचांग आणि Google Sheet डेटा इंटरनेटवरून आपोआप सिंक व अपडेट ठेवण्यासाठी परवानगी द्या."
+  override val internetAllowBtn = "परवानगी द्या"
+  override val internetDenyBtn = "आत्ता नको"
+  override val internetAutoSyncToggle = "इंटरनेट ऑटो-सिंक"
+  override val internetAutoSyncToggleDesc = "दररोज सकाळी ५:३० वा. व ऑनलाइन असताना बातम्या, दिनविशेष व सर्व डेटा आपोआप अपडेट करा"
+  override val statusOnlineSynced: (String) -> String = { time -> "ऑनलाइन • अपडेट $time" }
+  override val statusOffline = "ऑफलाइन • इंटरनेट उपलब्ध नाही"
+  override val lastUpdatedLabel: (String) -> String = { time -> "अपडेट: $time" }
+  override val msgAllDataSynced = "सर्व डेटा इंटरनेटवरून ताजा अपडेट झाला!"
+  override val completedHistoryBanner: (String) -> String = { title -> "\"$title\" पूर्ण — इतिहासमध्ये नोंदवले" }
+  override val historySummaryStats: (Int, Int) -> String = { done, skipped ->
+    "पूर्ण: $done  •  वगळलेले: $skipped"
+  }
+  override val searchHistoryMatches = "इतिहास मधून सापडले"
 }

@@ -2,8 +2,11 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -37,6 +41,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Translate
@@ -96,10 +101,7 @@ import com.example.ui.theme.HeroEndDark
 import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 private enum class DashboardTab {
@@ -150,6 +152,10 @@ fun SmaranScreen(
   onSelectLanguage: (AppLanguage) -> Unit,
   onDismissBanner: () -> Unit,
   onRequestExitApp: () -> Unit,
+  isSpeaking: Boolean = false,
+  speakingLabel: String? = null,
+  onStopSpeaking: () -> Unit = {},
+  onToggleInternetAutoSync: (Boolean) -> Unit = {},
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val strings = AppStrings.forLanguage(uiState.syncSettings.language)
@@ -180,21 +186,12 @@ fun SmaranScreen(
   val isDarkScreen = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val bgColor = MaterialTheme.colorScheme.background
 
-  val todayHeaderDate =
-    remember(uiState.syncSettings.language) {
-      val locale =
-        when (uiState.syncSettings.language) {
-          AppLanguage.MARATHI -> Locale("mr", "IN")
-          AppLanguage.HINDI -> Locale("hi", "IN")
-          AppLanguage.ENGLISH -> Locale.ENGLISH
-        }
-      val dateFmt = SimpleDateFormat("MMM d, yyyy", locale)
-      "${strings.navToday}, ${dateFmt.format(Date())}"
-    }
+  val minuteBucket = uiState.currentTimeMillis / 60_000L
 
   val timeGreeting =
-    remember(uiState.syncSettings.language) {
-      val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    remember(uiState.syncSettings.language, minuteBucket) {
+      val hour =
+        Calendar.getInstance().apply { timeInMillis = uiState.currentTimeMillis }.get(Calendar.HOUR_OF_DAY)
       when {
         hour < 12 -> strings.greetingMorning
         hour < 17 -> strings.greetingAfternoon
@@ -274,11 +271,12 @@ fun SmaranScreen(
             onPreviewMorningPanchang = {
               val todayInfo =
                 HinduPanchangEngine.forMillis(
-                  System.currentTimeMillis(),
+                  uiState.currentTimeMillis,
                   uiState.syncSettings.language,
                 )
               onListenPanchang(todayInfo)
             },
+            onToggleInternetAutoSync = onToggleInternetAutoSync,
           )
         }
       }
@@ -319,15 +317,16 @@ fun SmaranScreen(
                   ) {
                     val displayName = uiState.syncSettings.userName.ifBlank { strings.appTitle }
                     Text(
-                      text = "$timeGreeting, $displayName!",
+                      text = strings.appTitle,
                       style = MaterialTheme.typography.labelMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.primary,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                      text = todayHeaderDate,
-                      style = MaterialTheme.typography.titleLarge,
+                      text = "$timeGreeting, $displayName!",
+                      style = MaterialTheme.typography.titleMedium,
                       fontWeight = FontWeight.ExtraBold,
                       color = MaterialTheme.colorScheme.onBackground,
                       maxLines = 1,
@@ -343,7 +342,7 @@ fun SmaranScreen(
                         DashboardTab.HISTORY -> strings.navHistory
                         else -> strings.appTitle
                       },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -489,108 +488,144 @@ fun SmaranScreen(
         }
       },
       bottomBar = {
-        SmaranFourTabBottomBar(
-          activeTab = activeTab,
-          strings = strings,
-          onSelectTab = { activeTab = it },
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+          AnimatedVisibility(
+            visible = isSpeaking,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+          ) {
+            VoicePlaybackControlBar(
+              label = speakingLabel,
+              strings = strings,
+              onStop = onStopSpeaking,
+            )
+          }
+          SmaranFourTabBottomBar(
+            activeTab = activeTab,
+            strings = strings,
+            onSelectTab = { activeTab = it },
+          )
+        }
       },
     ) { innerPadding ->
-      AnimatedContent(
-        targetState = activeTab,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "FourTabTransition",
-        modifier = Modifier.fillMaxSize().padding(innerPadding),
-      ) { tab ->
-        when (tab) {
-          DashboardTab.TODAY -> {
-            TodayDashboardTab(
-              uiState = uiState,
-              newsUiState = newsUiState,
-              strings = strings,
-              searchQuery = searchQuery,
-              onSearchQueryChange = { searchQuery = it },
-              selectedCategory = selectedCategory,
-              onSelectCategory = { selectedCategory = it },
-              onRequestNotificationPermission = onRequestNotificationPermission,
-              onRequestExactAlarmPermission = onRequestExactAlarmPermission,
-              onMarkDone = onToggleComplete,
-              onSnooze = onSnoozeTask,
-              onSkip = onSkipTask,
-              onEditTask = onEditTask,
-              onSpeakPreview = onSpeakPreview,
-              onListenPanchang = onListenPanchang,
-              onClickMorningPanchangTime = onPickMorningPanchangTime,
-              onAddFestivalReminder = onAddFestivalReminder,
-              onSelectRashi = onSelectRashi,
-              onListenRashi = onListenRashi,
-              onListenBirthdayWish = onListenBirthdayWish,
-              onOpenDailyNews = {
-                newsSection = NewsSection.DAILY_NEWS
-                activeTab = DashboardTab.NEWS
-              },
-              onOpenBirthsDeaths = {
-                newsSection = NewsSection.ON_THIS_DAY
-                activeTab = DashboardTab.NEWS
-              },
-            )
-          }
+      Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .then(
+                if (activeTab == DashboardTab.TIMELINE) Modifier.statusBarsPadding() else Modifier
+              )
+              .padding(horizontal = 16.dp, vertical = 4.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          CurrentDateAndTimeStrip(
+            currentTimeMillis = uiState.currentTimeMillis,
+            language = uiState.syncSettings.language,
+            modifier = Modifier.widthIn(max = 680.dp),
+          )
+        }
 
-          DashboardTab.NEWS -> {
-            NewsAndDinvisheshTab(
-              newsUiState = newsUiState,
-              language = uiState.syncSettings.language,
-              strings = strings,
-              selectedSection = newsSection,
-              onSelectSection = { newsSection = it },
-              onSelectTopic = onSelectNewsTopic,
-              onRefreshNews = onRefreshNews,
-              onListenTopHeadlines = onListenTopHeadlines,
-              onListenText = onListenNewsText,
-              onAddNewsReminder = onAddNewsReminder,
-              onShiftOnThisDayDate = onShiftOnThisDayDate,
-              onRefreshOnThisDay = onRefreshOnThisDay,
-            )
-          }
+        AnimatedContent(
+          targetState = activeTab,
+          transitionSpec = { fadeIn() togetherWith fadeOut() },
+          label = "FourTabTransition",
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { tab ->
+          when (tab) {
+            DashboardTab.TODAY -> {
+              TodayDashboardTab(
+                uiState = uiState,
+                newsUiState = newsUiState,
+                strings = strings,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                selectedCategory = selectedCategory,
+                onSelectCategory = { selectedCategory = it },
+                onRequestNotificationPermission = onRequestNotificationPermission,
+                onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                onMarkDone = onToggleComplete,
+                onSnooze = onSnoozeTask,
+                onSkip = onSkipTask,
+                onEditTask = onEditTask,
+                onSpeakPreview = onSpeakPreview,
+                onListenPanchang = onListenPanchang,
+                onClickMorningPanchangTime = onPickMorningPanchangTime,
+                onAddFestivalReminder = onAddFestivalReminder,
+                onSelectRashi = onSelectRashi,
+                onListenRashi = onListenRashi,
+                onListenBirthdayWish = onListenBirthdayWish,
+                onOpenDailyNews = {
+                  newsSection = NewsSection.DAILY_NEWS
+                  activeTab = DashboardTab.NEWS
+                },
+                onOpenBirthsDeaths = {
+                  newsSection = NewsSection.ON_THIS_DAY
+                  activeTab = DashboardTab.NEWS
+                },
+                onRestoreTask = onRestoreTask,
+              )
+            }
 
-          DashboardTab.TIMELINE -> {
-            ProgressDashboardTab(
-              uiState = uiState,
-              strings = strings,
-              onSelectFilterAndShowHome = { filter ->
-                onSelectFilter(filter)
-                activeTab =
-                  if (filter == TaskFilter.COMPLETED) DashboardTab.HISTORY else DashboardTab.TODAY
-              },
-              onVoiceCreateClick = onVoiceCreateClick,
-            )
-          }
+            DashboardTab.NEWS -> {
+              NewsAndDinvisheshTab(
+                newsUiState = newsUiState,
+                language = uiState.syncSettings.language,
+                strings = strings,
+                selectedSection = newsSection,
+                onSelectSection = { newsSection = it },
+                onSelectTopic = onSelectNewsTopic,
+                onRefreshNews = onRefreshNews,
+                onListenTopHeadlines = onListenTopHeadlines,
+                onListenText = onListenNewsText,
+                onAddNewsReminder = onAddNewsReminder,
+                onShiftOnThisDayDate = onShiftOnThisDayDate,
+                onRefreshOnThisDay = onRefreshOnThisDay,
+                isSpeaking = isSpeaking,
+                onStopSpeaking = onStopSpeaking,
+                isOnline = uiState.isOnline,
+                currentTimeMillis = uiState.currentTimeMillis,
+              )
+            }
 
-          DashboardTab.CALENDAR -> {
-            CalendarTabContent(
-              uiState = uiState,
-              strings = strings,
-              onMarkDone = onToggleComplete,
-              onSnooze = onSnoozeTask,
-              onSkip = onSkipTask,
-              onEditTask = onEditTask,
-              onSpeakPreview = onSpeakPreview,
-              onListenPanchang = onListenPanchang,
-              onClickMorningPanchangTime = onPickMorningPanchangTime,
-              onAddFestivalReminder = onAddFestivalReminder,
-              onSelectRashi = onSelectRashi,
-              onListenRashi = onListenRashi,
-              onOpenSheetSettings = onOpenSheetSettings,
-            )
-          }
+            DashboardTab.TIMELINE -> {
+              ProgressDashboardTab(
+                uiState = uiState,
+                strings = strings,
+                onSelectFilterAndShowHome = { filter ->
+                  onSelectFilter(filter)
+                  activeTab =
+                    if (filter == TaskFilter.COMPLETED) DashboardTab.HISTORY else DashboardTab.TODAY
+                },
+                onVoiceCreateClick = onVoiceCreateClick,
+              )
+            }
 
-          DashboardTab.HISTORY -> {
-            HistoryTabContent(
-              uiState = uiState,
-              strings = strings,
-              onRestoreTask = onRestoreTask,
-              onDeleteTask = { taskPendingDeletion = it },
-            )
+            DashboardTab.CALENDAR -> {
+              CalendarTabContent(
+                uiState = uiState,
+                strings = strings,
+                onMarkDone = onToggleComplete,
+                onSnooze = onSnoozeTask,
+                onSkip = onSkipTask,
+                onEditTask = onEditTask,
+                onSpeakPreview = onSpeakPreview,
+                onListenPanchang = onListenPanchang,
+                onClickMorningPanchangTime = onPickMorningPanchangTime,
+                onAddFestivalReminder = onAddFestivalReminder,
+                onSelectRashi = onSelectRashi,
+                onListenRashi = onListenRashi,
+                onOpenSheetSettings = onOpenSheetSettings,
+              )
+            }
+
+            DashboardTab.HISTORY -> {
+              HistoryTabContent(
+                uiState = uiState,
+                strings = strings,
+                onRestoreTask = onRestoreTask,
+                onDeleteTask = { taskPendingDeletion = it },
+              )
+            }
           }
         }
       }
@@ -647,6 +682,81 @@ fun SmaranScreen(
       },
       onDismiss = { showLanguageDialog = false },
     )
+  }
+}
+
+@Composable
+private fun VoicePlaybackControlBar(
+  label: String?,
+  strings: UiStrings,
+  onStop: () -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.primaryContainer,
+    tonalElevation = 4.dp,
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+    modifier = Modifier.fillMaxWidth().testTag("voice_playback_control_bar"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier.size(38.dp)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+          contentDescription = strings.voicePlayingLabel,
+          tint = Color.White,
+          modifier = Modifier.size(20.dp),
+        )
+      }
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+          text = strings.voicePlayingLabel,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        if (!label.isNullOrBlank()) {
+          Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      Button(
+        onClick = onStop,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+          ),
+        shape = RoundedCornerShape(999.dp),
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("stop_voice_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.StopCircle,
+          contentDescription = strings.stopVoiceBtn,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+          text = strings.stopVoiceBtn,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+    }
   }
 }
 

@@ -5,8 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.work.WorkManager
 import com.example.data.AppDatabase
 import com.example.data.SettingsPreferences
+import com.example.data.TaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,6 +34,11 @@ class BootReceiver : BroadcastReceiver() {
         if (settings.morningPanchangEnabled) {
           PanchangAlarmScheduler(appContext)
             .scheduleDaily(settings.morningPanchangHour, settings.morningPanchangMinute)
+        }
+        if (settings.internetAutoSyncAllowed) {
+          runCatching { WorkManager.getInstance(appContext) }.getOrNull()?.let { wm ->
+            TaskRepository.scheduleDailyMorningWork(wm)
+          }
         }
         Log.d(TAG, "Rescheduled $count upcoming exact alarms on $action")
       } catch (t: Throwable) {

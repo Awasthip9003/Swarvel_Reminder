@@ -3,8 +3,10 @@ package com.example.news
 import com.example.data.AppLanguage
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.JsonReader
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -13,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
 
 @JsonClass(generateAdapter = true)
 data class WikimediaOnThisDayResponse(
@@ -53,6 +56,16 @@ data class UrlTargetDto(
   @Json(name = "page") val page: String? = null,
 )
 
+private data class CachedNewsEntry(
+  val articles: List<NewsArticle>,
+  val fetchedAtMillis: Long,
+)
+
+private data class CachedOnThisDayEntry(
+  val feed: OnThisDayFeed,
+  val fetchedAtMillis: Long,
+)
+
 class NewsAndHistoryRepository(
   private val client: OkHttpClient =
     OkHttpClient.Builder()
@@ -61,12 +74,38 @@ class NewsAndHistoryRepository(
       .connectTimeout(20, TimeUnit.SECONDS)
       .readTimeout(20, TimeUnit.SECONDS)
       .build(),
+  private val cacheDir: File? = null,
 ) {
   private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
   private val onThisDayAdapter = moshi.adapter(WikimediaOnThisDayResponse::class.java)
+  private val cachedNewsAdapter = moshi.adapter(CachedNewsEntry::class.java)
+  private val cachedOnThisDayAdapter = moshi.adapter(CachedOnThisDayEntry::class.java)
 
-  private val newsCache = mutableMapOf<Pair<AppLanguage, NewsTopic>, List<NewsArticle>>()
-  private val onThisDayCache = mutableMapOf<Pair<Int, Int>, OnThisDayFeed>()
+  private val newsCache = mutableMapOf<Pair<AppLanguage, NewsTopic>, CachedNewsEntry>()
+  private val onThisDayCache = mutableMapOf<Triple<AppLanguage, Int, Int>, CachedOnThisDayEntry>()
+
+  fun loadCachedNews(language: AppLanguage, topic: NewsTopic): Pair<List<NewsArticle>, Long>? {
+    val cacheKey = language to topic
+    newsCache[cacheKey]?.let {
+      if (it.articles.isNotEmpty()) return it.articles to it.fetchedAtMillis
+    }
+    val diskEntry = readNewsDiskCache(language, topic) ?: return null
+    if (diskEntry.articles.isEmpty()) return null
+    newsCache[cacheKey] = diskEntry
+    return diskEntry.articles to diskEntry.fetchedAtMillis
+  }
+
+  fun loadCachedOnThisDay(month: Int, day: Int, language: AppLanguage): Pair<OnThisDayFeed, Long>? {
+    val safeMonth = month.coerceIn(1, 12)
+    val safeDay = day.coerceIn(1, 31)
+    val cacheKey = Triple(language, safeMonth, safeDay)
+    onThisDayCache[cacheKey]?.let {
+      return it.feed to it.fetchedAtMillis
+    }
+    val diskEntry = readOnThisDayDiskCache(language, safeMonth, safeDay) ?: return null
+    onThisDayCache[cacheKey] = diskEntry
+    return diskEntry.feed to diskEntry.fetchedAtMillis
+  }
 
   suspend fun fetchDailyNews(
     language: AppLanguage,
@@ -75,8 +114,12 @@ class NewsAndHistoryRepository(
   ): Result<List<NewsArticle>> =
     withContext(Dispatchers.IO) {
       val cacheKey = language to topic
+      val now = System.currentTimeMillis()
       if (!forceRefresh) {
-        newsCache[cacheKey]?.let { if (it.isNotEmpty()) return@withContext Result.success(it) }
+        val existing = newsCache[cacheKey] ?: readNewsDiskCache(language, topic)?.also { newsCache[cacheKey] = it }
+        if (existing != null && existing.articles.isNotEmpty() && now - existing.fetchedAtMillis < NEWS_CACHE_TTL_MS) {
+          return@withContext Result.success(existing.articles)
+        }
       }
       runCatching {
         val url = buildGoogleNewsRssUrl(language, topic)
@@ -96,7 +139,9 @@ class NewsAndHistoryRepository(
           val body = response.body?.string().orEmpty()
           val parsed = DailyNewsRssParser.parse(body, maxItems = 25)
           if (parsed.isNotEmpty()) {
-            newsCache[cacheKey] = parsed
+            val entry = CachedNewsEntry(parsed, System.currentTimeMillis())
+            newsCache[cacheKey] = entry
+            writeNewsDiskCache(language, topic, entry)
           }
           parsed
         }
@@ -106,41 +151,203 @@ class NewsAndHistoryRepository(
   suspend fun fetchOnThisDay(
     month: Int,
     day: Int,
+    language: AppLanguage = AppLanguage.ENGLISH,
     forceRefresh: Boolean = false,
   ): Result<OnThisDayFeed> =
     withContext(Dispatchers.IO) {
       val safeMonth = month.coerceIn(1, 12)
       val safeDay = day.coerceIn(1, 31)
-      val cacheKey = safeMonth to safeDay
+      val cacheKey = Triple(language, safeMonth, safeDay)
+      val now = System.currentTimeMillis()
       if (!forceRefresh) {
-        onThisDayCache[cacheKey]?.let { return@withContext Result.success(it) }
+        val existing =
+          onThisDayCache[cacheKey]
+            ?: readOnThisDayDiskCache(language, safeMonth, safeDay)?.also { onThisDayCache[cacheKey] = it }
+        if (existing != null && now - existing.fetchedAtMillis < ON_THIS_DAY_CACHE_TTL_MS) {
+          return@withContext Result.success(existing.feed)
+        }
       }
       runCatching {
         val mm = String.format(Locale.US, "%02d", safeMonth)
         val dd = String.format(Locale.US, "%02d", safeDay)
-        val url = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/all/$mm/$dd"
-        val request =
-          Request.Builder()
-            .url(url)
-            .header("User-Agent", "SwarVelAndroidApp/1.0 (https://github.com/awasthipradip)")
-            .header("Accept", "application/json")
-            .build()
-        client.newCall(request).execute().use { response ->
-          if (!response.isSuccessful) {
-            throw IOException("HTTP ${response.code}")
+
+        // 1. Try native Wikimedia OnThisDay feed in the selected language first (mr / hi / en).
+        val nativeDto =
+          if (language != AppLanguage.ENGLISH) {
+            fetchWikimediaOnThisDayDto(language.code, mm, dd)
+          } else {
+            null
           }
-          val rawJson = response.body?.string().orEmpty()
-          val dto =
-            onThisDayAdapter.fromJson(rawJson)
-              ?: throw IOException("Empty Wikimedia response")
-          val feed = mapToFeed(safeMonth, safeDay, dto)
-          onThisDayCache[cacheKey] = feed
-          feed
-        }
+
+        val feed =
+          if (nativeDto != null && hasAnyEntries(nativeDto)) {
+            mapToFeed(safeMonth, safeDay, nativeDto)
+          } else {
+            // 2. Fallback to English Wikimedia feed and localize entries into user's chosen language.
+            val englishDto =
+              fetchWikimediaOnThisDayDto("en", mm, dd)
+                ?: throw IOException("Unable to fetch Wikimedia On This Day feed")
+            val rawFeed = mapToFeed(safeMonth, safeDay, englishDto)
+            if (language == AppLanguage.ENGLISH) {
+              rawFeed
+            } else {
+              localizeFeed(rawFeed, targetLangCode = language.code)
+            }
+          }
+
+        val entry = CachedOnThisDayEntry(feed, System.currentTimeMillis())
+        onThisDayCache[cacheKey] = entry
+        writeOnThisDayDiskCache(language, safeMonth, safeDay, entry)
+        feed
       }
     }
 
+  private fun newsDiskFile(language: AppLanguage, topic: NewsTopic): File? {
+    val root = cacheDir ?: return null
+    val dir = File(root, "news_cache").apply { mkdirs() }
+    return File(dir, "news_${language.code}_${topic.name.lowercase(Locale.US)}.json")
+  }
+
+  private fun onThisDayDiskFile(language: AppLanguage, month: Int, day: Int): File? {
+    val root = cacheDir ?: return null
+    val dir = File(root, "news_cache").apply { mkdirs() }
+    return File(dir, "otd_${language.code}_${month}_$day.json")
+  }
+
+  private fun readNewsDiskCache(language: AppLanguage, topic: NewsTopic): CachedNewsEntry? {
+    val file = newsDiskFile(language, topic) ?: return null
+    if (!file.exists()) return null
+    return runCatching { cachedNewsAdapter.fromJson(file.readText()) }.getOrNull()
+  }
+
+  private fun writeNewsDiskCache(language: AppLanguage, topic: NewsTopic, entry: CachedNewsEntry) {
+    val file = newsDiskFile(language, topic) ?: return
+    runCatching { file.writeText(cachedNewsAdapter.toJson(entry)) }
+  }
+
+  private fun readOnThisDayDiskCache(
+    language: AppLanguage,
+    month: Int,
+    day: Int,
+  ): CachedOnThisDayEntry? {
+    val file = onThisDayDiskFile(language, month, day) ?: return null
+    if (!file.exists()) return null
+    return runCatching { cachedOnThisDayAdapter.fromJson(file.readText()) }.getOrNull()
+  }
+
+  private fun writeOnThisDayDiskCache(
+    language: AppLanguage,
+    month: Int,
+    day: Int,
+    entry: CachedOnThisDayEntry,
+  ) {
+    val file = onThisDayDiskFile(language, month, day) ?: return
+    runCatching { file.writeText(cachedOnThisDayAdapter.toJson(entry)) }
+  }
+
+  private fun fetchWikimediaOnThisDayDto(
+    langCode: String,
+    mm: String,
+    dd: String,
+  ): WikimediaOnThisDayResponse? {
+    val url = "https://api.wikimedia.org/feed/v1/wikipedia/$langCode/onthisday/all/$mm/$dd"
+    val request =
+      Request.Builder()
+        .url(url)
+        .header("User-Agent", "SwarVelAndroidApp/1.1 (https://github.com/Awasthip9003/Swarvel_Reminder)")
+        .header("Accept", "application/json")
+        .build()
+    return runCatching {
+      client.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) return@use null
+        val rawJson = response.body?.string().orEmpty()
+        onThisDayAdapter.fromJson(rawJson)
+      }
+    }.getOrNull()
+  }
+
+  private fun hasAnyEntries(dto: WikimediaOnThisDayResponse): Boolean =
+    dto.births.isNotEmpty() || dto.deaths.isNotEmpty() || dto.events.isNotEmpty() || dto.selected.isNotEmpty()
+
+  private fun localizeFeed(feed: OnThisDayFeed, targetLangCode: String): OnThisDayFeed {
+    val localizedBirths = localizeItems(feed.births.take(15), targetLangCode) + feed.births.drop(15)
+    val localizedDeaths = localizeItems(feed.deaths.take(15), targetLangCode) + feed.deaths.drop(15)
+    val localizedEvents = localizeItems(feed.events.take(12), targetLangCode) + feed.events.drop(12)
+    return feed.copy(
+      births = localizedBirths,
+      deaths = localizedDeaths,
+      events = localizedEvents,
+    )
+  }
+
+  private fun localizeItems(items: List<OnThisDayItem>, targetLangCode: String): List<OnThisDayItem> {
+    if (items.isEmpty()) return items
+    // Translate compact "title ||| summary" lines in small chunks to stay fast and respect URL length.
+    val translatedItems = items.toMutableList()
+    val chunkSize = 5
+    var offset = 0
+    while (offset < items.size) {
+      val chunk = items.subList(offset, minOf(offset + chunkSize, items.size))
+      val payload =
+        chunk.mapIndexed { idx, item ->
+          val cleanTitle = item.title.replace("\n", " ").trim()
+          val cleanSummary =
+            item.summary.replace("\n", " ").trim().take(220)
+          "#$idx# $cleanTitle — $cleanSummary"
+        }.joinToString("\n")
+
+      val translatedBlock = translateText(payload, targetLangCode)
+      if (!translatedBlock.isNullOrBlank()) {
+        val lines = translatedBlock.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        chunk.forEachIndexed { localIdx, original ->
+          val matchedLine =
+            lines.firstOrNull { it.startsWith("#$localIdx#") }
+              ?: lines.getOrNull(localIdx)
+          if (!matchedLine.isNullOrBlank()) {
+            val cleaned = matchedLine.replace(Regex("^#\\d+#\\s*"), "").trim()
+            val splitIdx = cleaned.indexOf("—")
+            if (splitIdx > 0) {
+              val newTitle = cleaned.substring(0, splitIdx).trim()
+              val newSummary = cleaned.substring(splitIdx + 1).trim()
+              translatedItems[offset + localIdx] =
+                original.copy(
+                  title = newTitle.ifBlank { original.title },
+                  summary = newSummary.ifBlank { original.summary },
+                )
+            } else if (cleaned.isNotBlank()) {
+              translatedItems[offset + localIdx] = original.copy(summary = cleaned)
+            }
+          }
+        }
+      }
+      offset += chunkSize
+    }
+    return translatedItems
+  }
+
+  private fun translateText(text: String, targetLangCode: String): String? {
+    if (text.isBlank()) return null
+    return runCatching {
+      val encoded = URLEncoder.encode(text, "UTF-8")
+      val url =
+        "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=$targetLangCode&dt=t&q=$encoded"
+      val request =
+        Request.Builder()
+          .url(url)
+          .header("User-Agent", "SwarVelAndroidApp/1.1")
+          .build()
+      client.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) return@use null
+        val body = response.body?.string().orEmpty()
+        parseGoogleTranslatePayload(body)
+      }
+    }.getOrNull()
+  }
+
   companion object {
+    private const val NEWS_CACHE_TTL_MS = 2 * 60_000L
+    private const val ON_THIS_DAY_CACHE_TTL_MS = 30 * 60_000L
+
     private val INDIA_KEYWORDS =
       listOf(
         "india",
@@ -161,6 +368,37 @@ class NewsAndHistoryRepository(
         "mughal",
         "maratha",
       )
+
+    internal fun parseGoogleTranslatePayload(rawJson: String): String {
+      if (rawJson.isBlank()) return ""
+      return runCatching {
+        val reader = JsonReader.of(Buffer().writeUtf8(rawJson))
+        reader.isLenient = true
+        buildString {
+          if (reader.peek() != JsonReader.Token.BEGIN_ARRAY) return@buildString
+          reader.beginArray()
+          if (reader.hasNext() && reader.peek() == JsonReader.Token.BEGIN_ARRAY) {
+            reader.beginArray()
+            while (reader.hasNext()) {
+              if (reader.peek() == JsonReader.Token.BEGIN_ARRAY) {
+                reader.beginArray()
+                if (reader.hasNext() && reader.peek() == JsonReader.Token.STRING) {
+                  append(reader.nextString())
+                }
+                while (reader.hasNext()) {
+                  reader.skipValue()
+                }
+                reader.endArray()
+              } else {
+                reader.skipValue()
+              }
+            }
+            reader.endArray()
+          }
+          reader.close()
+        }.trim()
+      }.getOrDefault("")
+    }
 
     fun buildGoogleNewsRssUrl(language: AppLanguage, topic: NewsTopic): String {
       val (hl, gl, ceid) =

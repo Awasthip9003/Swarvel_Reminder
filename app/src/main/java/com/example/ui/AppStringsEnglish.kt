@@ -262,6 +262,7 @@ internal object EnglishUiStrings : UiStrings {
   override val panchangFilterAmavasyaTithi = "Amavasya / Tithi"
   override val panchangFilterFestivals = "Festivals"
   override val rashiSectionTitle = "Daily Rashifal (Hindu Panchang)"
+  override val rashiDailyUpdatedLabel: (String) -> String = { date -> "Daily Update • $date" }
   override val rashiChandraPrefix = "Moon Sign"
   override val rashiNakshatraPrefix = "Nakshatra"
   override val rashiListenDesc = "Listen Rashifal"
@@ -304,4 +305,22 @@ internal object EnglishUiStrings : UiStrings {
   override val msgNotifGranted = "Notification permission granted"
   override val msgNotifDenied = "Notifications denied — alarm cards won't appear"
   override val msgCopiedScript = "Copied Apps Script Code.gs to clipboard"
+  override val stopVoiceBtn = "Stop"
+  override val voicePlayingLabel = "Playing voice"
+  override val internetSyncTitle = "Allow Internet Auto-Updates"
+  override val internetSyncDesc =
+    "Allow SwarVel to automatically synchronize news, On This Day history, and reminders over the internet."
+  override val internetAllowBtn = "Allow Auto-Sync"
+  override val internetDenyBtn = "Not Now"
+  override val internetAutoSyncToggle = "Internet Auto-Sync"
+  override val internetAutoSyncToggleDesc = "Auto-update news, On This Day & Sheets daily at 5:30 AM and when online"
+  override val statusOnlineSynced: (String) -> String = { time -> "Online • Synced $time" }
+  override val statusOffline = "Offline • Waiting for internet"
+  override val lastUpdatedLabel: (String) -> String = { time -> "Updated: $time" }
+  override val msgAllDataSynced = "All data synchronized from internet!"
+  override val completedHistoryBanner: (String) -> String = { title -> "\"$title\" completed & saved to History" }
+  override val historySummaryStats: (Int, Int) -> String = { done, skipped ->
+    "Completed: $done  •  Skipped: $skipped"
+  }
+  override val searchHistoryMatches = "Matches from History"
 }
