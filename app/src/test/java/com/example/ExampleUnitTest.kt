@@ -1,0 +1,386 @@
+package com.example
+
+import com.example.alarm.VoiceTaskParser
+import com.example.data.AppLanguage
+import com.example.data.SyncSettings
+import com.example.data.TaskCategory
+import com.example.data.TaskEntity
+import com.example.network.SheetGetResponse
+import com.example.network.SheetTaskDto
+import com.example.news.DailyNewsRssParser
+import com.example.news.NewsAndHistoryRepository
+import com.example.news.NewsTopic
+import com.example.news.OnThisDayEntryDto
+import com.example.news.OnThisDayPageDto
+import com.example.news.OnThisDayType
+import com.example.news.PageTitlesDto
+import com.example.news.WikimediaOnThisDayResponse
+import com.example.panchang.ChandrabalaLevel
+import com.example.panchang.HinduPanchangEngine
+import com.example.panchang.RashiBhavishyaEngine
+import com.example.panchang.SpecialTithiType
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import java.util.Calendar
+import java.util.TimeZone
+import org.junit.Assert.*
+import org.junit.Test
+
+class ExampleUnitTest {
+  @Test
+  fun parseSpokenTask_englishRelativeMinutes_extractsTitleAndSchedule() {
+    val base = 1_700_000_000_000L
+    val parsed = VoiceTaskParser.parseSpokenTask("Call dentist in 15 minutes", nowMillis = base)
+    assertEquals("Call dentist", parsed.title)
+    assertNotNull(parsed.triggerAtMillis)
+    val expected =
+      Calendar.getInstance().apply {
+        timeInMillis = base + 15 * 60_000L
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    assertEquals(expected, parsed.triggerAtMillis)
+  }
+
+  @Test
+  fun parseSpokenTask_marathiDevanagariMinutes_extractsTitleAndSchedule() {
+    val base = 1_700_000_000_000L
+    val parsed = VoiceTaskParser.parseSpokenTask("१० मिनिटांनी औषध घेणे", nowMillis = base)
+    assertEquals("औषध घेणे", parsed.title)
+    assertNotNull(parsed.triggerAtMillis)
+  }
+
+  @Test
+  fun parseSpokenTask_hindiHourPhrase_extractsTitleAndSchedule() {
+    val base = 1_700_000_000_000L
+    val parsed = VoiceTaskParser.parseSpokenTask("2 घंटे बाद मीटिंग", nowMillis = base)
+    assertEquals("मीटिंग", parsed.title)
+    assertNotNull(parsed.triggerAtMillis)
+  }
+
+  @Test
+  fun parseSpokenTask_plainTextWithoutTime_keepsOriginalTitle() {
+    val parsed = VoiceTaskParser.parseSpokenTask("Buy groceries and milk")
+    assertEquals("Buy groceries and milk", parsed.title)
+    assertNull(parsed.triggerAtMillis)
+  }
+
+  @Test
+  fun taskCategory_inferFromMultilingualText_mapsCorrectly() {
+    assertEquals(TaskCategory.MEDICATION, TaskCategory.inferFromText("Dolo 500 after food"))
+    assertEquals(TaskCategory.MEDICATION, TaskCategory.inferFromText("सकाळी औषध घेणे"))
+    assertEquals(TaskCategory.STUDY, TaskCategory.inferFromText("गणित अभ्यास"))
+    assertEquals(TaskCategory.MEETING, TaskCategory.inferFromText("ऑफिस मीटिंग"))
+    assertEquals(TaskCategory.BIRTHDAY, TaskCategory.inferFromText("राहुलचा वाढदिवस"))
+    assertEquals(TaskCategory.BIRTHDAY, TaskCategory.inferFromText("Mom Birthday wish"))
+    assertEquals(TaskCategory.YOGA, TaskCategory.inferFromText("सकाळी योगा व मेडिटेशन"))
+    assertEquals(TaskCategory.YOGA, TaskCategory.inferFromText("Morning Pranayama & Yoga"))
+    assertEquals(TaskCategory.GENERAL, TaskCategory.inferFromText("Water plants"))
+  }
+
+  @Test
+  fun taskEntity_taskCategory_usesStoredCategoryWhenValid() {
+    val entity =
+      TaskEntity(
+        id = "1",
+        title = "Water plants",
+        triggerAtMillis = 1_700_000_000_000L,
+        category = TaskCategory.STUDY.name,
+      )
+    assertEquals(TaskCategory.STUDY, entity.taskCategory)
+  }
+
+  @Test
+  fun sheetBackupMapping_preservesAllReminderFields() {
+    val original =
+      TaskEntity(
+        id = "task-42",
+        title = "Take Dolo 500",
+        notes = "After lunch",
+        triggerAtMillis = 1_790_000_000_000L,
+        isCompleted = false,
+        updatedAtMillis = 1_789_000_000_000L,
+        category = TaskCategory.MEDICATION.name,
+        isSkipped = true,
+      )
+
+    val dto = original.toSheetDto()
+    val restored = TaskEntity.fromSheetDto(dto)
+
+    assertEquals(original.id, restored.id)
+    assertEquals(original.title, restored.title)
+    assertEquals(original.notes, restored.notes)
+    assertEquals(original.triggerAtMillis, restored.triggerAtMillis)
+    assertEquals(original.isCompleted, restored.isCompleted)
+    assertEquals(original.category, restored.category)
+    assertEquals(original.isSkipped, restored.isSkipped)
+    assertTrue(restored.isSynced)
+  }
+
+  @Test
+  fun sheetGetResponse_parsesLegacyRowsWithoutCategoryOrSkippedColumns() {
+    val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    val adapter = moshi.adapter(SheetGetResponse::class.java)
+    val legacyJson =
+      """
+      {
+        "status": "success",
+        "tasks": [
+          {
+            "id": "legacy-1",
+            "title": "Math homework",
+            "notes": "Chapter 5",
+            "triggerAtMillis": 1790000000000,
+            "isCompleted": false,
+            "updatedAtMillis": 1789000000000
+          }
+        ]
+      }
+      """.trimIndent()
+
+    val parsed = adapter.fromJson(legacyJson)
+    assertNotNull(parsed)
+    assertEquals(1, parsed?.tasks?.size)
+    val restored = TaskEntity.fromSheetDto(parsed!!.tasks.first())
+    assertEquals(TaskCategory.STUDY, restored.taskCategory)
+    assertFalse(restored.isSkipped)
+  }
+
+  @Test
+  fun hinduPanchang_upcoming45Days_findsAmavasyaPurnimaAndEkadashi() {
+    val start =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.OCTOBER, 7, 7, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+
+    val upcoming =
+      HinduPanchangEngine.upcomingSpecialDays(
+        startMillis = start,
+        horizonDays = 45,
+        language = AppLanguage.MARATHI,
+      )
+
+    assertTrue(upcoming.any { it.info.isAmavasya })
+    assertTrue(upcoming.any { it.info.isPurnima })
+    assertTrue(upcoming.count { it.info.specialType == SpecialTithiType.EKADASHI } >= 2)
+  }
+
+  @Test
+  fun hinduPanchang_year2026_resolvesMajorMarathiFestivalsAndMakarSankranti() {
+    val jan14 =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.JANUARY, 14, 7, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val sankrantiInfo = HinduPanchangEngine.forMillis(jan14, AppLanguage.MARATHI)
+    assertTrue(sankrantiInfo.festivals.contains("मकर संक्रांत"))
+
+    val jan1 =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.JANUARY, 1, 7, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val yearFestivals =
+      HinduPanchangEngine.upcomingSpecialDays(
+        startMillis = jan1,
+        horizonDays = 365,
+        language = AppLanguage.MARATHI,
+      ).flatMap { it.info.festivals }
+
+    assertTrue(yearFestivals.contains("गुढी पाडवा"))
+    assertTrue(yearFestivals.contains("श्री गणेश चतुर्थी"))
+    assertTrue(yearFestivals.contains("लक्ष्मीपूजन (दिवाळी अमावस्या)"))
+    assertTrue(yearFestivals.contains("महाशिवरात्री"))
+  }
+
+  @Test
+  fun hinduPanchang_morningVoiceAnnouncement_includesVaarTithiAndAmavasya() {
+    val start =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.OCTOBER, 7, 7, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val amavasyaItem =
+      HinduPanchangEngine.upcomingSpecialDays(
+        startMillis = start,
+        horizonDays = 35,
+        language = AppLanguage.MARATHI,
+      ).first { it.info.isAmavasya }
+
+    val spoken =
+      HinduPanchangEngine.formatMorningVoiceAnnouncement(
+        info = amavasyaItem.info,
+        userName = "प्रदीप",
+        language = AppLanguage.MARATHI,
+      )
+    assertTrue(spoken.contains("प्रदीप"))
+    assertTrue(spoken.contains(amavasyaItem.info.vaarName))
+    assertTrue(spoken.contains("अमावस्या"))
+  }
+
+  @Test
+  fun rashiBhavishya_panchangBased_computesAll12RashisWithChandrabala() {
+    val date =
+      Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        set(2026, Calendar.DECEMBER, 12, 7, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+
+    val allForecasts = RashiBhavishyaEngine.allForecastsForDate(date, AppLanguage.MARATHI)
+    assertEquals(12, allForecasts.size)
+
+    // Exactly 6 Rashis get Uttam Chandrabala (1, 3, 6, 7, 10, 11), 3 Madhyam (2, 5, 9), 3 Savadhan (4, 8, 12)
+    assertEquals(6, allForecasts.count { it.chandrabala == ChandrabalaLevel.UTTAM })
+    assertEquals(3, allForecasts.count { it.chandrabala == ChandrabalaLevel.MADHYAM })
+    assertEquals(3, allForecasts.count { it.chandrabala == ChandrabalaLevel.SAVADHAN })
+
+    val transitRashi = allForecasts.first().panchangInfo.chandraRashiIndex
+    val eighthFromMoon = (transitRashi - 7 + 12) % 12
+    val chandrashtamaForecast = allForecasts[eighthFromMoon]
+    assertEquals(8, chandrashtamaForecast.transitHouse)
+    assertTrue(chandrashtamaForecast.chandrabalaLabel.contains("चंद्राष्टम"))
+
+    val voiceText =
+      RashiBhavishyaEngine.formatVoiceSummary(
+        forecast = allForecasts.first(),
+        userName = "प्रदीप",
+        language = AppLanguage.MARATHI,
+      )
+    assertTrue(voiceText.contains("प्रदीप"))
+    assertTrue(voiceText.contains(allForecasts.first().panchangInfo.nakshatraName))
+  }
+
+  @Test
+  fun dailyRepeat_nextDailyTriggerMillis_preservesTimeAndAdvancesToNextDay() {
+    val baseTrigger =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 12, 6, 30, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val nowSameMorningAfterTrigger =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 12, 6, 30, 5)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+
+    val nextMillis = TaskEntity.nextDailyTriggerMillis(baseTrigger, nowSameMorningAfterTrigger)
+    val nextCal = Calendar.getInstance().apply { timeInMillis = nextMillis }
+    assertEquals(13, nextCal.get(Calendar.DAY_OF_MONTH))
+    assertEquals(6, nextCal.get(Calendar.HOUR_OF_DAY))
+    assertEquals(30, nextCal.get(Calendar.MINUTE))
+  }
+
+  @Test
+  fun userProfile_birthdayDetectionCountdownAndWishVoice_workAcrossLanguages() {
+    val today =
+      Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 12, 8, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+      }.timeInMillis
+    val birthdayProfile =
+      SyncSettings(
+        userName = "प्रदीप",
+        birthDay = 12,
+        birthMonth = 12,
+        birthYear = 1996,
+      )
+
+    assertTrue(birthdayProfile.hasBirthDate)
+    assertTrue(birthdayProfile.isBirthdayToday(today))
+    assertEquals(0, birthdayProfile.daysUntilBirthday(today))
+    assertEquals(30, birthdayProfile.ageTurningToday(today))
+
+    val upcomingProfile = birthdayProfile.copy(birthDay = 15, birthMonth = 12)
+    assertFalse(upcomingProfile.isBirthdayToday(today))
+    assertEquals(3, upcomingProfile.daysUntilBirthday(today))
+
+    val marathiWish = HinduPanchangEngine.formatBirthdayWishVoice("प्रदीप", 30, AppLanguage.MARATHI)
+    assertTrue(marathiWish.contains("प्रदीप"))
+    assertTrue(marathiWish.contains("३०") || marathiWish.contains("30"))
+    assertTrue(marathiWish.contains("वाढदिवसाच्या"))
+  }
+
+  @Test
+  fun dailyNewsRssParser_parsesMarathiHeadlinesStripsHtmlAndMarksImportant() {
+    val sampleRss =
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0">
+        <channel>
+          <title>Top stories - Marathi</title>
+          <item>
+            <title>पुणे आणि मुंबईत आज महत्त्वाची बैठक - लोकमत</title>
+            <link>https://example.com/news/1</link>
+            <pubDate>Sat, 12 Dec 2026 08:30:00 GMT</pubDate>
+            <description>&lt;a href="https://example.com"&gt;सविस्तर बातमी&lt;/a&gt; &amp;amp; ताज्या घडामोडी</description>
+            <source url="https://lokmat.com">Lokmat</source>
+          </item>
+          <item>
+            <title>Cricket match highlights - ESPN</title>
+            <link>https://example.com/news/2</link>
+            <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
+            <description>Match report &amp; scores</description>
+          </item>
+        </channel>
+      </rss>
+      """.trimIndent()
+
+    val parsed = DailyNewsRssParser.parse(sampleRss)
+    assertEquals(2, parsed.size)
+    assertEquals("पुणे आणि मुंबईत आज महत्त्वाची बैठक", parsed[0].title)
+    assertEquals("Lokmat", parsed[0].source)
+    assertTrue(parsed[0].isImportant)
+    assertFalse(parsed[0].summary.contains("<a"))
+    assertTrue(parsed[0].summary.contains("सविस्तर बातमी & ताज्या घडामोडी"))
+    assertEquals("ESPN", parsed[1].source)
+  }
+
+  @Test
+  fun newsAndHistoryRepository_buildsLocalizedRssUrlsAndMapsBirthsDeaths() {
+    val mrUrl =
+      NewsAndHistoryRepository.buildGoogleNewsRssUrl(AppLanguage.MARATHI, NewsTopic.TOP_HEADLINES)
+    assertTrue(mrUrl.contains("hl=mr"))
+    assertTrue(mrUrl.contains("ceid=IN:mr"))
+
+    val response =
+      WikimediaOnThisDayResponse(
+        births =
+          listOf(
+            OnThisDayEntryDto(
+              text = "Rajinikanth, Indian actor",
+              year = 1950,
+              pages =
+                listOf(
+                  OnThisDayPageDto(
+                    titles = PageTitlesDto("Rajinikanth"),
+                    description = "Indian actor",
+                    extract = "Born in Bangalore, India.",
+                  )
+                ),
+            ),
+            OnThisDayEntryDto(
+              text = "Frank Sinatra, American singer",
+              year = 1915,
+              pages = listOf(OnThisDayPageDto(titles = PageTitlesDto("Frank Sinatra"))),
+            ),
+          ),
+        deaths =
+          listOf(
+            OnThisDayEntryDto(
+              text = "Ramanand Sagar, Indian film director",
+              year = 2005,
+              pages = listOf(OnThisDayPageDto(titles = PageTitlesDto("Ramanand Sagar"))),
+            )
+          ),
+      )
+
+    val feed = NewsAndHistoryRepository.mapToFeed(12, 12, response)
+    assertEquals(2, feed.births.size)
+    assertEquals(1, feed.deaths.size)
+    assertEquals("Rajinikanth", feed.births.first().title)
+    assertTrue(feed.births.first().isIndiaRelevant)
+    assertEquals(OnThisDayType.BIRTH, feed.births.first().type)
+    assertEquals(OnThisDayType.DEATH, feed.deaths.first().type)
+  }
+}

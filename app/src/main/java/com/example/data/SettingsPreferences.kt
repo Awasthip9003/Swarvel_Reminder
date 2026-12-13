@@ -1,0 +1,231 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "smaran_prefs")
+
+enum class AppLanguage(val code: String) {
+  MARATHI("mr"),
+  HINDI("hi"),
+  ENGLISH("en");
+
+  companion object {
+    fun fromCode(code: String?): AppLanguage =
+      entries.firstOrNull { it.code == code } ?: MARATHI
+  }
+}
+
+enum class VoiceGender(val code: String) {
+  FEMALE("female"),
+  MALE("male");
+
+  companion object {
+    fun fromCode(code: String?): VoiceGender =
+      entries.firstOrNull { it.code == code } ?: FEMALE
+  }
+}
+
+enum class AppThemeMode(val code: String) {
+  SYSTEM("system"),
+  LIGHT("light"),
+  DARK("dark");
+
+  companion object {
+    fun fromCode(code: String?): AppThemeMode =
+      entries.firstOrNull { it.code == code } ?: SYSTEM
+  }
+}
+
+data class SyncSettings(
+  val userName: String = "",
+  val birthDay: Int = 0, // 1..31, 0 = not set
+  val birthMonth: Int = 0, // 1..12, 0 = not set
+  val birthYear: Int = 0, // 0 = year omitted
+  val sheetWebAppUrl: String = "",
+  val lastSyncMillis: Long = 0L,
+  val lastSyncStatus: String = "",
+  val autoSyncEnabled: Boolean = true,
+  val language: AppLanguage = AppLanguage.MARATHI,
+  val voiceGender: VoiceGender = VoiceGender.FEMALE,
+  val preferredVoiceName: String = "",
+  val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+  val morningPanchangEnabled: Boolean = true,
+  val morningPanchangHour: Int = 7,
+  val morningPanchangMinute: Int = 0,
+  val selectedRashiIndex: Int = 0,
+) {
+  val hasBirthDate: Boolean
+    get() = birthDay in 1..31 && birthMonth in 1..12
+
+  fun isBirthdayToday(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    if (!hasBirthDate) return false
+    val cal =
+      java.util.Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+      }
+    val todayDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+    val todayMonth = cal.get(java.util.Calendar.MONTH) + 1
+    return birthDay == todayDay && birthMonth == todayMonth
+  }
+
+  fun daysUntilBirthday(nowMillis: Long = System.currentTimeMillis()): Int? {
+    if (!hasBirthDate) return null
+    val today =
+      java.util.Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+      }
+    val target =
+      java.util.Calendar.getInstance().apply {
+        timeInMillis = today.timeInMillis
+        set(java.util.Calendar.MONTH, birthMonth - 1)
+        val maxDay = getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        set(java.util.Calendar.DAY_OF_MONTH, birthDay.coerceAtMost(maxDay))
+        if (timeInMillis < today.timeInMillis) {
+          add(java.util.Calendar.YEAR, 1)
+          val nextMaxDay = getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+          set(java.util.Calendar.DAY_OF_MONTH, birthDay.coerceAtMost(nextMaxDay))
+        }
+      }
+    val diffDays = ((target.timeInMillis - today.timeInMillis) / (24L * 60 * 60 * 1000L)).toInt()
+    return diffDays.coerceAtLeast(0)
+  }
+
+  fun ageTurningToday(nowMillis: Long = System.currentTimeMillis()): Int? {
+    if (!hasBirthDate || birthYear < 1900) return null
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val year = cal.get(java.util.Calendar.YEAR)
+    val age = year - birthYear
+    return if (age in 1..130) age else null
+  }
+}
+
+class SettingsPreferences(private val context: Context) {
+
+  private object Keys {
+    val USER_NAME = stringPreferencesKey("user_name")
+    val BIRTH_DAY = androidx.datastore.preferences.core.intPreferencesKey("birth_day")
+    val BIRTH_MONTH = androidx.datastore.preferences.core.intPreferencesKey("birth_month")
+    val BIRTH_YEAR = androidx.datastore.preferences.core.intPreferencesKey("birth_year")
+    val SHEET_WEB_APP_URL = stringPreferencesKey("sheet_web_app_url")
+    val LAST_SYNC_MILLIS = longPreferencesKey("last_sync_millis")
+    val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
+    val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
+    val APP_LANGUAGE = stringPreferencesKey("app_language")
+    val VOICE_GENDER = stringPreferencesKey("voice_gender")
+    val PREFERRED_VOICE_NAME = stringPreferencesKey("preferred_voice_name")
+    val THEME_MODE = stringPreferencesKey("theme_mode")
+    val MORNING_PANCHANG_ENABLED = booleanPreferencesKey("morning_panchang_enabled")
+    val MORNING_PANCHANG_HOUR = androidx.datastore.preferences.core.intPreferencesKey("morning_panchang_hour")
+    val MORNING_PANCHANG_MINUTE = androidx.datastore.preferences.core.intPreferencesKey("morning_panchang_minute")
+    val SELECTED_RASHI_INDEX = androidx.datastore.preferences.core.intPreferencesKey("selected_rashi_index")
+  }
+
+  val settingsFlow: Flow<SyncSettings> =
+    context.dataStore.data.map { prefs ->
+      SyncSettings(
+        userName = prefs[Keys.USER_NAME] ?: "",
+        birthDay = (prefs[Keys.BIRTH_DAY] ?: 0).coerceIn(0, 31),
+        birthMonth = (prefs[Keys.BIRTH_MONTH] ?: 0).coerceIn(0, 12),
+        birthYear = (prefs[Keys.BIRTH_YEAR] ?: 0).coerceAtLeast(0),
+        sheetWebAppUrl = prefs[Keys.SHEET_WEB_APP_URL] ?: "",
+        lastSyncMillis = prefs[Keys.LAST_SYNC_MILLIS] ?: 0L,
+        lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS] ?: "",
+        autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
+        language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
+        voiceGender = VoiceGender.fromCode(prefs[Keys.VOICE_GENDER]),
+        preferredVoiceName = prefs[Keys.PREFERRED_VOICE_NAME] ?: "",
+        themeMode = AppThemeMode.fromCode(prefs[Keys.THEME_MODE]),
+        morningPanchangEnabled = prefs[Keys.MORNING_PANCHANG_ENABLED] ?: true,
+        morningPanchangHour = (prefs[Keys.MORNING_PANCHANG_HOUR] ?: 7).coerceIn(0, 23),
+        morningPanchangMinute = (prefs[Keys.MORNING_PANCHANG_MINUTE] ?: 0).coerceIn(0, 59),
+        selectedRashiIndex = (prefs[Keys.SELECTED_RASHI_INDEX] ?: 0).coerceIn(0, 11),
+      )
+    }
+
+  suspend fun getCurrentSettings(): SyncSettings = settingsFlow.first()
+
+  suspend fun saveUserName(name: String) {
+    context.dataStore.edit { prefs -> prefs[Keys.USER_NAME] = name.trim() }
+  }
+
+  suspend fun saveUserProfile(
+    name: String,
+    birthDay: Int,
+    birthMonth: Int,
+    birthYear: Int,
+    selectedRashiIndex: Int,
+  ) {
+    context.dataStore.edit { prefs ->
+      if (name.trim().isNotEmpty()) {
+        prefs[Keys.USER_NAME] = name.trim()
+      }
+      prefs[Keys.BIRTH_DAY] = birthDay.coerceIn(0, 31)
+      prefs[Keys.BIRTH_MONTH] = birthMonth.coerceIn(0, 12)
+      prefs[Keys.BIRTH_YEAR] = birthYear.coerceAtLeast(0)
+      prefs[Keys.SELECTED_RASHI_INDEX] = selectedRashiIndex.coerceIn(0, 11)
+    }
+  }
+
+  suspend fun saveSheetWebAppUrl(url: String) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHEET_WEB_APP_URL] = url.trim()
+      if (url.isBlank()) {
+        prefs[Keys.LAST_SYNC_STATUS] = ""
+      }
+    }
+  }
+
+  suspend fun setAutoSyncEnabled(enabled: Boolean) {
+    context.dataStore.edit { prefs -> prefs[Keys.AUTO_SYNC_ENABLED] = enabled }
+  }
+
+  suspend fun setLanguage(language: AppLanguage) {
+    context.dataStore.edit { prefs -> prefs[Keys.APP_LANGUAGE] = language.code }
+  }
+
+  suspend fun setVoicePreference(gender: VoiceGender, preferredVoiceName: String = "") {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.VOICE_GENDER] = gender.code
+      prefs[Keys.PREFERRED_VOICE_NAME] = preferredVoiceName.trim()
+    }
+  }
+
+  suspend fun setThemeMode(themeMode: AppThemeMode) {
+    context.dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = themeMode.code }
+  }
+
+  suspend fun setMorningPanchangPreference(enabled: Boolean, hour: Int, minute: Int) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.MORNING_PANCHANG_ENABLED] = enabled
+      prefs[Keys.MORNING_PANCHANG_HOUR] = hour.coerceIn(0, 23)
+      prefs[Keys.MORNING_PANCHANG_MINUTE] = minute.coerceIn(0, 59)
+    }
+  }
+
+  suspend fun setSelectedRashiIndex(index: Int) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SELECTED_RASHI_INDEX] = index.coerceIn(0, 11)
+    }
+  }
+
+  suspend fun saveSyncResult(timestampMillis: Long, statusMessage: String) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.LAST_SYNC_MILLIS] = timestampMillis
+      prefs[Keys.LAST_SYNC_STATUS] = statusMessage
+    }
+  }
+}

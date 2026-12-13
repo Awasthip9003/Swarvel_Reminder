@@ -1,0 +1,830 @@
+package com.example.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Translate
+import com.example.news.NewsArticle
+import com.example.news.NewsTopic
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.AppLanguage
+import com.example.data.AppThemeMode
+import com.example.data.TaskCategory
+import com.example.data.TaskEntity
+import com.example.panchang.DailyRashiBhavishya
+import com.example.panchang.HinduPanchangEngine
+import com.example.panchang.HinduPanchangInfo
+import com.example.ui.theme.CoralAccentEnd
+import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.HeroEndDark
+import com.example.ui.theme.HeroMidDark
+import com.example.ui.theme.HeroMidLight
+import com.example.ui.theme.HeroStartLight
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+private enum class DashboardTab {
+  TODAY,
+  NEWS,
+  TIMELINE,
+  CALENDAR,
+  HISTORY,
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SmaranScreen(
+  uiState: TaskUiState,
+  newsUiState: NewsUiState,
+  onRequestNotificationPermission: () -> Unit,
+  onRequestExactAlarmPermission: () -> Unit,
+  onSelectFilter: (TaskFilter) -> Unit,
+  onAddClick: () -> Unit,
+  onVoiceCreateClick: () -> Unit,
+  onEditTask: (TaskEntity) -> Unit,
+  onToggleComplete: (TaskEntity) -> Unit,
+  onSnoozeTask: (TaskEntity) -> Unit,
+  onSkipTask: (TaskEntity) -> Unit,
+  onRestoreTask: (TaskEntity) -> Unit,
+  onDeleteTask: (TaskEntity) -> Unit,
+  onSpeakPreview: (String) -> Unit,
+  onListenPanchang: (HinduPanchangInfo) -> Unit,
+  onSelectRashi: (Int) -> Unit,
+  onListenRashi: (DailyRashiBhavishya) -> Unit,
+  onListenBirthdayWish: () -> Unit,
+  onSelectNewsTopic: (NewsTopic) -> Unit,
+  onRefreshNews: () -> Unit,
+  onListenTopHeadlines: (List<NewsArticle>) -> Unit,
+  onListenNewsText: (String) -> Unit,
+  onAddNewsReminder: (String) -> Unit,
+  onShiftOnThisDayDate: (Int) -> Unit,
+  onRefreshOnThisDay: () -> Unit,
+  onAddFestivalReminder: (String, Long) -> Unit,
+  onToggleMorningPanchang: (Boolean) -> Unit,
+  onPickMorningPanchangTime: () -> Unit,
+  onOpenSheetSettings: () -> Unit,
+  onOpenVoiceSettings: () -> Unit,
+  onSelectThemeMode: (AppThemeMode) -> Unit,
+  onEditUserName: () -> Unit,
+  onOpenContact: () -> Unit,
+  onSyncNow: () -> Unit,
+  onSelectLanguage: (AppLanguage) -> Unit,
+  onDismissBanner: () -> Unit,
+  onRequestExitApp: () -> Unit,
+) {
+  val snackbarHostState = remember { SnackbarHostState() }
+  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+  var activeTab by rememberSaveable { mutableStateOf(DashboardTab.TODAY) }
+  var newsSection by rememberSaveable { mutableStateOf(NewsSection.DAILY_NEWS) }
+  var searchQuery by rememberSaveable { mutableStateOf("") }
+  var selectedCategory by rememberSaveable { mutableStateOf<TaskCategory?>(null) }
+  var taskPendingDeletion by remember { mutableStateOf<TaskEntity?>(null) }
+  var showLanguageDialog by remember { mutableStateOf(false) }
+  val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+  val drawerScope = rememberCoroutineScope()
+
+  BackHandler {
+    when {
+      drawerState.isOpen -> drawerScope.launch { drawerState.close() }
+      activeTab != DashboardTab.TODAY -> activeTab = DashboardTab.TODAY
+      else -> onRequestExitApp()
+    }
+  }
+
+  LaunchedEffect(uiState.statusBannerMessage) {
+    uiState.statusBannerMessage?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      onDismissBanner()
+    }
+  }
+
+  val isDarkScreen = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val bgColor = MaterialTheme.colorScheme.background
+
+  val todayHeaderDate =
+    remember(uiState.syncSettings.language) {
+      val locale =
+        when (uiState.syncSettings.language) {
+          AppLanguage.MARATHI -> Locale("mr", "IN")
+          AppLanguage.HINDI -> Locale("hi", "IN")
+          AppLanguage.ENGLISH -> Locale.ENGLISH
+        }
+      val dateFmt = SimpleDateFormat("MMM d, yyyy", locale)
+      "${strings.navToday}, ${dateFmt.format(Date())}"
+    }
+
+  val timeGreeting =
+    remember(uiState.syncSettings.language) {
+      val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+      when {
+        hour < 12 -> strings.greetingMorning
+        hour < 17 -> strings.greetingAfternoon
+        else -> strings.greetingEvening
+      }
+    }
+
+  val sampleVoiceTitle =
+    uiState.nextUpcomingTask?.title
+      ?: when (uiState.syncSettings.language) {
+        AppLanguage.MARATHI -> "औषध घेणे"
+        AppLanguage.HINDI -> "दवा लेना"
+        AppLanguage.ENGLISH -> "Take Dolo 500"
+      }
+
+  ModalNavigationDrawer(
+    drawerState = drawerState,
+    drawerContent = {
+      ModalDrawerSheet(
+        drawerContainerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.widthIn(max = 340.dp).testTag("left_more_drawer"),
+      ) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+          Row(
+            modifier =
+              Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = strings.moreTitle,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.ExtraBold,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+            IconButton(
+              onClick = { drawerScope.launch { drawerState.close() } },
+              modifier = Modifier.minimumInteractiveComponentSize().testTag("close_drawer_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = strings.closeBtn,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+
+          MoreTabContent(
+            uiState = uiState,
+            strings = strings,
+            isDarkScreen = isDarkScreen,
+            onSelectThemeMode = onSelectThemeMode,
+            onSelectLanguage = onSelectLanguage,
+            onOpenVoiceSettings = {
+              drawerScope.launch { drawerState.close() }
+              onOpenVoiceSettings()
+            },
+            onTestVoice = { onSpeakPreview(sampleVoiceTitle) },
+            onEditUserName = {
+              drawerScope.launch { drawerState.close() }
+              onEditUserName()
+            },
+            onOpenSheetSettings = {
+              drawerScope.launch { drawerState.close() }
+              onOpenSheetSettings()
+            },
+            onOpenContact = {
+              drawerScope.launch { drawerState.close() }
+              onOpenContact()
+            },
+            onToggleMorningPanchang = onToggleMorningPanchang,
+            onPickMorningPanchangTime = {
+              drawerScope.launch { drawerState.close() }
+              onPickMorningPanchangTime()
+            },
+            onPreviewMorningPanchang = {
+              val todayInfo =
+                HinduPanchangEngine.forMillis(
+                  System.currentTimeMillis(),
+                  uiState.syncSettings.language,
+                )
+              onListenPanchang(todayInfo)
+            },
+          )
+        }
+      }
+    },
+  ) {
+    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
+      Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+          if (activeTab != DashboardTab.TIMELINE) {
+            TopAppBar(
+              colors =
+                TopAppBarDefaults.topAppBarColors(
+                  containerColor = Color.Transparent,
+                  titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+              navigationIcon = {
+                IconButton(
+                  onClick = { drawerScope.launch { drawerState.open() } },
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize().testTag("drawer_menu_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = strings.navMore,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                  )
+                }
+              },
+              title = {
+                if (activeTab == DashboardTab.TODAY) {
+                  Column(
+                    modifier =
+                      Modifier.clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onEditUserName)
+                        .testTag("edit_user_name_chip")
+                  ) {
+                    val displayName = uiState.syncSettings.userName.ifBlank { strings.appTitle }
+                    Text(
+                      text = "$timeGreeting, $displayName!",
+                      style = MaterialTheme.typography.labelMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                      text = todayHeaderDate,
+                      style = MaterialTheme.typography.titleLarge,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = MaterialTheme.colorScheme.onBackground,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                } else {
+                  Text(
+                    text =
+                      when (activeTab) {
+                        DashboardTab.NEWS -> strings.newsScreenTitle
+                        DashboardTab.CALENDAR -> strings.navCalendar
+                        DashboardTab.HISTORY -> strings.navHistory
+                        else -> strings.appTitle
+                      },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              },
+              actions = {
+                Surface(
+                  shape = RoundedCornerShape(999.dp),
+                  color = MaterialTheme.colorScheme.primaryContainer,
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                  modifier =
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                      .clickable { showLanguageDialog = true }
+                      .minimumInteractiveComponentSize()
+                      .testTag("language_toggle_button"),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Translate,
+                      contentDescription = strings.chooseLanguageTitle,
+                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                      modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                      text = uiState.syncSettings.language.shortBadgeLabel(),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                  }
+                }
+
+                IconButton(
+                  onClick = onOpenVoiceSettings,
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize().testTag("voice_settings_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.RecordVoiceOver,
+                    contentDescription = strings.voiceSettingsTitle,
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
+
+                IconButton(
+                  onClick = onSyncNow,
+                  enabled = !uiState.isSyncing,
+                  modifier = Modifier.minimumInteractiveComponentSize().testTag("sync_now_button"),
+                ) {
+                  if (uiState.isSyncing) {
+                    CircularProgressIndicator(
+                      modifier = Modifier.size(18.dp),
+                      strokeWidth = 2.dp,
+                    )
+                  } else {
+                    Icon(
+                      imageVector = Icons.Rounded.Sync,
+                      contentDescription = strings.syncNowDesc,
+                    )
+                  }
+                }
+              },
+            )
+          }
+        },
+      floatingActionButton = {
+        if (
+          activeTab == DashboardTab.TODAY ||
+            activeTab == DashboardTab.CALENDAR ||
+            activeTab == DashboardTab.TIMELINE
+        ) {
+          Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            // Secondary quick Voice Mic FAB
+            Surface(
+              shape = CircleShape,
+              color = Color.Transparent,
+              shadowElevation = 6.dp,
+              modifier =
+                Modifier.size(46.dp)
+                  .clip(CircleShape)
+                  .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd)))
+                  .clickable(onClick = onVoiceCreateClick)
+                  .minimumInteractiveComponentSize()
+                  .testTag("voice_add_fab"),
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                Icon(
+                  imageVector = Icons.Rounded.Mic,
+                  contentDescription = strings.speakFabLabel,
+                  tint = Color.White,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
+            }
+
+            // Primary Extended "+ Create Reminder" FAB matching screenshot
+            val fabBrush =
+              Brush.linearGradient(
+                if (isDarkScreen) listOf(HeroMidDark, HeroEndDark)
+                else listOf(HeroStartLight, HeroMidLight)
+              )
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = Color.Transparent,
+              shadowElevation = 8.dp,
+              modifier =
+                Modifier.height(52.dp)
+                  .clip(RoundedCornerShape(16.dp))
+                  .background(fabBrush)
+                  .clickable(onClick = onAddClick)
+                  .minimumInteractiveComponentSize()
+                  .testTag("add_task_fab"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Add,
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(22.dp),
+                )
+                Text(
+                  text = strings.createReminderFab,
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White,
+                )
+              }
+            }
+          }
+        }
+      },
+      bottomBar = {
+        SmaranFourTabBottomBar(
+          activeTab = activeTab,
+          strings = strings,
+          onSelectTab = { activeTab = it },
+        )
+      },
+    ) { innerPadding ->
+      AnimatedContent(
+        targetState = activeTab,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "FourTabTransition",
+        modifier = Modifier.fillMaxSize().padding(innerPadding),
+      ) { tab ->
+        when (tab) {
+          DashboardTab.TODAY -> {
+            TodayDashboardTab(
+              uiState = uiState,
+              newsUiState = newsUiState,
+              strings = strings,
+              searchQuery = searchQuery,
+              onSearchQueryChange = { searchQuery = it },
+              selectedCategory = selectedCategory,
+              onSelectCategory = { selectedCategory = it },
+              onRequestNotificationPermission = onRequestNotificationPermission,
+              onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+              onMarkDone = onToggleComplete,
+              onSnooze = onSnoozeTask,
+              onSkip = onSkipTask,
+              onEditTask = onEditTask,
+              onSpeakPreview = onSpeakPreview,
+              onListenPanchang = onListenPanchang,
+              onClickMorningPanchangTime = onPickMorningPanchangTime,
+              onAddFestivalReminder = onAddFestivalReminder,
+              onSelectRashi = onSelectRashi,
+              onListenRashi = onListenRashi,
+              onListenBirthdayWish = onListenBirthdayWish,
+              onOpenDailyNews = {
+                newsSection = NewsSection.DAILY_NEWS
+                activeTab = DashboardTab.NEWS
+              },
+              onOpenBirthsDeaths = {
+                newsSection = NewsSection.ON_THIS_DAY
+                activeTab = DashboardTab.NEWS
+              },
+            )
+          }
+
+          DashboardTab.NEWS -> {
+            NewsAndDinvisheshTab(
+              newsUiState = newsUiState,
+              language = uiState.syncSettings.language,
+              strings = strings,
+              selectedSection = newsSection,
+              onSelectSection = { newsSection = it },
+              onSelectTopic = onSelectNewsTopic,
+              onRefreshNews = onRefreshNews,
+              onListenTopHeadlines = onListenTopHeadlines,
+              onListenText = onListenNewsText,
+              onAddNewsReminder = onAddNewsReminder,
+              onShiftOnThisDayDate = onShiftOnThisDayDate,
+              onRefreshOnThisDay = onRefreshOnThisDay,
+            )
+          }
+
+          DashboardTab.TIMELINE -> {
+            ProgressDashboardTab(
+              uiState = uiState,
+              strings = strings,
+              onSelectFilterAndShowHome = { filter ->
+                onSelectFilter(filter)
+                activeTab =
+                  if (filter == TaskFilter.COMPLETED) DashboardTab.HISTORY else DashboardTab.TODAY
+              },
+              onVoiceCreateClick = onVoiceCreateClick,
+            )
+          }
+
+          DashboardTab.CALENDAR -> {
+            CalendarTabContent(
+              uiState = uiState,
+              strings = strings,
+              onMarkDone = onToggleComplete,
+              onSnooze = onSnoozeTask,
+              onSkip = onSkipTask,
+              onEditTask = onEditTask,
+              onSpeakPreview = onSpeakPreview,
+              onListenPanchang = onListenPanchang,
+              onClickMorningPanchangTime = onPickMorningPanchangTime,
+              onAddFestivalReminder = onAddFestivalReminder,
+              onSelectRashi = onSelectRashi,
+              onListenRashi = onListenRashi,
+              onOpenSheetSettings = onOpenSheetSettings,
+            )
+          }
+
+          DashboardTab.HISTORY -> {
+            HistoryTabContent(
+              uiState = uiState,
+              strings = strings,
+              onRestoreTask = onRestoreTask,
+              onDeleteTask = { taskPendingDeletion = it },
+            )
+          }
+        }
+      }
+    }
+    }
+  }
+
+  taskPendingDeletion?.let { pendingTask ->
+    AlertDialog(
+      onDismissRequest = { taskPendingDeletion = null },
+      icon = {
+        Icon(
+          imageVector = Icons.Rounded.DeleteOutline,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.error,
+        )
+      },
+      title = { Text(text = strings.deleteConfirmTitle) },
+      text = { Text(text = strings.deleteConfirmMessage(pendingTask.title)) },
+      confirmButton = {
+        Button(
+          onClick = {
+            onDeleteTask(pendingTask)
+            taskPendingDeletion = null
+          },
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.error,
+              contentColor = MaterialTheme.colorScheme.onError,
+            ),
+          modifier = Modifier.testTag("confirm_delete_button"),
+        ) {
+          Text(strings.deleteBtn)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { taskPendingDeletion = null },
+          modifier = Modifier.testTag("cancel_delete_button"),
+        ) {
+          Text(strings.cancel)
+        }
+      },
+    )
+  }
+
+  if (showLanguageDialog) {
+    LanguagePickerDialog(
+      currentLanguage = uiState.syncSettings.language,
+      strings = strings,
+      onSelectLanguage = { chosen ->
+        onSelectLanguage(chosen)
+        showLanguageDialog = false
+      },
+      onDismiss = { showLanguageDialog = false },
+    )
+  }
+}
+
+@Composable
+private fun SmaranFourTabBottomBar(
+  activeTab: DashboardTab,
+  strings: UiStrings,
+  onSelectTab: (DashboardTab) -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    tonalElevation = 2.dp,
+    shadowElevation = 6.dp,
+    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+  ) {
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .navigationBarsPadding()
+          .padding(horizontal = 4.dp, vertical = 6.dp),
+      horizontalArrangement = Arrangement.SpaceEvenly,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      FiveTabItem(
+        label = strings.navToday,
+        icon = Icons.Rounded.Today,
+        selected = activeTab == DashboardTab.TODAY,
+        modifier = Modifier.weight(1f).testTag("nav_today_tab"),
+        onClick = { onSelectTab(DashboardTab.TODAY) },
+      )
+      FiveTabItem(
+        label = strings.navTimeline,
+        icon = Icons.AutoMirrored.Rounded.ShowChart,
+        selected = activeTab == DashboardTab.TIMELINE,
+        modifier = Modifier.weight(1f).testTag("nav_timeline_tab"),
+        onClick = { onSelectTab(DashboardTab.TIMELINE) },
+      )
+      FiveTabItem(
+        label = strings.navCalendar,
+        icon = Icons.Rounded.CalendarMonth,
+        selected = activeTab == DashboardTab.CALENDAR,
+        modifier = Modifier.weight(1f).testTag("nav_calendar_tab"),
+        onClick = { onSelectTab(DashboardTab.CALENDAR) },
+      )
+      FiveTabItem(
+        label = strings.navHistory,
+        icon = Icons.Rounded.History,
+        selected = activeTab == DashboardTab.HISTORY,
+        modifier = Modifier.weight(1f).testTag("nav_history_tab"),
+        onClick = { onSelectTab(DashboardTab.HISTORY) },
+      )
+      FiveTabItem(
+        label = strings.navNews,
+        icon = Icons.Rounded.Newspaper,
+        selected = activeTab == DashboardTab.NEWS,
+        modifier = Modifier.weight(1f).testTag("nav_news_tab"),
+        onClick = { onSelectTab(DashboardTab.NEWS) },
+      )
+    }
+  }
+}
+
+@Composable
+private fun FiveTabItem(
+  label: String,
+  icon: ImageVector,
+  selected: Boolean,
+  modifier: Modifier = Modifier,
+  onClick: () -> Unit,
+) {
+  val contentColor =
+    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+
+  Column(
+    modifier =
+      modifier
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .minimumInteractiveComponentSize()
+        .padding(vertical = 2.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(3.dp),
+  ) {
+    Box(
+      modifier =
+        Modifier.clip(RoundedCornerShape(999.dp))
+          .background(
+            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+          )
+          .padding(horizontal = 14.dp, vertical = 4.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = label,
+        tint = contentColor,
+        modifier = Modifier.size(21.dp),
+      )
+    }
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+      color = contentColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun LanguagePickerDialog(
+  currentLanguage: AppLanguage,
+  strings: UiStrings,
+  onSelectLanguage: (AppLanguage) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    icon = {
+      Icon(
+        imageVector = Icons.Rounded.Translate,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+      )
+    },
+    title = { Text(text = strings.chooseLanguageTitle) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppLanguage.entries.forEach { option ->
+          val selected = option == currentLanguage
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color =
+              if (selected) MaterialTheme.colorScheme.primaryContainer
+              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border =
+              BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color =
+                  if (selected) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+              ),
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onSelectLanguage(option) }
+                .minimumInteractiveComponentSize()
+                .testTag("lang_option_${option.code}"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = option.nativeDisplayName(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color =
+                  if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                  else MaterialTheme.colorScheme.onSurface,
+              )
+              Icon(
+                imageVector =
+                  if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint =
+                  if (selected) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text(strings.cancel) }
+    },
+  )
+}

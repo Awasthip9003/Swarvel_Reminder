@@ -1,0 +1,1100 @@
+package com.example.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.alarm.AnnouncementFormatter
+import com.example.data.AppLanguage
+import com.example.data.TaskCategory
+import com.example.data.TaskEntity
+import com.example.data.VoiceGender
+import com.example.panchang.DailyRashiBhavishya
+import com.example.panchang.HinduPanchangEngine
+import com.example.panchang.HinduPanchangInfo
+import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.CoralAccentEnd
+import com.example.ui.theme.CoralAccentStart
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val TakenCrimson = Color(0xFFD91B42)
+
+@Composable
+fun TodayDashboardTab(
+  uiState: TaskUiState,
+  newsUiState: NewsUiState,
+  strings: UiStrings,
+  searchQuery: String,
+  onSearchQueryChange: (String) -> Unit,
+  selectedCategory: TaskCategory?,
+  onSelectCategory: (TaskCategory?) -> Unit,
+  onRequestNotificationPermission: () -> Unit,
+  onRequestExactAlarmPermission: () -> Unit,
+  onMarkDone: (TaskEntity) -> Unit,
+  onSnooze: (TaskEntity) -> Unit,
+  onSkip: (TaskEntity) -> Unit,
+  onEditTask: (TaskEntity) -> Unit,
+  onSpeakPreview: (String) -> Unit,
+  onListenPanchang: (HinduPanchangInfo) -> Unit,
+  onClickMorningPanchangTime: () -> Unit,
+  onAddFestivalReminder: (String, Long) -> Unit,
+  onSelectRashi: (Int) -> Unit,
+  onListenRashi: (DailyRashiBhavishya) -> Unit,
+  onListenBirthdayWish: () -> Unit,
+  onOpenDailyNews: () -> Unit,
+  onOpenBirthsDeaths: () -> Unit,
+) {
+  val now = System.currentTimeMillis()
+  val todayStart = startOfDayMillis(now)
+  val tomorrowStart = todayStart + 24 * 60 * 60_000L
+
+  val allTasks = uiState.tasks
+  val completedCount = allTasks.count { it.isCompleted }
+  val totalTrackable = allTasks.count { !it.isSkipped }.coerceAtLeast(0)
+  val adherencePct =
+    if (totalTrackable == 0) 0
+    else ((completedCount.toFloat() / totalTrackable.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+  val overdueCount = allTasks.count { !it.isCompleted && !it.isSkipped && it.triggerAtMillis <= now }
+
+  val filteredActive =
+    remember(allTasks, searchQuery, selectedCategory) {
+      val q = searchQuery.trim().lowercase()
+      allTasks.filter { task ->
+        val notDoneOrSkipped = !task.isCompleted && !task.isSkipped
+        val matchesCategory = selectedCategory == null || task.taskCategory == selectedCategory
+        val matchesQuery =
+          q.isEmpty() ||
+            task.title.lowercase().contains(q) ||
+            task.notes.lowercase().contains(q)
+        notDoneOrSkipped && matchesCategory && matchesQuery
+      }
+    }
+
+  val dueNowTasks = filteredActive.filter { it.triggerAtMillis <= now }
+  val upcomingTodayTasks =
+    filteredActive.filter { it.triggerAtMillis > now && it.triggerAtMillis < tomorrowStart }
+  val upcomingLaterTasks = filteredActive.filter { it.triggerAtMillis >= tomorrowStart }
+
+  Box(
+    modifier = Modifier.fillMaxSize(),
+    contentAlignment = Alignment.TopCenter,
+  ) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      // 0. Birthday Wish Celebration Card when today matches user's saved birth date
+      if (uiState.syncSettings.isBirthdayToday(now)) {
+        item(key = "birthday_wish_banner") {
+          BirthdayWishBannerCard(
+            userName = uiState.syncSettings.userName,
+            ageTurning = uiState.syncSettings.ageTurningToday(now),
+            strings = strings,
+            onListenWish = onListenBirthdayWish,
+          )
+        }
+      }
+
+      // 1. Pill Search Bar
+      item(key = "search_bar") {
+        ReminderSearchBar(
+          query = searchQuery,
+          placeholder = strings.searchHint,
+          onQueryChange = onSearchQueryChange,
+        )
+      }
+
+      // 2. Category Filter Chips Row
+      item(key = "category_chips") {
+        CategoryFilterRow(
+          selectedCategory = selectedCategory,
+          strings = strings,
+          onSelectCategory = onSelectCategory,
+        )
+      }
+
+      // 3. Three Metric Summary Cards (Adherence / Completed / Overdue)
+      item(key = "summary_metrics") {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          MetricSummaryCard(
+            icon = Icons.Rounded.Speed,
+            iconTint = MaterialTheme.colorScheme.primary,
+            value = "$adherencePct%",
+            label = strings.metricAdherence,
+            valueColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).testTag("metric_adherence_card"),
+          )
+          MetricSummaryCard(
+            icon = Icons.Rounded.CheckCircleOutline,
+            iconTint = MaterialTheme.colorScheme.secondary,
+            value = "$completedCount/$totalTrackable",
+            label = strings.metricCompleted,
+            valueColor = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.weight(1f).testTag("metric_completed_card"),
+          )
+          MetricSummaryCard(
+            icon = Icons.Rounded.WarningAmber,
+            iconTint =
+              if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurfaceVariant,
+            value = overdueCount.toString(),
+            label = strings.metricOverdue,
+            valueColor =
+              if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).testTag("metric_overdue_card"),
+          )
+        }
+      }
+
+      if (!uiState.permissions.hasNotificationPermission) {
+        item(key = "notif_perm_banner") {
+          PermissionBannerCardCompact(
+            icon = Icons.Rounded.NotificationsActive,
+            title = strings.notifPermTitle,
+            description = strings.notifPermDesc,
+            actionLabel = strings.grantLabel,
+            testTag = "grant_notifications_button",
+            onAction = onRequestNotificationPermission,
+          )
+        }
+      }
+
+      if (!uiState.permissions.canScheduleExactAlarms) {
+        item(key = "exact_alarm_banner") {
+          PermissionBannerCardCompact(
+            icon = Icons.Rounded.Alarm,
+            title = strings.exactAlarmPermTitle,
+            description = strings.exactAlarmPermDesc,
+            actionLabel = strings.openSettingsLabel,
+            testTag = "grant_exact_alarm_button",
+            onAction = onRequestExactAlarmPermission,
+          )
+        }
+      }
+
+      // 4. Primary Focus: Active & Upcoming Reminders right below search/category filters
+      if (filteredActive.isEmpty()) {
+        item(key = "today_empty") {
+          TodayEmptyStateCard(
+            hasAnyTasks = allTasks.isNotEmpty(),
+            strings = strings,
+          )
+        }
+      } else {
+        if (dueNowTasks.isNotEmpty()) {
+          item(key = "header_due_now") {
+            SectionHeaderRow(
+              dotColor = MaterialTheme.colorScheme.primary,
+              title = strings.sectionDueNow,
+              count = dueNowTasks.size,
+              titleColor = MaterialTheme.colorScheme.primary,
+            )
+          }
+          items(dueNowTasks, key = { "due_${it.id}" }) { task ->
+            ScreenshotReminderCard(
+              task = task,
+              isDueNow = true,
+              isLaterDay = false,
+              userName = uiState.syncSettings.userName,
+              language = uiState.syncSettings.language,
+              voiceGender = uiState.syncSettings.voiceGender,
+              strings = strings,
+              onMarkDone = { onMarkDone(task) },
+              onSnooze = { onSnooze(task) },
+              onSkip = { onSkip(task) },
+              onEdit = { onEditTask(task) },
+              onSpeakPreview = { onSpeakPreview(task.title) },
+            )
+          }
+        }
+
+        if (upcomingTodayTasks.isNotEmpty()) {
+          item(key = "header_upcoming_today") {
+            SectionHeaderRow(
+              dotColor = MaterialTheme.colorScheme.secondary,
+              title = strings.sectionUpcomingToday,
+              count = upcomingTodayTasks.size,
+              titleColor = MaterialTheme.colorScheme.secondary,
+            )
+          }
+          items(upcomingTodayTasks, key = { "today_${it.id}" }) { task ->
+            ScreenshotReminderCard(
+              task = task,
+              isDueNow = false,
+              isLaterDay = false,
+              userName = uiState.syncSettings.userName,
+              language = uiState.syncSettings.language,
+              voiceGender = uiState.syncSettings.voiceGender,
+              strings = strings,
+              onMarkDone = { onMarkDone(task) },
+              onSnooze = { onSnooze(task) },
+              onSkip = { onSkip(task) },
+              onEdit = { onEditTask(task) },
+              onSpeakPreview = { onSpeakPreview(task.title) },
+            )
+          }
+        }
+
+        if (upcomingLaterTasks.isNotEmpty()) {
+          item(key = "header_upcoming_later") {
+            SectionHeaderRow(
+              dotColor = AmberAccent,
+              title = strings.sectionUpcomingLater,
+              count = upcomingLaterTasks.size,
+              titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          items(upcomingLaterTasks, key = { "later_${it.id}" }) { task ->
+            ScreenshotReminderCard(
+              task = task,
+              isDueNow = false,
+              isLaterDay = true,
+              userName = uiState.syncSettings.userName,
+              language = uiState.syncSettings.language,
+              voiceGender = uiState.syncSettings.voiceGender,
+              strings = strings,
+              onMarkDone = { onMarkDone(task) },
+              onSnooze = { onSnooze(task) },
+              onSkip = { onSkip(task) },
+              onEdit = { onEditTask(task) },
+              onSpeakPreview = { onSpeakPreview(task.title) },
+            )
+          }
+        }
+      }
+
+      // 5. Daily Companions (below reminders): Hindu Panchang, Rashifal & News Preview
+      item(key = "today_hindu_panchang") {
+        val todayPanchang =
+          remember(todayStart, uiState.syncSettings.language) {
+            HinduPanchangEngine.forMillis(now, uiState.syncSettings.language)
+          }
+        HinduPanchangTodayCard(
+          info = todayPanchang,
+          morningEnabled = uiState.syncSettings.morningPanchangEnabled,
+          morningHour = uiState.syncSettings.morningPanchangHour,
+          morningMinute = uiState.syncSettings.morningPanchangMinute,
+          strings = strings,
+          onListenPanchang = onListenPanchang,
+          onClickMorningTime = onClickMorningPanchangTime,
+          onAddReminderForSpecialDay = onAddFestivalReminder,
+        )
+      }
+
+      item(key = "today_daily_rashi") {
+        DailyRashiBhavishyaCard(
+          dateMillis = now,
+          selectedRashiIndex = uiState.syncSettings.selectedRashiIndex,
+          language = uiState.syncSettings.language,
+          strings = strings,
+          onSelectRashi = onSelectRashi,
+          onListenRashi = onListenRashi,
+        )
+      }
+
+      item(key = "today_news_history_preview") {
+        TodayNewsAndHistoryPreviewCard(
+          newsUiState = newsUiState,
+          strings = strings,
+          onOpenDailyNews = onOpenDailyNews,
+          onOpenBirthsDeaths = onOpenBirthsDeaths,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ReminderSearchBar(
+  query: String,
+  placeholder: String,
+  onQueryChange: (String) -> Unit,
+) {
+  Surface(
+    shape = RoundedCornerShape(999.dp),
+    color = MaterialTheme.colorScheme.surfaceVariant,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("reminder_search_input"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Search,
+        contentDescription = placeholder,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+      )
+
+      Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        if (query.isEmpty()) {
+          Text(
+            text = placeholder,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        BasicTextField(
+          value = query,
+          onValueChange = onQueryChange,
+          singleLine = true,
+          textStyle =
+            MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+          cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+
+      if (query.isNotEmpty()) {
+        IconButton(
+          onClick = { onQueryChange("") },
+          modifier = Modifier.size(32.dp).testTag("clear_search_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Close,
+            contentDescription = "Clear",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CategoryFilterRow(
+  selectedCategory: TaskCategory?,
+  strings: UiStrings,
+  onSelectCategory: (TaskCategory?) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    CategoryChipPill(
+      label = strings.catAll,
+      icon = Icons.Rounded.GridView,
+      selected = selectedCategory == null,
+      testTag = "category_chip_all",
+      onClick = { onSelectCategory(null) },
+    )
+    CategoryChipPill(
+      label = strings.catMedication,
+      icon = Icons.Rounded.Medication,
+      selected = selectedCategory == TaskCategory.MEDICATION,
+      testTag = "category_chip_medication",
+      onClick = {
+        onSelectCategory(
+          if (selectedCategory == TaskCategory.MEDICATION) null else TaskCategory.MEDICATION
+        )
+      },
+    )
+    CategoryChipPill(
+      label = strings.catYoga,
+      icon = Icons.Rounded.SelfImprovement,
+      selected = selectedCategory == TaskCategory.YOGA,
+      testTag = "category_chip_yoga",
+      onClick = {
+        onSelectCategory(
+          if (selectedCategory == TaskCategory.YOGA) null else TaskCategory.YOGA
+        )
+      },
+    )
+    CategoryChipPill(
+      label = strings.catStudy,
+      icon = Icons.AutoMirrored.Rounded.MenuBook,
+      selected = selectedCategory == TaskCategory.STUDY,
+      testTag = "category_chip_study",
+      onClick = {
+        onSelectCategory(if (selectedCategory == TaskCategory.STUDY) null else TaskCategory.STUDY)
+      },
+    )
+    CategoryChipPill(
+      label = strings.catMeeting,
+      icon = Icons.Rounded.Groups,
+      selected = selectedCategory == TaskCategory.MEETING,
+      testTag = "category_chip_meeting",
+      onClick = {
+        onSelectCategory(
+          if (selectedCategory == TaskCategory.MEETING) null else TaskCategory.MEETING
+        )
+      },
+    )
+    CategoryChipPill(
+      label = strings.catBirthday,
+      icon = Icons.Rounded.Cake,
+      selected = selectedCategory == TaskCategory.BIRTHDAY,
+      testTag = "category_chip_birthday",
+      onClick = {
+        onSelectCategory(
+          if (selectedCategory == TaskCategory.BIRTHDAY) null else TaskCategory.BIRTHDAY
+        )
+      },
+    )
+    CategoryChipPill(
+      label = strings.catGeneral,
+      icon = Icons.Rounded.NotificationsActive,
+      selected = selectedCategory == TaskCategory.GENERAL,
+      testTag = "category_chip_general",
+      onClick = {
+        onSelectCategory(
+          if (selectedCategory == TaskCategory.GENERAL) null else TaskCategory.GENERAL
+        )
+      },
+    )
+  }
+}
+
+@Composable
+private fun CategoryChipPill(
+  label: String,
+  icon: ImageVector,
+  selected: Boolean,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    shape = RoundedCornerShape(999.dp),
+    color =
+      if (selected) MaterialTheme.colorScheme.primaryContainer
+      else MaterialTheme.colorScheme.surface,
+    border =
+      BorderStroke(
+        width = if (selected) 1.3.dp else 1.dp,
+        color =
+          if (selected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+      ),
+    modifier =
+      Modifier.clip(RoundedCornerShape(999.dp))
+        .clickable(onClick = onClick)
+        .minimumInteractiveComponentSize()
+        .testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint =
+          if (selected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+      )
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        color =
+          if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+          else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+private fun MetricSummaryCard(
+  icon: ImageVector,
+  iconTint: Color,
+  value: String,
+  label: String,
+  valueColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    shadowElevation = 2.dp,
+    modifier = modifier,
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = label,
+        tint = iconTint,
+        modifier = Modifier.size(19.dp),
+      )
+      Column {
+        Text(
+          text = value,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.ExtraBold,
+          color = valueColor,
+          maxLines = 1,
+        )
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SectionHeaderRow(
+  dotColor: Color,
+  title: String,
+  count: Int,
+  titleColor: Color,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+    Text(
+      text = title,
+      style = MaterialTheme.typography.labelLarge,
+      fontWeight = FontWeight.ExtraBold,
+      color = titleColor,
+    )
+    Surface(
+      shape = CircleShape,
+      color = dotColor.copy(alpha = 0.14f),
+    ) {
+      Text(
+        text = count.toString(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = titleColor,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+      )
+    }
+  }
+}
+
+@Composable
+fun ScreenshotReminderCard(
+  task: TaskEntity,
+  isDueNow: Boolean,
+  isLaterDay: Boolean,
+  userName: String,
+  language: AppLanguage,
+  voiceGender: VoiceGender,
+  strings: UiStrings,
+  onMarkDone: () -> Unit,
+  onSnooze: () -> Unit,
+  onSkip: () -> Unit,
+  onEdit: () -> Unit,
+  onSpeakPreview: () -> Unit,
+) {
+  val context = LocalContext.current
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+  val dateTimeFmt = remember { SimpleDateFormat("dd MMM • h:mm a", Locale.getDefault()) }
+
+  val category = task.taskCategory
+  val (catIcon, catTint, catBg) =
+    when (category) {
+      TaskCategory.MEDICATION ->
+        Triple(
+          Icons.Rounded.Medication,
+          TakenCrimson,
+          if (isDark) TakenCrimson.copy(alpha = 0.22f) else Color(0xFFFFE9EE),
+        )
+      TaskCategory.STUDY ->
+        Triple(
+          Icons.AutoMirrored.Rounded.MenuBook,
+          MaterialTheme.colorScheme.secondary,
+          if (isDark) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
+          else Color(0xFFFFEFE6),
+        )
+      TaskCategory.MEETING ->
+        Triple(
+          Icons.Rounded.Groups,
+          AmberAccent,
+          if (isDark) AmberAccent.copy(alpha = 0.22f) else Color(0xFFFEF3C7),
+        )
+      TaskCategory.BIRTHDAY ->
+        Triple(
+          Icons.Rounded.Cake,
+          CoralAccentStart,
+          if (isDark) CoralAccentStart.copy(alpha = 0.22f) else Color(0xFFFFEDE6),
+        )
+      TaskCategory.YOGA ->
+        Triple(
+          Icons.Rounded.SelfImprovement,
+          AmberAccent,
+          if (isDark) AmberAccent.copy(alpha = 0.22f) else Color(0xFFFFF5DC),
+        )
+      TaskCategory.GENERAL ->
+        Triple(
+          Icons.Rounded.NotificationsActive,
+          MaterialTheme.colorScheme.primary,
+          if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+          else MaterialTheme.colorScheme.primaryContainer,
+        )
+    }
+
+  val subtitleText =
+    if (task.notes.isNotBlank()) task.notes
+    else
+      AnnouncementFormatter.formatForLanguage(
+        context = context,
+        language = language,
+        userName = userName,
+        taskName = task.title,
+        voiceGender = voiceGender,
+      )
+
+  val doneBtnLabel =
+    if (category == TaskCategory.MEDICATION) strings.btnTaken else strings.btnDone
+
+  Surface(
+    shape = RoundedCornerShape(18.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border =
+      BorderStroke(
+        width = if (isDueNow) 1.6.dp else 1.dp,
+        color =
+          if (isDueNow) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+      ),
+    shadowElevation = if (isDueNow) 5.dp else 2.dp,
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(18.dp))
+        .clickable(onClick = onEdit)
+        .testTag("task_card_${task.id}"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      // Soft Tinted Squircle Category Icon
+      Box(
+        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(catBg),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = catIcon,
+          contentDescription = task.title,
+          tint = catTint,
+          modifier = Modifier.size(23.dp),
+        )
+      }
+
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        // Title & Right-aligned Time
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = task.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+          )
+          Text(
+            text =
+              if (isLaterDay) dateTimeFmt.format(Date(task.triggerAtMillis))
+              else timeFmt.format(Date(task.triggerAtMillis)),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color =
+              if (isDueNow) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+
+        if (task.isDailyRepeat) {
+          Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
+            modifier = Modifier.testTag("daily_repeat_badge_${task.id}"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Repeat,
+                contentDescription = strings.dailyRepeatBadge,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(12.dp),
+              )
+              Text(
+                text = strings.dailyRepeatBadge,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+              )
+            }
+          }
+        }
+
+        // Notes / Voice preview + Speaker Icon
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = subtitleText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+          )
+          IconButton(
+            onClick = onSpeakPreview,
+            modifier = Modifier.size(28.dp).testTag("speak_preview_${task.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = strings.announceNow,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(16.dp),
+            )
+          }
+        }
+
+        // Action Row: TAKEN/DONE Pill + Snooze Outlined Pill + Skip Link
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = TakenCrimson,
+            shadowElevation = 2.dp,
+            modifier =
+              Modifier.clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onMarkDone)
+                .minimumInteractiveComponentSize()
+                .testTag("toggle_task_${task.id}"),
+          ) {
+            Text(
+              text = doneBtnLabel,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.ExtraBold,
+              color = Color.White,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+          }
+
+          Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier =
+              Modifier.clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onSnooze)
+                .minimumInteractiveComponentSize()
+                .testTag("snooze_task_${task.id}"),
+          ) {
+            Text(
+              text = strings.btnSnooze,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+          }
+
+          TextButton(
+            onClick = onSkip,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("skip_task_${task.id}"),
+          ) {
+            Text(
+              text = strings.btnSkip,
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PermissionBannerCardCompact(
+  icon: ImageVector,
+  title: String,
+  description: String,
+  actionLabel: String,
+  testTag: String,
+  onAction: () -> Unit,
+) {
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.secondary,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        Text(
+          text = description,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+        )
+      }
+      Button(
+        onClick = onAction,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.secondary,
+            contentColor = MaterialTheme.colorScheme.onSecondary,
+          ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.minimumInteractiveComponentSize().testTag(testTag),
+      ) {
+        Text(actionLabel)
+      }
+    }
+  }
+}
+
+@Composable
+private fun TodayEmptyStateCard(
+  hasAnyTasks: Boolean,
+  strings: UiStrings,
+) {
+  Surface(
+    shape = RoundedCornerShape(22.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    shadowElevation = 2.dp,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(20.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Image(
+        painter = painterResource(id = R.drawable.img_voice_reminder_art_1796925823725),
+        contentDescription = strings.emptyNoTasksTitle,
+        contentScale = ContentScale.Crop,
+        modifier =
+          Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(16.dp)),
+      )
+      Text(
+        text = if (hasAnyTasks) strings.emptyFilterTitle else strings.emptyNoTasksTitle,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+      )
+      Text(
+        text = if (hasAnyTasks) strings.emptyFilterDesc else strings.emptyNoTasksDesc,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+    }
+  }
+}
+
+@Composable
+private fun BirthdayWishBannerCard(
+  userName: String,
+  ageTurning: Int?,
+  strings: UiStrings,
+  onListenWish: () -> Unit,
+) {
+  val displayName = userName.ifBlank { strings.appTitle }
+  Surface(
+    shape = RoundedCornerShape(22.dp),
+    color = Color.Transparent,
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.2.dp, AmberAccent.copy(alpha = 0.55f)),
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(22.dp))
+        .background(
+          Brush.linearGradient(
+            listOf(TakenCrimson, CoralAccentStart, AmberAccent)
+          )
+        )
+        .testTag("birthday_wish_banner_card"),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Box(
+          modifier =
+            Modifier.size(46.dp)
+              .clip(CircleShape)
+              .background(Color.White.copy(alpha = 0.22f)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Cake,
+            contentDescription = strings.birthdayTodayBadge,
+            tint = Color.White,
+            modifier = Modifier.size(26.dp),
+          )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(
+            text = strings.birthdayWishBannerTitle(displayName),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+          )
+          Text(
+            text = strings.birthdayWishBannerSubtitle(ageTurning),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.94f),
+          )
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+      ) {
+        FilledTonalButton(
+          onClick = onListenWish,
+          colors =
+            ButtonDefaults.filledTonalButtonColors(
+              containerColor = Color.White,
+              contentColor = TakenCrimson,
+            ),
+          modifier =
+            Modifier.minimumInteractiveComponentSize().testTag("listen_birthday_wish_button"),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(Modifier.width(6.dp))
+          Text(
+            text = strings.birthdayWishListenBtn,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+    }
+  }
+}

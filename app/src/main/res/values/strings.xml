@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">SwarVel</string>
+    <string name="notification_channel_name">Voice Task Reminders</string>
+    <string name="notification_channel_description">Exact-time task alerts with Marathi and English voice announcements</string>
+    <string name="tts_marathi_template">लक्ष द्या, %1$s हे काम तुम्ही पूर्ण करणार होता. मी तुम्हांला आठवण करून देत आहे. मला आशा आहे की आपण आपले काम लवकरच पूर्ण कराल.</string>
+    <string name="tts_marathi_named_template">लक्ष द्या %1$s, %2$s हे काम तुम्ही पूर्ण करणार होता. मी तुम्हांला आठवण करून देत आहे. मला आशा आहे की आपण आपले काम लवकरच पूर्ण कराल.</string>
+    <string name="tts_hindi_template_female">ध्यान दीजिए, आपको %1$s यह काम पूरा करना था। मैं आपको याद दिला रही हूँ। मुझे आशा है कि आप अपना काम जल्द ही पूरा करेंगे।</string>
+    <string name="tts_hindi_named_template_female">ध्यान दीजिए %1$s, आपको %2$s यह काम पूरा करना था। मैं आपको याद दिला रही हूँ। मुझे आशा है कि आप अपना काम जल्द ही पूरा करेंगे।</string>
+    <string name="tts_hindi_template_male">ध्यान दीजिए, आपको %1$s यह काम पूरा करना था। मैं आपको याद दिला रहा हूँ। मुझे आशा है कि आप अपना काम जल्द ही पूरा करेंगे।</string>
+    <string name="tts_hindi_named_template_male">ध्यान दीजिए %1$s, आपको %2$s यह काम पूरा करना था। मैं आपको याद दिला रहा हूँ। मुझे आशा है कि आप अपना काम जल्द ही पूरा करेंगे।</string>
+    <string name="tts_english_fallback">Attention, you planned to complete %1$s. I am reminding you now and hope you finish your task soon.</string>
+    <string name="tts_english_named_fallback">Attention %1$s, you planned to complete %2$s. I am reminding you now and hope you finish your task soon.</string>
+    <string name="permission_notifications_title">Allow Notifications</string>
+    <string name="permission_notifications_desc">Required to display reminder cards and alert controls when alarms fire.</string>
+    <string name="permission_exact_alarm_title">Allow Exact Alarms</string>
+    <string name="permission_exact_alarm_desc">Required so voice reminders announce on time even when the phone is locked or idle.</string>
+    <string name="grant_permission">Grant</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="sync_channel_name">Google Sheets Backup</string>
+    <string name="sync_channel_description">Background synchronization progress for backing up reminders to Google Sheets</string>
+    <string name="sync_notification_title">Backing up reminders to Google Sheets</string>
+    <string name="panchang_channel_name">Morning Panchang &amp; Festivals</string>
+    <string name="panchang_channel_description">Daily morning Hindu calendar, Vaar, Amavasya, and festival voice reminders</string>
+</resources>

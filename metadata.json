@@ -1,0 +1,6 @@
+{
+  "name": "SwarVel",
+  "description": "SwarVel — Exact-time Marathi, Hindi & English voice task reminder app with Google Sheets sync and WorkManager background backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
