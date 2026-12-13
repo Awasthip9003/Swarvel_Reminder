@@ -26,6 +26,7 @@ jobs:
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           fi
+          ls -lh debug.keystore
 
       - name: Accept Android SDK licenses
         run: |
@@ -39,11 +40,24 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest -Dorg.gradle.jvmargs=-Xmx3g
+      - name: Test and Build SwarVel APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --max-workers=2 \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            2>&1 | tee gradle-build.log
 
-      - name: Build SwarVel APK
-        run: ./gradlew :app:assembleDebug -Dorg.gradle.jvmargs=-Xmx3g
+      - name: Show failure summary if build fails
+        if: failure()
+        run: |
+          echo "### Gradle Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 120 gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare SwarVel APK artifact
         run: |
