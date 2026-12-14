@@ -1,8 +1,10 @@
 package com.example.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -412,7 +414,16 @@ fun TodayDashboardTab(
         }
       }
 
-      // 5. Daily Companions (below reminders): Hindu Panchang, Rashifal & News Preview
+      // 5. Daily Companions (below reminders): Suvichar, Hindu Panchang, Rashifal & News Preview
+      item(key = "today_daily_suvichar") {
+        DailySuvicharCard(
+          dateMillis = now,
+          language = uiState.syncSettings.language,
+          strings = strings,
+          onListenSuvichar = onSpeakPreview,
+        )
+      }
+
       item(key = "today_hindu_panchang") {
         val todayPanchang =
           remember(todayStart, uiState.syncSettings.language) {
@@ -951,17 +962,26 @@ fun ScreenshotReminderCard(
   val doneBtnLabel =
     if (category == TaskCategory.MEDICATION) strings.btnTaken else strings.btnDone
 
+  val cardElevation by animateDpAsState(if (isDueNow) 5.dp else 2.dp, label = "card_elevation")
+  val cardBgColor =
+    if (isDueNow) {
+      if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+      else Color(0xFFFFF9F7)
+    } else {
+      MaterialTheme.colorScheme.surface
+    }
+
   Surface(
     shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
+    color = cardBgColor,
     border =
       BorderStroke(
         width = if (isDueNow) 1.6.dp else 1.dp,
         color =
           if (isDueNow) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+          else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
       ),
-    shadowElevation = if (isDueNow) 5.dp else 2.dp,
+    shadowElevation = cardElevation,
     modifier =
       Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(18.dp))
@@ -973,16 +993,23 @@ fun ScreenshotReminderCard(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      // Soft Tinted Squircle Category Icon
+      // Soft Tinted Squircle Category Icon with subtle border
       Box(
-        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(catBg),
+        modifier =
+          Modifier.size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(catBg)
+            .border(
+              BorderStroke(1.dp, catTint.copy(alpha = if (isDark) 0.35f else 0.2f)),
+              RoundedCornerShape(14.dp),
+            ),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           imageVector = catIcon,
           contentDescription = task.title,
           tint = catTint,
-          modifier = Modifier.size(23.dp),
+          modifier = Modifier.size(24.dp),
         )
       }
 
@@ -1071,48 +1098,72 @@ fun ScreenshotReminderCard(
           }
         }
 
-        // Action Row: TAKEN/DONE Pill + Snooze Outlined Pill + Skip Link
+        // Action Row: TAKEN/DONE Pill with gradient + Snooze Outlined Pill + Skip Link
         Row(
           modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+          val doneGradient = Brush.horizontalGradient(listOf(TakenCrimson, Color(0xFFEB2850)))
           Surface(
             shape = RoundedCornerShape(999.dp),
-            color = TakenCrimson,
-            shadowElevation = 2.dp,
+            color = Color.Transparent,
+            shadowElevation = 3.dp,
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
+                .background(doneGradient)
                 .clickable(onClick = onMarkDone)
                 .minimumInteractiveComponentSize()
                 .testTag("toggle_task_${task.id}"),
           ) {
-            Text(
-              text = doneBtnLabel,
-              style = MaterialTheme.typography.labelMedium,
-              fontWeight = FontWeight.ExtraBold,
-              color = Color.White,
-              modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            Row(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.CheckCircleOutline,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp),
+              )
+              Text(
+                text = doneBtnLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+              )
+            }
           }
 
           Surface(
             shape = RoundedCornerShape(999.dp),
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
                 .clickable(onClick = onSnooze)
                 .minimumInteractiveComponentSize()
                 .testTag("snooze_task_${task.id}"),
           ) {
-            Text(
-              text = strings.btnSnooze,
-              style = MaterialTheme.typography.labelMedium,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp),
+              )
+              Text(
+                text = strings.btnSnooze,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
           }
 
           TextButton(

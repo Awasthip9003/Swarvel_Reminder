@@ -191,6 +191,16 @@ fun CalendarTabContent(
         }
       }
 
+      item(key = "calendar_selected_day_suvichar") {
+        val targetMillis = selectedDayKey ?: now
+        DailySuvicharCard(
+          dateMillis = targetMillis,
+          language = uiState.syncSettings.language,
+          strings = strings,
+          onListenSuvichar = onSpeakPreview,
+        )
+      }
+
       item(key = "calendar_selected_day_panchang") {
         val targetMillis = selectedDayKey ?: now
         val dayPanchang =
@@ -267,6 +277,35 @@ fun HistoryTabContent(
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      item(key = "history_desc_card") {
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+          modifier = Modifier.fillMaxWidth().testTag("history_desc_card"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.History,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+            Text(
+              text = strings.historyTabDesc,
+              style = MaterialTheme.typography.bodySmall,
+              fontWeight = FontWeight.Medium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.weight(1f),
+            )
+          }
+        }
+      }
+
       if (historyTasks.isNotEmpty()) {
         item(key = "history_summary") {
           Surface(

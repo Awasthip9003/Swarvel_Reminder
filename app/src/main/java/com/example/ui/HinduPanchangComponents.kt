@@ -360,6 +360,108 @@ fun HinduPanchangTodayCard(
             )
           }
         }
+
+        // Auspicious & Inauspicious Timings Card (Abhijit Muhurat & Rahu Kalam)
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+          border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.35f)),
+          modifier = Modifier.fillMaxWidth().testTag("panchang_auspicious_timings_card"),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Box(
+                modifier =
+                  Modifier.size(26.dp)
+                    .clip(CircleShape)
+                    .background(AmberAccent.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Schedule,
+                  contentDescription = null,
+                  tint = AmberAccent,
+                  modifier = Modifier.size(15.dp),
+                )
+              }
+              Text(
+                text = strings.auspiciousTimingsTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              // Abhijit Muhurat Badge
+              Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)),
+                modifier = Modifier.weight(1f),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.BrightnessHigh,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(12.dp),
+                  )
+                  Text(
+                    text = strings.dailyShubhMuhuratLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+
+              // Rahu Kalam Badge
+              Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                modifier = Modifier.weight(1f),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(12.dp),
+                  )
+                  Text(
+                    text = strings.dailyRahuKalamLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -381,7 +483,7 @@ fun UpcomingFestivalsSection(
     remember(language, dayAnchor) {
       HinduPanchangEngine.upcomingSpecialDays(
         startMillis = nowMillis,
-        horizonDays = 45,
+        horizonDays = 120,
         language = language,
       )
     }

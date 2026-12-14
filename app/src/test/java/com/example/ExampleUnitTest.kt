@@ -607,4 +607,24 @@ class ExampleUnitTest {
       assertTrue(s.internetAutoSyncToggleDesc.contains("5:30") || s.internetAutoSyncToggleDesc.contains("५:३०"))
     }
   }
+
+  @Test
+  fun dailySuvicharProvider_returnsInspiringThoughtInAllLanguages() {
+    val date = 1_765_620_000_000L // arbitrary fixed date
+    for (lang in listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)) {
+      val thought = com.example.ui.DailySuvicharProvider.getThoughtForDate(date, lang)
+      assertTrue(thought.quote.isNotBlank())
+      assertTrue(thought.category.isNotBlank())
+    }
+  }
+
+  @Test
+  fun dailySuvicharProvider_rotatesDeterministicallyAcrossConsecutiveDays() {
+    val day1 = 1_765_620_000_000L
+    val day2 = day1 + 24L * 60L * 60L * 1000L
+    val thought1 = com.example.ui.DailySuvicharProvider.getThoughtForDate(day1, AppLanguage.MARATHI)
+    val thought2 = com.example.ui.DailySuvicharProvider.getThoughtForDate(day2, AppLanguage.MARATHI)
+    assertNotEquals(thought1.quote, thought2.quote)
+  }
 }
+

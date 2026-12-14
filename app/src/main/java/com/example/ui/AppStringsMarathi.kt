@@ -261,6 +261,12 @@ internal object MarathiUiStrings : UiStrings {
   override val panchangFilterFestivals = "सण-उत्सव"
   override val rashiSectionTitle = "दैनिक राशी भविष्य (पंचांग आधारे)"
   override val rashiDailyUpdatedLabel: (String) -> String = { date -> "आजचे अपडेट • $date" }
+  override val dailySuvicharTitle = "आजचा अनमोल सुविचार"
+  override val dailyShubhMuhuratLabel = "अभिजित मुहूर्त (शुभ वेळ): सकाळी ११:४५ ते दुपारी १२:३५"
+  override val dailyRahuKalamLabel = "राहुकाळ (टाळावयाची वेळ): संध्याकाळी ४:३० ते ६:००"
+  override val suvicharListenBtn = "सुविचार ऐका"
+  override val suvicharCopiedMsg = "सुविचार कॉपी झाला!"
+  override val auspiciousTimingsTitle = "आजचे शुभ व वर्ज्य मुहूर्त"
   override val rashiChandraPrefix = "चंद्र राशी"
   override val rashiNakshatraPrefix = "नक्षत्र"
   override val rashiListenDesc = "राशी भविष्य ऐका"
@@ -322,4 +328,6 @@ internal object MarathiUiStrings : UiStrings {
     "पूर्ण: $done  •  वगळलेले: $skipped"
   }
   override val searchHistoryMatches = "इतिहास मधून सापडले"
+  override val historyTabDesc = "तुम्ही पूर्ण केलेले आणि वगळलेले सर्व रिमाइंडर येथे सुरक्षित आहेत. हवे असल्यास जुने रिमाइंडर पुन्हा सक्रिय करू शकता."
+  override val timelineTabDesc = "सप्ताहिक प्रगती, रिमाइंडर पूर्ण करण्याचे प्रमाण आणि दिवसनिहाय ट्रॅक केलेल्या कामांची आकडेवारी येथे दिसते."
 }

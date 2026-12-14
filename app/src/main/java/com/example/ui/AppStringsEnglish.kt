@@ -263,6 +263,12 @@ internal object EnglishUiStrings : UiStrings {
   override val panchangFilterFestivals = "Festivals"
   override val rashiSectionTitle = "Daily Rashifal (Hindu Panchang)"
   override val rashiDailyUpdatedLabel: (String) -> String = { date -> "Daily Update • $date" }
+  override val dailySuvicharTitle = "Daily Inspirational Thought"
+  override val dailyShubhMuhuratLabel = "Abhijit Muhurat (Auspicious): 11:45 AM - 12:35 PM"
+  override val dailyRahuKalamLabel = "Rahu Kalam (Avoid new starts): 4:30 PM - 6:00 PM"
+  override val suvicharListenBtn = "Listen Thought"
+  override val suvicharCopiedMsg = "Thought copied!"
+  override val auspiciousTimingsTitle = "Today's Auspicious & Inauspicious Timings"
   override val rashiChandraPrefix = "Moon Sign"
   override val rashiNakshatraPrefix = "Nakshatra"
   override val rashiListenDesc = "Listen Rashifal"
@@ -323,4 +329,6 @@ internal object EnglishUiStrings : UiStrings {
     "Completed: $done  •  Skipped: $skipped"
   }
   override val searchHistoryMatches = "Matches from History"
+  override val historyTabDesc = "All your completed and skipped reminders are archived here. You can restore or delete them anytime."
+  override val timelineTabDesc = "Track your weekly progress, adherence percentage, and day-wise reminder completion statistics."
 }

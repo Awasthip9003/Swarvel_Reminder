@@ -137,6 +137,14 @@ fun ProgressDashboardTab(
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Bold,
           color = Color.White,
+          textAlign = TextAlign.Center,
+        )
+        Text(
+          text = strings.timelineTabDesc,
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Medium,
+          color = Color.White.copy(alpha = 0.9f),
+          textAlign = TextAlign.Center,
         )
 
         Row(

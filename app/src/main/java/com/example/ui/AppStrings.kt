@@ -246,6 +246,12 @@ interface UiStrings {
   val panchangFilterFestivals: String
   val rashiSectionTitle: String
   val rashiDailyUpdatedLabel: (String) -> String
+  val dailySuvicharTitle: String
+  val dailyShubhMuhuratLabel: String
+  val dailyRahuKalamLabel: String
+  val suvicharListenBtn: String
+  val suvicharCopiedMsg: String
+  val auspiciousTimingsTitle: String
   val rashiChandraPrefix: String
   val rashiNakshatraPrefix: String
   val rashiListenDesc: String
@@ -298,6 +304,8 @@ interface UiStrings {
   val completedHistoryBanner: (String) -> String
   val historySummaryStats: (Int, Int) -> String
   val searchHistoryMatches: String
+  val historyTabDesc: String
+  val timelineTabDesc: String
 }
 
 object AppStrings {

@@ -3,8 +3,17 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -82,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -527,8 +537,12 @@ fun SmaranScreen(
 
         AnimatedContent(
           targetState = activeTab,
-          transitionSpec = { fadeIn() togetherWith fadeOut() },
-          label = "FourTabTransition",
+          transitionSpec = {
+            (fadeIn(animationSpec = tween(220, easing = LinearOutSlowInEasing)) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = LinearOutSlowInEasing)))
+              .togetherWith(fadeOut(animationSpec = tween(160, easing = FastOutLinearInEasing)))
+          },
+          label = "FiveTabTransition",
           modifier = Modifier.weight(1f).fillMaxWidth(),
         ) { tab ->
           when (tab) {
@@ -827,40 +841,64 @@ private fun FiveTabItem(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  val contentColor =
-    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+  val animatedScale by
+    animateFloatAsState(
+      targetValue = if (selected) 1.15f else 1.0f,
+      animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+      label = "tab_icon_scale",
+    )
+  val animatedPillColor by
+    animateColorAsState(
+      targetValue =
+        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+      animationSpec = tween(durationMillis = 200),
+      label = "tab_pill_color",
+    )
+  val animatedContentColor by
+    animateColorAsState(
+      targetValue =
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+      animationSpec = tween(durationMillis = 200),
+      label = "tab_content_color",
+    )
+  val animatedPillHorizontalPadding by
+    animateDpAsState(
+      targetValue = if (selected) 16.dp else 10.dp,
+      animationSpec = spring(dampingRatio = 0.7f),
+      label = "tab_pill_padding",
+    )
 
   Column(
     modifier =
       modifier
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(16.dp))
         .clickable(onClick = onClick)
         .minimumInteractiveComponentSize()
-        .padding(vertical = 2.dp),
+        .padding(vertical = 3.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     Box(
       modifier =
         Modifier.clip(RoundedCornerShape(999.dp))
-          .background(
-            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-          )
-          .padding(horizontal = 14.dp, vertical = 4.dp),
+          .background(animatedPillColor)
+          .padding(horizontal = animatedPillHorizontalPadding, vertical = 4.dp),
       contentAlignment = Alignment.Center,
     ) {
       Icon(
         imageVector = icon,
         contentDescription = label,
-        tint = contentColor,
-        modifier = Modifier.size(21.dp),
+        tint = animatedContentColor,
+        modifier =
+          Modifier.size(21.dp).graphicsLayer(scaleX = animatedScale, scaleY = animatedScale),
       )
     }
     Text(
       text = label,
       style = MaterialTheme.typography.labelSmall,
-      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-      color = contentColor,
+      fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+      color = animatedContentColor,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )

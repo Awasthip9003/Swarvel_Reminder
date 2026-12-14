@@ -147,7 +147,7 @@ object RashiBhavishyaEngine {
     val headline = buildHeadline(info, transitHouse, language)
     val careerInsight = buildCareerInsight(info, transitHouse, language)
     val healthInsight = buildHealthInsight(info, transitHouse, language)
-    val remedy = buildRemedy(info, transitHouse, language)
+    val remedy = buildRemedy(info, transitHouse, idx, language)
 
     return DailyRashiBhavishya(
       rashi = meta,
@@ -593,78 +593,88 @@ object RashiBhavishyaEngine {
   private fun buildRemedy(
     info: HinduPanchangInfo,
     house: Int,
+    rashiIndex: Int,
     language: AppLanguage,
   ): String {
     if (info.specialType == SpecialTithiType.EKADASHI) {
       return when (language) {
-        AppLanguage.MARATHI -> "एकादशी निमित्त 'ॐ नमो भगवते वासुदेवाय' मंत्राचा जप करा."
-        AppLanguage.HINDI -> "एकादशी पर 'ॐ नमो भगवते वासुदेवाय' मंत्र का जप करें।"
-        AppLanguage.ENGLISH -> "Chant 'Om Namo Bhagavate Vasudevaya' on Ekadashi."
+        AppLanguage.MARATHI -> "एकादशी निमित्त 'ॐ नमो भगवते वासुदेवाय' मंत्राचा जप व विष्णुसहस्रनाम स्मरण करा."
+        AppLanguage.HINDI -> "एकादशी पर 'ॐ नमो भगवते वासुदेवाय' मंत्र का जप और सात्विक आहार रखें।"
+        AppLanguage.ENGLISH -> "Chant 'Om Namo Bhagavate Vasudevaya' and observe Ekadashi mindfulness."
       }
     }
     if (info.isAmavasya) {
       return when (language) {
-        AppLanguage.MARATHI -> "अमावस्येनिमित्त पूर्वजांचे स्मरण करून गरजूंना दान करा."
-        AppLanguage.HINDI -> "अमावस्या पर पितरों का स्मरण कर दान-पुण्य करें।"
-        AppLanguage.ENGLISH -> "Honor elders and practice simple charity on Amavasya."
+        AppLanguage.MARATHI -> "अमावस्येनिमित्त पितरांचे स्मरण, पक्षी व गायीला अन्नदान करा."
+        AppLanguage.HINDI -> "अमावस्या पर पितरों का स्मरण कर गरीबों और गोमाता को अन्नदान दें।"
+        AppLanguage.ENGLISH -> "Honor elders and practice charity for birds and cattle on Amavasya."
       }
     }
     val extraCaution =
       if (house == 8) {
         when (language) {
-          AppLanguage.MARATHI -> "चंद्राष्टमामुळे कुलदैवताचे स्मरण करून घरून निघा. "
-          AppLanguage.HINDI -> "चंद्राष्टम के कारण इष्टदेव का स्मरण कर कार्य प्रारंभ करें। "
-          AppLanguage.ENGLISH -> "Pray calmly before important tasks today. "
+          AppLanguage.MARATHI -> "चंद्राष्टमामुळे कुलदैवताचे स्मरण करून सावधपणे कार्य करा. "
+          AppLanguage.HINDI -> "चंद्राष्टम के कारण इष्टदेव का स्मरण कर धैर्य रखें। "
+          AppLanguage.ENGLISH -> "Pray calmly and defer major risks today. "
         }
       } else {
         ""
       }
-    val vaarRemedy =
-      when (info.dayOfWeekIndex) {
-        Calendar.SUNDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "सूर्यदेवास अर्घ्य देऊन 'ॐ घृणि सूर्याय नमः' जप करा."
-            AppLanguage.HINDI -> "सूर्यदेव को अर्घ्य देकर 'ॐ घृणि सूर्याय नमः' जप करें।"
-            AppLanguage.ENGLISH -> "Offer morning water to the Sun and practice gratitude."
+
+    val rashiVariant = ((rashiIndex + info.tithiIndexZeroBased + info.nakshatraIndex + info.dayOfWeekIndex) % 4 + 4) % 4
+    val remedyText =
+      when (language) {
+        AppLanguage.MARATHI ->
+          when (rashiVariant) {
+            0 ->
+              when (info.dayOfWeekIndex) {
+                Calendar.SUNDAY -> "सूर्यदेवास तांब्याच्या तांब्यातून जल अर्पण करून 'ॐ घृणि सूर्याय नमः' जपा."
+                Calendar.MONDAY -> "शिवलिंगावर जल व बेलपत्र अर्पण करून 'ॐ नमः शिवाय' जप करा."
+                Calendar.TUESDAY -> "गणपती अथर्वशीर्ष पठण करा किंवा लाल रंगाच्या वस्तूंचे दान करा."
+                Calendar.WEDNESDAY -> "हिरवे मूग किंवा भाजी पक्ष्यांना खाऊ घाला; गणेशाची उपासना करा."
+                Calendar.THURSDAY -> "केळीच्या झाडाची पूजा करून पिवळी वस्तू किंवा चण्याची डाळ दान करा."
+                Calendar.FRIDAY -> "महालक्ष्मी स्तोत्र म्हणा आणि गरजूंना पांढरे वस्त्र वा मिठाई द्या."
+                else -> "मारुती स्तोत्र किंवा हनुमान चालिसाचे पठण करून काळे तीळ दान करा."
+              }
+            1 -> "आज सकाळी पक्ष्यांसाठी पाणी व दाणा ठेवा; कामात प्रामाणिकपणा जपा."
+            2 -> "घरातील ज्येष्ठांचा आशीर्वाद घ्या आणि दिवसभर गोड बोलून सलोखा वाढवा."
+            else -> "ध्यान (Meditation) करा आणि संध्याकाळी तुपाचा दिवा लावा."
           }
-        Calendar.MONDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "भगवान शिवाचे स्मरण करून 'ॐ नमः शिवाय' जप करा."
-            AppLanguage.HINDI -> "भगवान शिव का स्मरण कर 'ॐ नमः शिवाय' का जप करें।"
-            AppLanguage.ENGLISH -> "Chant 'Om Namah Shivaya' for mental calm today."
+        AppLanguage.HINDI ->
+          when (rashiVariant) {
+            0 ->
+              when (info.dayOfWeekIndex) {
+                Calendar.SUNDAY -> "सूर्यदेव को जल अर्पण कर 'ॐ घृणि सूर्याय नमः' का जप करें।"
+                Calendar.MONDAY -> "शिवलिंग पर जल व बेलपत्र चढ़ाकर 'ॐ नमः शिवाय' बोलें।"
+                Calendar.TUESDAY -> "गणेश स्तोत्र का पाठ करें तथा लाल वस्त्र या फल का दान दें।"
+                Calendar.WEDNESDAY -> "पक्षियों को दाना डालें और गणेश जी का स्मरण करें।"
+                Calendar.THURSDAY -> "पीले वस्त्र या चने की दाल का दान करें; गुरुजनों का सम्मान करें।"
+                Calendar.FRIDAY -> "माँ लक्ष्मी का स्मरण कर घर में सकारात्मकता और स्वच्छता रखें।"
+                else -> "हनुमान चालीसा का पाठ करें और शनि मंदिर में तेल का दीपक जलाएं।"
+              }
+            1 -> "पक्षियों और जरूरतमंदों के लिए जल और अन्न की व्यवस्था करें।"
+            2 -> "घर के बड़ों का आशीर्वाद लें और कार्यस्थल पर सहयोग की भावना रखें।"
+            else -> "10 मिनट मौन ध्यान करें और शाम को घर के मंदिर में दीप प्रज्वलित करें।"
           }
-        Calendar.TUESDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "श्री गणेश व हनुमानाचे स्मरण करून दिवसाची सुरुवात करा."
-            AppLanguage.HINDI -> "श्री गणेश व हनुमान जी का स्मरण कर दिन की शुरुआत करें।"
-            AppLanguage.ENGLISH -> "Begin your day with Ganesha or Hanuman prayer."
-          }
-        Calendar.WEDNESDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "श्री गणेशाला दुर्वा अर्पण करून 'ॐ गं गणपतये नमः' जपा."
-            AppLanguage.HINDI -> "श्री गणेश जी को दूर्वा अर्पित कर 'ॐ गं गणपतये नमः' जपें।"
-            AppLanguage.ENGLISH -> "Seek Lord Ganesha's wisdom before key decisions."
-          }
-        Calendar.THURSDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "श्री दत्तगुरू किंवा गुरुजनांचे वंदन करून पिवळा टिळा लावा."
-            AppLanguage.HINDI -> "गुरुजनों व भगवान विष्णु का स्मरण कर हल्दी/केसर तिलक लगाएं।"
-            AppLanguage.ENGLISH -> "Honor mentors and practice kindness on Guruvar."
-          }
-        Calendar.FRIDAY ->
-          when (language) {
-            AppLanguage.MARATHI -> "महालक्ष्मीची उपासना करून घरात शांत व स्वच्छ वातावरण ठेवा."
-            AppLanguage.HINDI -> "माँ लक्ष्मी का स्मरण करें और घर में सकारात्मकता बनाए रखें।"
-            AppLanguage.ENGLISH -> "Keep your workspace tidy and express gratitude on Friday."
-          }
-        else ->
-          when (language) {
-            AppLanguage.MARATHI -> "शनिदेवाचे व हनुमानाचे स्मरण करून प्रामाणिक कष्ट करा."
-            AppLanguage.HINDI -> "हनुमान चालीसा का पाठ करें और धैर्यपूर्वक कार्य करें।"
-            AppLanguage.ENGLISH -> "Stay disciplined and recite Hanuman prayer on Saturday."
+        AppLanguage.ENGLISH ->
+          when (rashiVariant) {
+            0 ->
+              when (info.dayOfWeekIndex) {
+                Calendar.SUNDAY -> "Offer morning water to the Sun and chant Surya Mantra."
+                Calendar.MONDAY -> "Offer water and Bilva leaves to Shiva for inner calm."
+                Calendar.TUESDAY -> "Recite Ganesha prayer and practice acts of courage."
+                Calendar.WEDNESDAY -> "Feed birds with grains and seek Ganesha's wisdom."
+                Calendar.THURSDAY -> "Support mentors or donate yellow lentils on Guruvar."
+                Calendar.FRIDAY -> "Maintain a clean workspace and express gratitude to peers."
+                else -> "Recite Hanuman Chalisa and stay disciplined on Saturday."
+              }
+            1 -> "Provide water for stray birds and practice mindful kindness today."
+            2 -> "Seek blessings from elders and keep communication positive and warm."
+            else -> "Take 10 minutes for quiet meditation and light an evening lamp."
           }
       }
-    return "$extraCaution$vaarRemedy"
+
+    return "$extraCaution$remedyText"
   }
 
   private fun luckyColorForDay(
