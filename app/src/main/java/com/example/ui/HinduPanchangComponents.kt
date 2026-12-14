@@ -87,15 +87,6 @@ fun HinduPanchangTodayCard(
   onAddReminderForSpecialDay: ((String, Long) -> Unit)? = null,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  val formattedAlertTime =
-    remember(morningHour, morningMinute) {
-      val cal =
-        Calendar.getInstance().apply {
-          set(Calendar.HOUR_OF_DAY, morningHour)
-          set(Calendar.MINUTE, morningMinute)
-        }
-      SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
-    }
 
   val cardBorderColor =
     when {
@@ -210,7 +201,7 @@ fun HinduPanchangTodayCard(
         }
       }
 
-      // Special Day Badges (Amavasya / Purnima / Ekadashi / Sankashti / Festivals) + Morning Alert Chip
+      // Special Day Badges (Amavasya / Purnima / Ekadashi / Sankashti / Festivals)
       Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
@@ -284,47 +275,6 @@ fun HinduPanchangTodayCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-          }
-        }
-
-        // Morning Alert Time Chip
-        Surface(
-          shape = RoundedCornerShape(999.dp),
-          color =
-            if (morningEnabled) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-          border =
-            BorderStroke(
-              1.dp,
-              if (morningEnabled) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
-              else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-            ),
-          modifier =
-            Modifier.clip(RoundedCornerShape(999.dp))
-              .clickable(onClick = onClickMorningTime)
-              .testTag("panchang_morning_chip"),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.NotificationsActive,
-              contentDescription = strings.panchangMorningAlertTitle,
-              tint =
-                if (morningEnabled) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(13.dp),
-            )
-            Text(
-              text = if (morningEnabled) formattedAlertTime else strings.panchangChangeTimeBtn,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color =
-                if (morningEnabled) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
           }
         }
 

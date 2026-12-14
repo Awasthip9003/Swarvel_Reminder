@@ -66,10 +66,52 @@ object DailyNewsRssParser {
           isImportant = false,
         )
     }
+
+    // Fallback for Atom feeds (<entry> instead of <item>)
+    if (articles.isEmpty()) {
+      val entryNodes = doc.getElementsByTagName("entry")
+      for (i in 0 until entryNodes.length) {
+        val entry = entryNodes.item(i) as? Element ?: continue
+        val rawTitle = childText(entry, "title").trim()
+        if (rawTitle.isEmpty()) continue
+        val link = extractAtomLink(entry)
+        val pubDateRaw =
+          childText(entry, "updated").ifBlank { childText(entry, "published") }.trim()
+        val rawSummary =
+          childText(entry, "summary").ifBlank { childText(entry, "content") }.trim()
+        val (cleanTitle, derivedSource) = splitHeadlineAndSource(rawTitle, "")
+        val cleanSummary = stripHtmlAndDecode(rawSummary, cleanTitle)
+        val publishedMillis = parsePubDate(pubDateRaw)
+        val id = link.ifBlank { "${cleanTitle.hashCode()}_atom_$i" }
+        articles +=
+          NewsArticle(
+            id = id,
+            title = cleanTitle,
+            summary = cleanSummary,
+            source = derivedSource.ifBlank { "News" },
+            publishedAtMillis = publishedMillis,
+            link = link,
+            isImportant = false,
+          )
+      }
+    }
+
     return articles
       .sortedByDescending { it.publishedAtMillis }
       .take(maxItems)
       .mapIndexed { index, article -> article.copy(isImportant = index < 3) }
+  }
+
+  private fun extractAtomLink(entry: Element): String {
+    val links = entry.getElementsByTagName("link")
+    for (i in 0 until links.length) {
+      val linkEl = links.item(i) as? Element ?: continue
+      val href = linkEl.getAttribute("href").trim()
+      if (href.isNotEmpty()) return href
+      val text = linkEl.textContent?.trim().orEmpty()
+      if (text.isNotEmpty()) return text
+    }
+    return ""
   }
 
   private fun childText(parent: Element, tagName: String): String {

@@ -18,7 +18,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +45,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Newspaper
@@ -54,6 +58,7 @@ import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Translate
+import com.example.R
 import com.example.news.NewsArticle
 import com.example.news.NewsTopic
 import androidx.compose.material3.AlertDialog
@@ -94,10 +99,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
 import com.example.data.TaskCategory
@@ -107,6 +115,7 @@ import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.HinduPanchangInfo
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.GoldGlow
 import com.example.ui.theme.HeroEndDark
 import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
@@ -166,6 +175,7 @@ fun SmaranScreen(
   speakingLabel: String? = null,
   onStopSpeaking: () -> Unit = {},
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
+  onEnsureOnlineContentLoaded: () -> Unit = {},
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val strings = AppStrings.forLanguage(uiState.syncSettings.language)
@@ -175,6 +185,7 @@ fun SmaranScreen(
   var selectedCategory by rememberSaveable { mutableStateOf<TaskCategory?>(null) }
   var taskPendingDeletion by remember { mutableStateOf<TaskEntity?>(null) }
   var showLanguageDialog by remember { mutableStateOf(false) }
+  var logoColorStyle by rememberSaveable { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
   val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
   val drawerScope = rememberCoroutineScope()
 
@@ -190,6 +201,12 @@ fun SmaranScreen(
     uiState.statusBannerMessage?.let { msg ->
       snackbarHostState.showSnackbar(msg)
       onDismissBanner()
+    }
+  }
+
+  LaunchedEffect(activeTab, newsSection) {
+    if (activeTab == DashboardTab.NEWS) {
+      onEnsureOnlineContentLoaded()
     }
   }
 
@@ -227,16 +244,26 @@ fun SmaranScreen(
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
           Row(
             modifier =
-              Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+              Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text(
-              text = strings.moreTitle,
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.ExtraBold,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              SwarVelBrandBadge(
+                colorStyle = logoColorStyle,
+                onDarkOrHeroBackground = isDarkScreen,
+                fontSize = 18.sp,
+                emblemSize = 24.dp,
+                onClick = { logoColorStyle = logoColorStyle.next() },
+                modifier = Modifier.testTag("drawer_swarvel_logo"),
+              )
+              Text(
+                text = strings.moreTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
             IconButton(
               onClick = { drawerScope.launch { drawerState.close() } },
               modifier = Modifier.minimumInteractiveComponentSize().testTag("close_drawer_button"),
@@ -248,6 +275,12 @@ fun SmaranScreen(
               )
             }
           }
+          SwarVelColorPaletteSelector(
+            selectedStyle = logoColorStyle,
+            onDarkOrHeroBackground = isDarkScreen,
+            onSelectStyle = { logoColorStyle = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+          )
           HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
 
           MoreTabContent(
@@ -287,6 +320,7 @@ fun SmaranScreen(
               onListenPanchang(todayInfo)
             },
             onToggleInternetAutoSync = onToggleInternetAutoSync,
+            onListenSuvichar = onSpeakPreview,
           )
         }
       }
@@ -319,24 +353,19 @@ fun SmaranScreen(
               },
               title = {
                 if (activeTab == DashboardTab.TODAY) {
-                  Column(
-                    modifier =
-                      Modifier.clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onEditUserName)
-                        .testTag("edit_user_name_chip")
-                  ) {
+                  Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     val displayName = uiState.syncSettings.userName.ifBlank { strings.appTitle }
-                    Text(
-                      text = strings.appTitle,
-                      style = MaterialTheme.typography.labelMedium,
-                      fontWeight = FontWeight.Bold,
-                      color = MaterialTheme.colorScheme.primary,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
+                    SwarVelBrandBadge(
+                      colorStyle = logoColorStyle,
+                      onDarkOrHeroBackground = isDarkScreen,
+                      fontSize = 15.sp,
+                      emblemSize = 18.dp,
+                      onClick = { logoColorStyle = logoColorStyle.next() },
+                      modifier = Modifier.testTag("topbar_swarvel_logo"),
                     )
                     Text(
                       text = "$timeGreeting, $displayName!",
-                      style = MaterialTheme.typography.titleMedium,
+                      style = MaterialTheme.typography.titleSmall,
                       fontWeight = FontWeight.ExtraBold,
                       color = MaterialTheme.colorScheme.onBackground,
                       maxLines = 1,
@@ -349,7 +378,7 @@ fun SmaranScreen(
                       when (activeTab) {
                         DashboardTab.NEWS -> strings.newsScreenTitle
                         DashboardTab.CALENDAR -> strings.navCalendar
-                        DashboardTab.HISTORY -> strings.navHistory
+                        DashboardTab.HISTORY -> strings.historyScreenTitle
                         else -> strings.appTitle
                       },
                     style = MaterialTheme.typography.titleMedium,
@@ -361,46 +390,80 @@ fun SmaranScreen(
                 }
               },
               actions = {
-                Surface(
-                  shape = RoundedCornerShape(999.dp),
-                  color = MaterialTheme.colorScheme.primaryContainer,
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                Box(
                   modifier =
-                    Modifier.clip(RoundedCornerShape(999.dp))
+                    Modifier.minimumInteractiveComponentSize()
+                      .clip(RoundedCornerShape(999.dp))
                       .clickable { showLanguageDialog = true }
-                      .minimumInteractiveComponentSize()
                       .testTag("language_toggle_button"),
+                  contentAlignment = Alignment.Center,
                 ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                   ) {
-                    Icon(
-                      imageVector = Icons.Rounded.Translate,
-                      contentDescription = strings.chooseLanguageTitle,
-                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                      modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                      text = uiState.syncSettings.language.shortBadgeLabel(),
-                      style = MaterialTheme.typography.labelSmall,
-                      fontWeight = FontWeight.Bold,
-                      color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Row(
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.Translate,
+                        contentDescription = strings.chooseLanguageTitle,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(14.dp),
+                      )
+                      Text(
+                        text = uiState.syncSettings.language.shortBadgeLabel(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                      )
+                    }
                   }
                 }
 
                 IconButton(
-                  onClick = onOpenVoiceSettings,
+                  onClick = {
+                    onSelectThemeMode(
+                      if (isDarkScreen) AppThemeMode.LIGHT else AppThemeMode.DARK
+                    )
+                  },
                   modifier =
-                    Modifier.minimumInteractiveComponentSize().testTag("voice_settings_button"),
+                    Modifier.minimumInteractiveComponentSize().testTag("theme_toggle_shortcut"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.RecordVoiceOver,
-                    contentDescription = strings.voiceSettingsTitle,
+                    imageVector =
+                      if (isDarkScreen) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = strings.themeToggleDesc,
                     tint = MaterialTheme.colorScheme.primary,
                   )
+                }
+
+                IconButton(
+                  onClick = onOpenContact,
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize()
+                      .testTag("developer_shortcut_button"),
+                ) {
+                  Box(
+                    modifier =
+                      Modifier.size(32.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(CoralAccentStart, GoldGlow)))
+                        .padding(1.8.dp)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Image(
+                      painter = painterResource(id = R.drawable.img_developer_pradip),
+                      contentDescription = strings.contactPageTitle,
+                      contentScale = ContentScale.Crop,
+                      alignment = Alignment.TopCenter,
+                      modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                  }
                 }
 
                 IconButton(
@@ -577,6 +640,7 @@ fun SmaranScreen(
                   activeTab = DashboardTab.NEWS
                 },
                 onRestoreTask = onRestoreTask,
+                onDeleteTask = { taskPendingDeletion = it },
               )
             }
 
@@ -629,6 +693,7 @@ fun SmaranScreen(
                 onSelectRashi = onSelectRashi,
                 onListenRashi = onListenRashi,
                 onOpenSheetSettings = onOpenSheetSettings,
+                onDeleteTask = { taskPendingDeletion = it },
               )
             }
 
@@ -638,6 +703,8 @@ fun SmaranScreen(
                 strings = strings,
                 onRestoreTask = onRestoreTask,
                 onDeleteTask = { taskPendingDeletion = it },
+                onMarkDone = onToggleComplete,
+                onEditTask = onEditTask,
               )
             }
           }

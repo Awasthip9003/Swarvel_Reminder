@@ -26,6 +26,9 @@ import com.example.news.NewsArticle
 import com.example.news.NewsTopic
 import com.example.news.OnThisDayFeed
 import java.util.Calendar
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,6 +41,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class TaskFilter {
   ALL,
@@ -111,18 +116,23 @@ class TaskViewModel(
 
   private var lastKnownDayKey: Int = dayKeyFor(System.currentTimeMillis())
   private var isNetworkCallbackRegistered = false
+  private val fullSyncMutex = Mutex()
 
   private val networkCallback =
     object : ConnectivityManager.NetworkCallback() {
       override fun onAvailable(network: Network) {
         val wasOffline = !isOnlineFlow.value
-        isOnlineFlow.value = true
-        if (wasOffline) {
+        val onlineNow = checkIsOnline()
+        isOnlineFlow.value = onlineNow
+        if (wasOffline && onlineNow) {
           viewModelScope.launch {
             val settings = repository.settingsFlow.first()
             if (settings.internetAutoSyncAllowed) {
-              val needMorning = settings.isMorningSyncNeededForToday()
-              synchronizeAllData(forceRefresh = needMorning, showCompletionBanner = false)
+              val needRefresh =
+                settings.isMorningSyncNeededForToday() ||
+                  _newsUiState.value.articles.isEmpty() ||
+                  _newsUiState.value.onThisDayFeed == null
+              synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
             }
           }
         }
@@ -141,8 +151,11 @@ class TaskViewModel(
           viewModelScope.launch {
             val settings = repository.settingsFlow.first()
             if (settings.internetAutoSyncAllowed) {
-              val needMorning = settings.isMorningSyncNeededForToday()
-              synchronizeAllData(forceRefresh = needMorning, showCompletionBanner = false)
+              val needRefresh =
+                settings.isMorningSyncNeededForToday() ||
+                  _newsUiState.value.articles.isEmpty() ||
+                  _newsUiState.value.onThisDayFeed == null
+              synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
             }
           }
         }
@@ -206,26 +219,31 @@ class TaskViewModel(
       }
     }
 
-    // React to language changes by reloading both Daily News and On This Day (Dinvishesh) in the chosen language.
+    // React to language changes by swapping cached items and synchronizing all internet data in the chosen language.
     viewModelScope.launch {
       repository.settingsFlow
         .map { it.language }
         .distinctUntilChanged()
         .collect { lang ->
+          val current = _newsUiState.value
+          val cachedNews = newsRepository.loadCachedNews(lang, current.selectedTopic)
+          val cachedOtd =
+            newsRepository.loadCachedOnThisDay(current.onThisDayMonth, current.onThisDayDay, lang)
+          _newsUiState.update { state ->
+            state.copy(
+              articles = cachedNews?.first.orEmpty(),
+              lastNewsUpdatedMillis = cachedNews?.second ?: 0L,
+              newsError = null,
+              onThisDayFeed = cachedOtd?.first,
+              lastOnThisDayUpdatedMillis = cachedOtd?.second ?: 0L,
+              onThisDayError = null,
+            )
+          }
           val settings = repository.settingsFlow.first()
           if (settings.internetAutoSyncAllowed) {
-            val needMorning = settings.isMorningSyncNeededForToday()
-            loadDailyNews(
-              language = lang,
-              topic = _newsUiState.value.selectedTopic,
-              forceRefresh = needMorning,
-            )
-            loadOnThisDay(
-              month = _newsUiState.value.onThisDayMonth,
-              day = _newsUiState.value.onThisDayDay,
-              language = lang,
-              forceRefresh = needMorning,
-            )
+            val needRefresh =
+              settings.isMorningSyncNeededForToday() || cachedNews == null || cachedOtd == null
+            synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
           }
         }
     }
@@ -291,9 +309,28 @@ class TaskViewModel(
       viewModelScope.launch {
         val settings = repository.settingsFlow.first()
         if (settings.internetAutoSyncAllowed) {
-          val needMorning = settings.isMorningSyncNeededForToday()
-          synchronizeAllData(forceRefresh = needMorning, showCompletionBanner = false)
+          val needRefresh =
+            settings.isMorningSyncNeededForToday() ||
+              _newsUiState.value.articles.isEmpty() ||
+              _newsUiState.value.onThisDayFeed == null
+          synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
         }
+      }
+    }
+  }
+
+  fun ensureOnlineContentLoaded() {
+    val online = checkIsOnline()
+    isOnlineFlow.value = online
+    if (!online) return
+    viewModelScope.launch {
+      val settings = repository.settingsFlow.first()
+      if (!settings.internetAutoSyncAllowed) return@launch
+      val newsState = _newsUiState.value
+      val needNews = newsState.articles.isEmpty() && !newsState.isLoadingNews
+      val needOtd = newsState.onThisDayFeed == null && !newsState.isLoadingOnThisDay
+      if (needNews || needOtd) {
+        synchronizeAllData(forceRefresh = false, showCompletionBanner = false)
       }
     }
   }
@@ -530,82 +567,143 @@ class TaskViewModel(
 
   fun synchronizeAllData(forceRefresh: Boolean = false, showCompletionBanner: Boolean = false) {
     viewModelScope.launch {
-      val settings = repository.settingsFlow.first()
-      val strings = AppStrings.forLanguage(settings.language)
-      val online = checkIsOnline()
-      isOnlineFlow.value = online
-      if (!online) {
-        if (showCompletionBanner) {
-          bannerMessageFlow.value = strings.statusOffline
-        }
-        return@launch
-      }
-
-      val now = System.currentTimeMillis()
-      val shouldForce = forceRefresh || settings.isMorningSyncNeededForToday(now)
       if (isSyncingFlow.value && !forceRefresh) return@launch
-      isSyncingFlow.value = true
-      try {
-        currentTimeMillisFlow.value = now
-        val newsOk =
-          fetchDailyNewsInternal(
-            language = settings.language,
-            topic = _newsUiState.value.selectedTopic,
-            forceRefresh = shouldForce,
-          )
-        val otdOk =
-          fetchOnThisDayInternal(
-            month = _newsUiState.value.onThisDayMonth,
-            day = _newsUiState.value.onThisDayDay,
-            language = settings.language,
-            forceRefresh = shouldForce,
-          )
-
-        val sheetOutcome =
-          if (settings.sheetWebAppUrl.isNotBlank() && (shouldForce || settings.autoSyncEnabled)) {
-            repository.syncWithGoogleSheet()
-          } else {
-            SyncOutcome.NotConfigured
+      fullSyncMutex.withLock {
+        val settings = repository.settingsFlow.first()
+        val strings = AppStrings.forLanguage(settings.language)
+        val online = checkIsOnline()
+        isOnlineFlow.value = online
+        if (!online) {
+          if (showCompletionBanner) {
+            bannerMessageFlow.value = strings.statusOffline
           }
-
-        if (newsOk || otdOk || sheetOutcome is SyncOutcome.Success) {
-          val finishedAt = System.currentTimeMillis()
-          lastFullSyncMillisFlow.value = finishedAt
-          if (shouldForce) {
-            repository.markMorningSyncCompleted(finishedAt)
-          }
+          return@withLock
         }
-        if (showCompletionBanner) {
-          when (sheetOutcome) {
-            is SyncOutcome.Success ->
-              bannerMessageFlow.value =
-                strings.msgSyncedTasks(sheetOutcome.fetchedCount, sheetOutcome.uploadedCount)
-            SyncOutcome.NotConfigured ->
-              bannerMessageFlow.value = strings.msgAllDataSynced
-            is SyncOutcome.RetryableError -> {
-              repository.enqueueImmediateSync(expedited = false)
-              bannerMessageFlow.value = strings.msgQueuedWorkManager(sheetOutcome.message)
+
+        val now = System.currentTimeMillis()
+        val shouldForce = forceRefresh || settings.isMorningSyncNeededForToday(now)
+        isSyncingFlow.value = true
+        try {
+          currentTimeMillisFlow.value = now
+          val selectedTopic = _newsUiState.value.selectedTopic
+          val otdMonth = _newsUiState.value.onThisDayMonth
+          val otdDay = _newsUiState.value.onThisDayDay
+
+          val (newsOk, prefetchOk, otdOk, sheetOutcome) =
+            coroutineScope {
+              val selectedNewsDeferred = async {
+                fetchDailyNewsInternal(
+                  language = settings.language,
+                  topic = selectedTopic,
+                  forceRefresh = shouldForce,
+                )
+              }
+              val prefetchOtherTopicsDeferred = async {
+                prefetchOtherNewsTopics(
+                  language = settings.language,
+                  excludeTopic = selectedTopic,
+                  forceRefresh = shouldForce,
+                )
+              }
+              val otdDeferred = async {
+                fetchOnThisDayInternal(
+                  month = otdMonth,
+                  day = otdDay,
+                  language = settings.language,
+                  forceRefresh = shouldForce,
+                )
+              }
+              val sheetDeferred = async {
+                if (settings.sheetWebAppUrl.isNotBlank() && (shouldForce || settings.autoSyncEnabled)) {
+                  repository.syncWithGoogleSheet()
+                } else {
+                  SyncOutcome.NotConfigured
+                }
+              }
+              QuadSyncResult(
+                newsOk = selectedNewsDeferred.await(),
+                prefetchOk = prefetchOtherTopicsDeferred.await(),
+                otdOk = otdDeferred.await(),
+                sheetOutcome = sheetDeferred.await(),
+              )
             }
-            is SyncOutcome.PermanentError ->
-              bannerMessageFlow.value = strings.msgInvalidSheetUrl(sheetOutcome.message)
+
+          if (newsOk || prefetchOk || otdOk || sheetOutcome is SyncOutcome.Success) {
+            val finishedAt = System.currentTimeMillis()
+            lastFullSyncMillisFlow.value = finishedAt
+            if (shouldForce) {
+              repository.markMorningSyncCompleted(finishedAt)
+            }
           }
+          if (showCompletionBanner) {
+            when (sheetOutcome) {
+              is SyncOutcome.Success ->
+                bannerMessageFlow.value =
+                  strings.msgSyncedTasks(sheetOutcome.fetchedCount, sheetOutcome.uploadedCount)
+              SyncOutcome.NotConfigured ->
+                if (newsOk || prefetchOk || otdOk) {
+                  bannerMessageFlow.value = strings.msgAllDataSynced
+                } else {
+                  bannerMessageFlow.value = strings.newsErrorMsg
+                }
+              is SyncOutcome.RetryableError -> {
+                repository.enqueueImmediateSync(expedited = false)
+                bannerMessageFlow.value = strings.msgQueuedWorkManager(sheetOutcome.message)
+              }
+              is SyncOutcome.PermanentError ->
+                bannerMessageFlow.value = strings.msgInvalidSheetUrl(sheetOutcome.message)
+            }
+          }
+        } finally {
+          isSyncingFlow.value = false
         }
-      } finally {
-        isSyncingFlow.value = false
       }
     }
   }
 
+  private suspend fun prefetchOtherNewsTopics(
+    language: AppLanguage,
+    excludeTopic: NewsTopic,
+    forceRefresh: Boolean,
+  ): Boolean = coroutineScope {
+    NewsTopic.entries
+      .filter { it != excludeTopic }
+      .map { topic ->
+        async {
+          newsRepository.fetchDailyNews(language, topic, forceRefresh = forceRefresh).isSuccess
+        }
+      }
+      .awaitAll()
+      .any { it }
+  }
+
+  private data class QuadSyncResult(
+    val newsOk: Boolean,
+    val prefetchOk: Boolean,
+    val otdOk: Boolean,
+    val sheetOutcome: SyncOutcome,
+  )
+
   fun selectNewsTopic(topic: NewsTopic) {
-    _newsUiState.update { it.copy(selectedTopic = topic) }
+    val language = uiState.value.syncSettings.language
+    val cached = newsRepository.loadCachedNews(language, topic)
+    _newsUiState.update {
+      it.copy(
+        selectedTopic = topic,
+        articles = cached?.first.orEmpty(),
+        lastNewsUpdatedMillis = cached?.second ?: 0L,
+        newsError = null,
+      )
+    }
     loadDailyNews(
-      language = uiState.value.syncSettings.language,
+      language = language,
       topic = topic,
       forceRefresh = false,
     )
   }
 
   fun refreshDailyNews(forceRefresh: Boolean = true) {
+    isOnlineFlow.value = checkIsOnline()
     loadDailyNews(
       language = uiState.value.syncSettings.language,
       topic = _newsUiState.value.selectedTopic,
@@ -614,10 +712,27 @@ class TaskViewModel(
   }
 
   fun selectOnThisDayDate(month: Int, day: Int, forceRefresh: Boolean = false) {
+    isOnlineFlow.value = checkIsOnline()
+    val language = uiState.value.syncSettings.language
+    val cached = newsRepository.loadCachedOnThisDay(month, day, language)
+    _newsUiState.update { current ->
+      current.copy(
+        onThisDayMonth = month,
+        onThisDayDay = day,
+        onThisDayFeed =
+          if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+            current.onThisDayFeed ?: cached?.first
+          } else {
+            cached?.first
+          },
+        lastOnThisDayUpdatedMillis = cached?.second ?: current.lastOnThisDayUpdatedMillis,
+        onThisDayError = null,
+      )
+    }
     loadOnThisDay(
       month = month,
       day = day,
-      language = uiState.value.syncSettings.language,
+      language = language,
       forceRefresh = forceRefresh,
     )
   }
@@ -633,10 +748,9 @@ class TaskViewModel(
         )
         add(Calendar.DAY_OF_MONTH, deltaDays)
       }
-    loadOnThisDay(
+    selectOnThisDayDate(
       month = cal.get(Calendar.MONTH) + 1,
       day = cal.get(Calendar.DAY_OF_MONTH),
-      language = uiState.value.syncSettings.language,
       forceRefresh = false,
     )
   }
@@ -656,7 +770,10 @@ class TaskViewModel(
     topic: NewsTopic,
     forceRefresh: Boolean,
   ): Boolean {
-    _newsUiState.update { it.copy(isLoadingNews = true, newsError = null) }
+    _newsUiState.update { current ->
+      if (current.selectedTopic == topic) current.copy(isLoadingNews = true, newsError = null)
+      else current
+    }
     val result = newsRepository.fetchDailyNews(language, topic, forceRefresh = forceRefresh)
     var succeeded = false
     result.fold(
@@ -664,23 +781,31 @@ class TaskViewModel(
         succeeded = true
         val now = System.currentTimeMillis()
         currentTimeMillisFlow.value = now
-        _newsUiState.update {
-          it.copy(
-            articles = items,
-            isLoadingNews = false,
-            newsError = null,
-            lastNewsUpdatedMillis = now,
-          )
+        _newsUiState.update { current ->
+          if (current.selectedTopic == topic) {
+            current.copy(
+              articles = items,
+              isLoadingNews = false,
+              newsError = null,
+              lastNewsUpdatedMillis = now,
+            )
+          } else {
+            current
+          }
         }
       },
       onFailure = { err ->
         val cached = newsRepository.loadCachedNews(language, topic)
-        _newsUiState.update {
-          it.copy(
-            articles = if (it.articles.isEmpty() && cached != null) cached.first else it.articles,
-            isLoadingNews = false,
-            newsError = err.message ?: "Unable to fetch news",
-          )
+        _newsUiState.update { current ->
+          if (current.selectedTopic == topic) {
+            current.copy(
+              articles = if (current.articles.isEmpty() && cached != null) cached.first else current.articles,
+              isLoadingNews = false,
+              newsError = err.message ?: "Unable to fetch news",
+            )
+          } else {
+            current
+          }
         }
       },
     )
@@ -709,13 +834,12 @@ class TaskViewModel(
     language: AppLanguage,
     forceRefresh: Boolean,
   ): Boolean {
-    _newsUiState.update {
-      it.copy(
-        onThisDayMonth = month,
-        onThisDayDay = day,
-        isLoadingOnThisDay = true,
-        onThisDayError = null,
-      )
+    _newsUiState.update { current ->
+      if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+        current.copy(isLoadingOnThisDay = true, onThisDayError = null)
+      } else {
+        current
+      }
     }
     val result =
       newsRepository.fetchOnThisDay(
@@ -730,23 +854,31 @@ class TaskViewModel(
         succeeded = true
         val now = System.currentTimeMillis()
         currentTimeMillisFlow.value = now
-        _newsUiState.update {
-          it.copy(
-            onThisDayFeed = feed,
-            isLoadingOnThisDay = false,
-            onThisDayError = null,
-            lastOnThisDayUpdatedMillis = now,
-          )
+        _newsUiState.update { current ->
+          if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+            current.copy(
+              onThisDayFeed = feed,
+              isLoadingOnThisDay = false,
+              onThisDayError = null,
+              lastOnThisDayUpdatedMillis = now,
+            )
+          } else {
+            current
+          }
         }
       },
       onFailure = { err ->
         val cached = newsRepository.loadCachedOnThisDay(month, day, language)
-        _newsUiState.update {
-          it.copy(
-            onThisDayFeed = it.onThisDayFeed ?: cached?.first,
-            isLoadingOnThisDay = false,
-            onThisDayError = err.message ?: "Unable to fetch history updates",
-          )
+        _newsUiState.update { current ->
+          if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+            current.copy(
+              onThisDayFeed = current.onThisDayFeed ?: cached?.first,
+              isLoadingOnThisDay = false,
+              onThisDayError = err.message ?: "Unable to fetch history updates",
+            )
+          } else {
+            current
+          }
         }
       },
     )

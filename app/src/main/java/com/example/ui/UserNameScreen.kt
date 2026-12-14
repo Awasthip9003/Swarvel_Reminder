@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.alarm.AnnouncementFormatter
 import com.example.data.AppLanguage
 import com.example.data.VoiceGender
@@ -112,6 +113,7 @@ fun UserNameOnboardingScreen(
   var birthMonth by remember { mutableIntStateOf(0) }
   var birthYear by remember { mutableIntStateOf(0) }
   var showBirthDatePicker by remember { mutableStateOf(false) }
+  var logoStyle by remember { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
 
   val heroBrush =
     Brush.verticalGradient(
@@ -168,11 +170,14 @@ fun UserNameOnboardingScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(
-          text = strings.appTitle,
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-          color = Color.White,
+        SwarVelBrandBadge(
+          colorStyle = logoStyle,
+          onDarkOrHeroBackground = true,
+          fontSize = 19.sp,
+          emblemSize = 26.dp,
+          showPillBackdrop = true,
+          onClick = { logoStyle = logoStyle.next() },
+          modifier = Modifier.testTag("onboarding_swarvel_logo"),
         )
 
         Surface(

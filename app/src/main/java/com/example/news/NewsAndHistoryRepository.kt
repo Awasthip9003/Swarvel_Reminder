@@ -12,6 +12,8 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -122,29 +124,52 @@ class NewsAndHistoryRepository(
         }
       }
       runCatching {
-        val url = buildGoogleNewsRssUrl(language, topic)
-        val request =
-          Request.Builder()
-            .url(url)
-            .header(
-              "User-Agent",
-              "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
-            )
-            .header("Accept", "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8")
-            .build()
-        client.newCall(request).execute().use { response ->
-          if (!response.isSuccessful) {
-            throw IOException("HTTP ${response.code}")
-          }
-          val body = response.body?.string().orEmpty()
-          val parsed = DailyNewsRssParser.parse(body, maxItems = 25)
-          if (parsed.isNotEmpty()) {
-            val entry = CachedNewsEntry(parsed, System.currentTimeMillis())
-            newsCache[cacheKey] = entry
-            writeNewsDiskCache(language, topic, entry)
-          }
-          parsed
+        val candidateUrls = buildCandidateNewsUrls(language, topic)
+        var lastError: Throwable? = null
+        var parsedArticles: List<NewsArticle> = emptyList()
+
+        for (url in candidateUrls) {
+          val attempt =
+            runCatching {
+              val request =
+                Request.Builder()
+                  .url(url)
+                  .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+                  )
+                  .header(
+                    "Accept",
+                    "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+                  )
+                  .build()
+              client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                  throw IOException("HTTP ${response.code}")
+                }
+                val body = response.body?.string().orEmpty()
+                DailyNewsRssParser.parse(body, maxItems = 25)
+              }
+            }
+          attempt.fold(
+            onSuccess = { items ->
+              if (items.isNotEmpty()) {
+                parsedArticles = items
+              }
+            },
+            onFailure = { err -> lastError = err },
+          )
+          if (parsedArticles.isNotEmpty()) break
         }
+
+        if (parsedArticles.isEmpty()) {
+          throw (lastError ?: IOException("No headlines available from news feeds"))
+        }
+
+        val entry = CachedNewsEntry(parsedArticles, System.currentTimeMillis())
+        newsCache[cacheKey] = entry
+        writeNewsDiskCache(language, topic, entry)
+        parsedArticles
       }
     }
 
@@ -250,39 +275,57 @@ class NewsAndHistoryRepository(
     mm: String,
     dd: String,
   ): WikimediaOnThisDayResponse? {
-    val url = "https://api.wikimedia.org/feed/v1/wikipedia/$langCode/onthisday/all/$mm/$dd"
-    val request =
-      Request.Builder()
-        .url(url)
-        .header("User-Agent", "SwarVelAndroidApp/1.1 (https://github.com/Awasthip9003/Swarvel_Reminder)")
-        .header("Accept", "application/json")
-        .build()
-    return runCatching {
-      client.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) return@use null
-        val rawJson = response.body?.string().orEmpty()
-        onThisDayAdapter.fromJson(rawJson)
+    val urls =
+      listOf(
+        "https://api.wikimedia.org/feed/v1/wikipedia/$langCode/onthisday/all/$mm/$dd",
+        "https://$langCode.wikipedia.org/api/rest_v1/feed/onthisday/all/$mm/$dd",
+      )
+    for (url in urls) {
+      val request =
+        Request.Builder()
+          .url(url)
+          .header("User-Agent", "SwarVelAndroidApp/1.1 (https://github.com/Awasthip9003/Swarvel_Reminder)")
+          .header("Accept", "application/json")
+          .build()
+      val dto =
+        runCatching {
+          client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val rawJson = response.body?.string().orEmpty()
+            onThisDayAdapter.fromJson(rawJson)
+          }
+        }.getOrNull()
+      if (dto != null && hasAnyEntries(dto)) {
+        return dto
       }
-    }.getOrNull()
+    }
+    return null
   }
 
   private fun hasAnyEntries(dto: WikimediaOnThisDayResponse): Boolean =
     dto.births.isNotEmpty() || dto.deaths.isNotEmpty() || dto.events.isNotEmpty() || dto.selected.isNotEmpty()
 
-  private fun localizeFeed(feed: OnThisDayFeed, targetLangCode: String): OnThisDayFeed {
-    val localizedBirths = localizeItems(feed.births.take(15), targetLangCode) + feed.births.drop(15)
-    val localizedDeaths = localizeItems(feed.deaths.take(15), targetLangCode) + feed.deaths.drop(15)
-    val localizedEvents = localizeItems(feed.events.take(12), targetLangCode) + feed.events.drop(12)
-    return feed.copy(
-      births = localizedBirths,
-      deaths = localizedDeaths,
-      events = localizedEvents,
-    )
-  }
+  private suspend fun localizeFeed(feed: OnThisDayFeed, targetLangCode: String): OnThisDayFeed =
+    coroutineScope {
+      val birthsDeferred = async(Dispatchers.IO) {
+        localizeItems(feed.births.take(15), targetLangCode) + feed.births.drop(15)
+      }
+      val deathsDeferred = async(Dispatchers.IO) {
+        localizeItems(feed.deaths.take(15), targetLangCode) + feed.deaths.drop(15)
+      }
+      val eventsDeferred = async(Dispatchers.IO) {
+        localizeItems(feed.events.take(12), targetLangCode) + feed.events.drop(12)
+      }
+      feed.copy(
+        births = birthsDeferred.await(),
+        deaths = deathsDeferred.await(),
+        events = eventsDeferred.await(),
+      )
+    }
 
   private fun localizeItems(items: List<OnThisDayItem>, targetLangCode: String): List<OnThisDayItem> {
     if (items.isEmpty()) return items
-    // Translate compact "title ||| summary" lines in small chunks to stay fast and respect URL length.
+    // Translate compact "title — summary" lines in small chunks to stay fast and respect URL length.
     val translatedItems = items.toMutableList()
     val chunkSize = 5
     var offset = 0
@@ -301,14 +344,14 @@ class NewsAndHistoryRepository(
         val lines = translatedBlock.lines().map { it.trim() }.filter { it.isNotEmpty() }
         chunk.forEachIndexed { localIdx, original ->
           val matchedLine =
-            lines.firstOrNull { it.startsWith("#$localIdx#") }
+            lines.firstOrNull { it.startsWith("#$localIdx#") || it.startsWith("# $localIdx #") }
               ?: lines.getOrNull(localIdx)
           if (!matchedLine.isNullOrBlank()) {
-            val cleaned = matchedLine.replace(Regex("^#\\d+#\\s*"), "").trim()
-            val splitIdx = cleaned.indexOf("—")
-            if (splitIdx > 0) {
-              val newTitle = cleaned.substring(0, splitIdx).trim()
-              val newSummary = cleaned.substring(splitIdx + 1).trim()
+            val cleaned = matchedLine.replace(Regex("^#\\s*\\d+\\s*#\\s*"), "").trim()
+            val dashMatch = Regex("\\s*[—–]\\s*|\\s+-\\s+").find(cleaned)
+            if (dashMatch != null && dashMatch.range.first > 0) {
+              val newTitle = cleaned.substring(0, dashMatch.range.first).trim()
+              val newSummary = cleaned.substring(dashMatch.range.last + 1).trim()
               translatedItems[offset + localIdx] =
                 original.copy(
                   title = newTitle.ifBlank { original.title },
@@ -398,6 +441,29 @@ class NewsAndHistoryRepository(
           reader.close()
         }.trim()
       }.getOrDefault("")
+    }
+
+    fun buildCandidateNewsUrls(language: AppLanguage, topic: NewsTopic): List<String> {
+      val primary = buildGoogleNewsRssUrl(language, topic)
+      val secondaryLocalizedTop =
+        if (topic != NewsTopic.TOP_HEADLINES) {
+          buildGoogleNewsRssUrl(language, NewsTopic.TOP_HEADLINES)
+        } else {
+          null
+        }
+      val regionalRss =
+        when (language) {
+          AppLanguage.MARATHI -> "https://feeds.bbci.co.uk/marathi/rss.xml"
+          AppLanguage.HINDI -> "https://feeds.bbci.co.uk/hindi/rss.xml"
+          AppLanguage.ENGLISH -> "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml"
+        }
+      val englishFallback =
+        if (language != AppLanguage.ENGLISH) {
+          buildGoogleNewsRssUrl(AppLanguage.ENGLISH, topic)
+        } else {
+          null
+        }
+      return listOfNotNull(primary, secondaryLocalizedTop, regionalRss, englishFallback).distinct()
     }
 
     fun buildGoogleNewsRssUrl(language: AppLanguage, topic: NewsTopic): String {

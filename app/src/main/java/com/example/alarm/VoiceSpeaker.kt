@@ -81,6 +81,66 @@ object AnnouncementFormatter {
 object VoiceSelector {
   private const val TAG = "VoiceSelector"
 
+  private val FEMALE_HINTS =
+    listOf(
+      "female",
+      "woman",
+      "-f-",
+      "mre",
+      "hia",
+      "hic",
+      "hie",
+      "hif",
+      "ena",
+      "ene",
+      "sfb",
+      "iob",
+      "tpf",
+      "gba",
+    )
+
+  private val MALE_HINTS =
+    listOf(
+      "male",
+      "man",
+      "-m-",
+      "mrd",
+      "mrm",
+      "mrf",
+      "hid",
+      "him",
+      "enc",
+      "end",
+      "sfg",
+      "iod",
+      "tpd",
+      "gbd",
+    )
+
+  fun targetLocaleForLanguage(language: AppLanguage): Locale =
+    when (language) {
+      AppLanguage.MARATHI -> Locale("mr", "IN")
+      AppLanguage.HINDI -> Locale("hi", "IN")
+      AppLanguage.ENGLISH -> Locale("en", "IN")
+    }
+
+  fun isFemaleVoiceHint(voiceName: String, features: Set<String> = emptySet()): Boolean {
+    val combined = buildCombinedText(voiceName, features)
+    return FEMALE_HINTS.any { combined.contains(it) }
+  }
+
+  fun isMaleVoiceHint(voiceName: String, features: Set<String> = emptySet()): Boolean {
+    val combined = buildCombinedText(voiceName, features)
+    return !combined.contains("female") && MALE_HINTS.any { combined.contains(it) }
+  }
+
+  private fun buildCombinedText(voiceName: String, features: Set<String>): String =
+    buildString {
+      append(voiceName.lowercase(Locale.ROOT))
+      append(' ')
+      features.forEach { append(it.lowercase(Locale.ROOT)).append(' ') }
+    }
+
   fun applyVoicePreference(
     engine: TextToSpeech,
     targetLanguageCode: String,
@@ -89,16 +149,18 @@ object VoiceSelector {
   ) {
     val allVoices = runCatching { engine.voices?.toList().orEmpty() }.getOrDefault(emptyList())
 
+    // Rank offline-ready + highest quality voices first, preferring Indian locale for English.
     val matchingVoices =
       allVoices
         .filter { it.locale?.language.equals(targetLanguageCode, ignoreCase = true) }
         .sortedWith(
           compareBy<Voice> { it.isNetworkConnectionRequired }
             .thenByDescending { it.quality }
+            .thenByDescending { it.locale?.country.equals("IN", ignoreCase = true) }
             .thenBy { it.name }
         )
 
-    // 1. Use explicit voice only if it matches the currently active reminder language.
+    // 1. Honor explicit saved voice if still matching active language.
     val explicitVoice =
       if (preferredVoiceName.isNotBlank()) {
         allVoices.firstOrNull {
@@ -111,115 +173,65 @@ object VoiceSelector {
 
     if (explicitVoice != null) {
       runCatching { engine.voice = explicitVoice }
-      if (gender == VoiceGender.MALE) {
-        engine.setPitch(0.95f)
-        engine.setSpeechRate(0.94f)
-      } else {
-        engine.setPitch(1.02f)
-        engine.setSpeechRate(0.97f)
-      }
+      applyResonanceTuning(engine, gender, matchedDedicatedGenderVoice = true)
       return
     }
 
-    // 2. Try matching a gender-specific voice from installed Google / system voices.
+    // 2. Pick the highest-quality offline voice matching the chosen Female or Male gender.
     val genderMatched = findVoiceByGender(matchingVoices, gender)
     if (genderMatched != null) {
       runCatching { engine.voice = genderMatched }
-      Log.d(TAG, "Selected $gender voice=${genderMatched.name} lang=$targetLanguageCode")
-      if (gender == VoiceGender.MALE) {
-        engine.setPitch(0.90f)
-        engine.setSpeechRate(0.94f)
-      } else {
-        engine.setPitch(1.04f)
-        engine.setSpeechRate(0.97f)
-      }
+      Log.d(TAG, "Selected best $gender voice=${genderMatched.name} lang=$targetLanguageCode")
+      applyResonanceTuning(engine, gender, matchedDedicatedGenderVoice = true)
       return
     }
 
-    // 3. Fallback when engine exposes multiple voices without gender metadata, or only 1 voice.
+    // 3. Fallback when engine exposes voices without gender hints or a single voice pack.
     if (matchingVoices.size >= 2) {
       val picked =
         if (gender == VoiceGender.FEMALE) matchingVoices.first() else matchingVoices[1]
       runCatching { engine.voice = picked }
-      if (gender == VoiceGender.MALE) {
-        engine.setPitch(0.84f)
-        engine.setSpeechRate(0.94f)
-      } else {
-        engine.setPitch(1.05f)
-        engine.setSpeechRate(0.97f)
-      }
+      applyResonanceTuning(engine, gender, matchedDedicatedGenderVoice = false)
     } else {
       matchingVoices.firstOrNull()?.let { runCatching { engine.voice = it } }
-      // Distinct vocal resonance so Male & Female sound noticeably different even with 1 voice pack.
-      if (gender == VoiceGender.MALE) {
-        engine.setPitch(0.76f)
-        engine.setSpeechRate(0.93f)
-      } else {
-        engine.setPitch(1.06f)
+      applyResonanceTuning(engine, gender, matchedDedicatedGenderVoice = false, singlePack = true)
+    }
+  }
+
+  private fun applyResonanceTuning(
+    engine: TextToSpeech,
+    gender: VoiceGender,
+    matchedDedicatedGenderVoice: Boolean,
+    singlePack: Boolean = false,
+  ) {
+    when (gender) {
+      VoiceGender.FEMALE -> {
+        engine.setPitch(if (matchedDedicatedGenderVoice) 1.02f else 1.05f)
         engine.setSpeechRate(0.97f)
       }
+      VoiceGender.MALE -> {
+        val pitch =
+          when {
+            matchedDedicatedGenderVoice -> 0.92f
+            singlePack -> 0.78f
+            else -> 0.85f
+          }
+        engine.setPitch(pitch)
+        engine.setSpeechRate(0.94f)
+      }
     }
   }
 
-  fun listAvailableVoices(engine: TextToSpeech): List<TtsVoiceOption> {
-    val voices = runCatching { engine.voices?.toList().orEmpty() }.getOrDefault(emptyList())
-    return voices
-      .filter { v ->
-        val lang = v.locale?.language.orEmpty()
-        lang.equals("mr", ignoreCase = true) ||
-          lang.equals("hi", ignoreCase = true) ||
-          lang.equals("en", ignoreCase = true)
-      }
-      .sortedWith(
-        compareBy<Voice> {
-            when (it.locale?.language?.lowercase(Locale.ROOT)) {
-              "mr" -> 0
-              "hi" -> 1
-              else -> 2
-            }
-          }
-          .thenBy { it.isNetworkConnectionRequired }
-          .thenBy { it.name }
-      )
-      .distinctBy { it.name }
-      .take(18)
-      .mapIndexed { idx, voice ->
-        val langTag = voice.locale?.toLanguageTag() ?: "unknown"
-        val langLabel =
-          when (voice.locale?.language?.lowercase(Locale.ROOT)) {
-            "mr" -> "Marathi ($langTag)"
-            "hi" -> "Hindi ($langTag)"
-            else -> "English ($langTag)"
-          }
-        val modeLabel = if (voice.isNetworkConnectionRequired) "Online HD" else "Offline"
-        val shortCode = voice.name.substringAfter("-x-", voice.name).take(14)
-        TtsVoiceOption(
-          name = voice.name,
-          localeTag = langTag,
-          isNetworkRequired = voice.isNetworkConnectionRequired,
-          displayLabel = "$langLabel • $shortCode ($modeLabel #${idx + 1})",
-        )
-      }
-  }
+  fun listAvailableVoices(engine: TextToSpeech): List<TtsVoiceOption> = emptyList()
 
-  private fun findVoiceByGender(voices: List<Voice>, gender: VoiceGender): Voice? {
-    val femaleHints = listOf("female", "woman", "-f-", "mre", "hia", "hic", "hie", "hif", "ene", "sfb", "iob")
-    val maleHints = listOf("male", "man", "-m-", "mrd", "mrm", "mrf", "hid", "him", "enc", "sfg", "iod")
-
-    return voices.firstOrNull { voice ->
-      val combined =
-        buildString {
-            append(voice.name.lowercase(Locale.ROOT))
-            append(' ')
-            voice.features?.forEach { append(it.lowercase(Locale.ROOT)).append(' ') }
-          }
+  private fun findVoiceByGender(voices: List<Voice>, gender: VoiceGender): Voice? =
+    voices.firstOrNull { voice ->
+      val features = voice.features.orEmpty()
       when (gender) {
-        VoiceGender.FEMALE -> femaleHints.any { combined.contains(it) }
-        VoiceGender.MALE ->
-          !combined.contains("female") && maleHints.any { combined.contains(it) }
+        VoiceGender.FEMALE -> isFemaleVoiceHint(voice.name, features)
+        VoiceGender.MALE -> isMaleVoiceHint(voice.name, features)
       }
     }
-  }
 }
 
 class VoiceSpeaker(context: Context) {
@@ -245,7 +257,6 @@ class VoiceSpeaker(context: Context) {
   )
 
   private var pendingSpeech: PendingSpeech? = null
-  private var onVoicesLoadedListener: ((List<TtsVoiceOption>) -> Unit)? = null
 
   init {
     tts =
@@ -259,7 +270,6 @@ class VoiceSpeaker(context: Context) {
               .build()
           )
           isReady = true
-          onVoicesLoadedListener?.invoke(VoiceSelector.listAvailableVoices(engine))
           pendingSpeech?.let { req ->
             pendingSpeech = null
             if (req.rawText != null) {
@@ -288,12 +298,7 @@ class VoiceSpeaker(context: Context) {
   }
 
   fun fetchInstalledVoices(onResult: (List<TtsVoiceOption>) -> Unit) {
-    val engine = tts
-    if (isReady && engine != null) {
-      onResult(VoiceSelector.listAvailableVoices(engine))
-    } else {
-      onVoicesLoadedListener = onResult
-    }
+    onResult(emptyList())
   }
 
   fun speakTask(
@@ -396,13 +401,15 @@ class VoiceSpeaker(context: Context) {
     }
 
   private fun applyDesiredLanguage(engine: TextToSpeech, language: AppLanguage): AppLanguage {
-    val desiredLocale =
-      when (language) {
-        AppLanguage.MARATHI -> Locale("mr", "IN")
-        AppLanguage.HINDI -> Locale("hi", "IN")
-        AppLanguage.ENGLISH -> Locale.ENGLISH
-      }
-    val langResult = engine.setLanguage(desiredLocale)
+    val desiredLocale = VoiceSelector.targetLocaleForLanguage(language)
+    var langResult = engine.setLanguage(desiredLocale)
+    if (
+      language == AppLanguage.ENGLISH &&
+        (langResult == TextToSpeech.LANG_MISSING_DATA ||
+          langResult == TextToSpeech.LANG_NOT_SUPPORTED)
+    ) {
+      langResult = engine.setLanguage(Locale.ENGLISH)
+    }
     return if (
       language != AppLanguage.ENGLISH &&
         (langResult == TextToSpeech.LANG_MISSING_DATA ||

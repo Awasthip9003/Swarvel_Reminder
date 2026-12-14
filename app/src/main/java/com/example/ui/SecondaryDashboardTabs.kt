@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DarkMode
@@ -108,6 +111,7 @@ fun CalendarTabContent(
   onSelectRashi: (Int) -> Unit,
   onListenRashi: (DailyRashiBhavishya) -> Unit,
   onOpenSheetSettings: () -> Unit,
+  onDeleteTask: (TaskEntity) -> Unit = {},
 ) {
   var selectedDayKey by rememberSaveable { mutableStateOf<Long?>(null) }
   val activeTasks =
@@ -187,56 +191,9 @@ fun CalendarTabContent(
             onSkip = { onSkip(task) },
             onEdit = { onEditTask(task) },
             onSpeakPreview = { onSpeakPreview(task.title) },
+            onDelete = { onDeleteTask(task) },
           )
         }
-      }
-
-      item(key = "calendar_selected_day_suvichar") {
-        val targetMillis = selectedDayKey ?: now
-        DailySuvicharCard(
-          dateMillis = targetMillis,
-          language = uiState.syncSettings.language,
-          strings = strings,
-          onListenSuvichar = onSpeakPreview,
-        )
-      }
-
-      item(key = "calendar_selected_day_panchang") {
-        val targetMillis = selectedDayKey ?: now
-        val dayPanchang =
-          remember(targetMillis, uiState.syncSettings.language) {
-            HinduPanchangEngine.forMillis(targetMillis, uiState.syncSettings.language)
-          }
-        HinduPanchangTodayCard(
-          info = dayPanchang,
-          morningEnabled = uiState.syncSettings.morningPanchangEnabled,
-          morningHour = uiState.syncSettings.morningPanchangHour,
-          morningMinute = uiState.syncSettings.morningPanchangMinute,
-          strings = strings,
-          onListenPanchang = onListenPanchang,
-          onClickMorningTime = onClickMorningPanchangTime,
-          onAddReminderForSpecialDay = onAddFestivalReminder,
-        )
-      }
-
-      item(key = "calendar_selected_day_rashi") {
-        val targetMillis = selectedDayKey ?: now
-        DailyRashiBhavishyaCard(
-          dateMillis = targetMillis,
-          selectedRashiIndex = uiState.syncSettings.selectedRashiIndex,
-          language = uiState.syncSettings.language,
-          strings = strings,
-          onSelectRashi = onSelectRashi,
-          onListenRashi = onListenRashi,
-        )
-      }
-
-      item(key = "calendar_spotlight") {
-        CurvedWaveStatsCard(
-          uiState = uiState,
-          strings = strings,
-          onOpenSheetSettings = onOpenSheetSettings,
-        )
       }
 
       item(key = "calendar_upcoming_festivals") {
@@ -254,21 +211,39 @@ fun CalendarTabContent(
   }
 }
 
+private enum class StoredTaskFilter {
+  ALL,
+  PENDING,
+  COMPLETED,
+}
+
 @Composable
 fun HistoryTabContent(
   uiState: TaskUiState,
   strings: UiStrings,
   onRestoreTask: (TaskEntity) -> Unit,
   onDeleteTask: (TaskEntity) -> Unit,
+  onMarkDone: (TaskEntity) -> Unit = {},
+  onEditTask: (TaskEntity) -> Unit = {},
 ) {
-  val historyTasks =
+  var selectedFilter by rememberSaveable { mutableStateOf(StoredTaskFilter.ALL) }
+  val allStoredTasks =
     remember(uiState.tasks) {
-      uiState.tasks
-        .filter { it.isCompleted || it.isSkipped }
-        .sortedByDescending { it.updatedAtMillis }
+      uiState.tasks.sortedByDescending { it.updatedAtMillis }
     }
-  val completedHistoryCount = remember(historyTasks) { historyTasks.count { it.isCompleted } }
-  val skippedHistoryCount = remember(historyTasks) { historyTasks.count { it.isSkipped } }
+  val pendingCount =
+    remember(allStoredTasks) { allStoredTasks.count { !it.isCompleted && !it.isSkipped } }
+  val completedHistoryCount = remember(allStoredTasks) { allStoredTasks.count { it.isCompleted } }
+  val skippedHistoryCount = remember(allStoredTasks) { allStoredTasks.count { it.isSkipped } }
+  val completedOrSkippedCount = completedHistoryCount + skippedHistoryCount
+  val displayedTasks =
+    remember(allStoredTasks, selectedFilter) {
+      when (selectedFilter) {
+        StoredTaskFilter.ALL -> allStoredTasks
+        StoredTaskFilter.PENDING -> allStoredTasks.filter { !it.isCompleted && !it.isSkipped }
+        StoredTaskFilter.COMPLETED -> allStoredTasks.filter { it.isCompleted || it.isSkipped }
+      }
+    }
   val dateFmt = remember { SimpleDateFormat("dd MMM, yyyy • h:mm a", Locale.getDefault()) }
 
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -306,7 +281,7 @@ fun HistoryTabContent(
         }
       }
 
-      if (historyTasks.isNotEmpty()) {
+      if (allStoredTasks.isNotEmpty()) {
         item(key = "history_summary") {
           Surface(
             shape = RoundedCornerShape(16.dp),
@@ -314,10 +289,9 @@ fun HistoryTabContent(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
             modifier = Modifier.fillMaxWidth().testTag("history_summary_card"),
           ) {
-            Row(
+            Column(
               modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -325,19 +299,24 @@ fun HistoryTabContent(
               ) {
                 Icon(
                   imageVector = Icons.Rounded.History,
-                  contentDescription = strings.navHistory,
+                  contentDescription = strings.historyScreenTitle,
                   tint = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(18.dp),
                 )
                 Text(
-                  text = strings.navHistory,
+                  text = strings.historyScreenTitle,
                   style = MaterialTheme.typography.titleSmall,
                   fontWeight = FontWeight.ExtraBold,
                   color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
               }
               Text(
-                text = strings.historySummaryStats(completedHistoryCount, skippedHistoryCount),
+                text =
+                  strings.historyAllSummaryStats(
+                    pendingCount,
+                    completedHistoryCount,
+                    skippedHistoryCount,
+                  ),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -345,9 +324,66 @@ fun HistoryTabContent(
             }
           }
         }
+
+        item(key = "history_filter_row") {
+          Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            listOf(
+                Triple(
+                  StoredTaskFilter.ALL,
+                  strings.historyFilterAll(allStoredTasks.size),
+                  "history_filter_all",
+                ),
+                Triple(
+                  StoredTaskFilter.PENDING,
+                  strings.historyFilterPending(pendingCount),
+                  "history_filter_pending",
+                ),
+                Triple(
+                  StoredTaskFilter.COMPLETED,
+                  strings.historyFilterCompleted(completedOrSkippedCount),
+                  "history_filter_completed",
+                ),
+              )
+              .forEach { (filter, label, tag) ->
+                val selected = selectedFilter == filter
+                Surface(
+                  shape = RoundedCornerShape(999.dp),
+                  color =
+                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surface,
+                  border =
+                    BorderStroke(
+                      width = if (selected) 1.4.dp else 1.dp,
+                      color =
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                    ),
+                  modifier =
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                      .clickable { selectedFilter = filter }
+                      .minimumInteractiveComponentSize()
+                      .testTag(tag),
+                ) {
+                  Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color =
+                      if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                      else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                  )
+                }
+              }
+          }
+        }
       }
 
-      if (historyTasks.isEmpty()) {
+      if (displayedTasks.isEmpty()) {
         item(key = "history_empty") {
           Surface(
             shape = RoundedCornerShape(22.dp),
@@ -367,13 +403,17 @@ fun HistoryTabContent(
                 modifier = Modifier.size(36.dp),
               )
               Text(
-                text = strings.historyEmptyTitle,
+                text =
+                  if (allStoredTasks.isEmpty()) strings.historyEmptyTitle
+                  else strings.emptyFilterTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
               )
               Text(
-                text = strings.historyEmptyDesc,
+                text =
+                  if (allStoredTasks.isEmpty()) strings.historyEmptyDesc
+                  else strings.emptyFilterDesc,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -382,12 +422,23 @@ fun HistoryTabContent(
           }
         }
       } else {
-        items(historyTasks, key = { "hist_${it.id}" }) { task ->
+        items(displayedTasks, key = { "hist_${it.id}" }) { task ->
+          val isPending = !task.isCompleted && !task.isSkipped
           Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-            modifier = Modifier.fillMaxWidth().testTag("history_card_${task.id}"),
+            border =
+              BorderStroke(
+                width = if (isPending) 1.2.dp else 1.dp,
+                color =
+                  if (isPending) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+              ),
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable { onEditTask(task) }
+                .testTag("history_card_${task.id}"),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -396,11 +447,18 @@ fun HistoryTabContent(
             ) {
               Icon(
                 imageVector =
-                  if (task.isSkipped) Icons.Rounded.SkipNext else Icons.Rounded.CheckCircle,
+                  when {
+                    isPending -> Icons.Rounded.Schedule
+                    task.isSkipped -> Icons.Rounded.SkipNext
+                    else -> Icons.Rounded.CheckCircle
+                  },
                 contentDescription = null,
                 tint =
-                  if (task.isSkipped) MaterialTheme.colorScheme.onSurfaceVariant
-                  else MaterialTheme.colorScheme.tertiary,
+                  when {
+                    isPending -> MaterialTheme.colorScheme.primary
+                    task.isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.tertiary
+                  },
                 modifier = Modifier.size(26.dp),
               )
 
@@ -414,6 +472,15 @@ fun HistoryTabContent(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
+                if (task.notes.isNotBlank()) {
+                  Text(
+                    text = task.notes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
                 Row(
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -421,40 +488,73 @@ fun HistoryTabContent(
                   Surface(
                     shape = RoundedCornerShape(999.dp),
                     color =
-                      if (task.isSkipped) MaterialTheme.colorScheme.surfaceVariant
-                      else MaterialTheme.colorScheme.tertiaryContainer,
+                      when {
+                        isPending -> MaterialTheme.colorScheme.primaryContainer
+                        task.isSkipped -> MaterialTheme.colorScheme.surfaceVariant
+                        else -> MaterialTheme.colorScheme.tertiaryContainer
+                      },
                   ) {
                     Text(
-                      text = if (task.isSkipped) strings.skippedBadge else strings.statCompleted,
+                      text =
+                        when {
+                          isPending -> strings.pendingBadge
+                          task.isSkipped -> strings.skippedBadge
+                          else -> strings.statCompleted
+                        },
                       style = MaterialTheme.typography.labelSmall,
                       fontWeight = FontWeight.Bold,
                       color =
-                        if (task.isSkipped) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onTertiaryContainer,
+                        when {
+                          isPending -> MaterialTheme.colorScheme.onPrimaryContainer
+                          task.isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
+                          else -> MaterialTheme.colorScheme.onTertiaryContainer
+                        },
                       modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                   }
                   Text(
-                    text = dateFmt.format(Date(task.updatedAtMillis)),
+                    text =
+                      dateFmt.format(
+                        Date(if (isPending) task.triggerAtMillis else task.updatedAtMillis)
+                      ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
 
-              IconButton(
-                onClick = { onRestoreTask(task) },
-                modifier = Modifier.minimumInteractiveComponentSize().testTag("restore_task_${task.id}"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Restore,
-                  contentDescription = strings.btnRestore,
-                  tint = MaterialTheme.colorScheme.primary,
-                )
+              if (isPending) {
+                IconButton(
+                  onClick = { onMarkDone(task) },
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize()
+                      .testTag("history_done_task_${task.id}"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.CheckCircleOutline,
+                    contentDescription = strings.btnDone,
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
+              } else {
+                IconButton(
+                  onClick = { onRestoreTask(task) },
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize().testTag("restore_task_${task.id}"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Restore,
+                    contentDescription = strings.btnRestore,
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
               }
               IconButton(
                 onClick = { onDeleteTask(task) },
-                modifier = Modifier.minimumInteractiveComponentSize().testTag("delete_hist_${task.id}"),
+                modifier =
+                  Modifier.minimumInteractiveComponentSize().testTag("delete_hist_${task.id}"),
               ) {
                 Icon(
                   imageVector = Icons.Rounded.DeleteOutline,
@@ -486,6 +586,7 @@ fun MoreTabContent(
   onPickMorningPanchangTime: () -> Unit,
   onPreviewMorningPanchang: () -> Unit,
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
+  onListenSuvichar: (String) -> Unit = {},
 ) {
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -615,254 +716,6 @@ fun MoreTabContent(
         }
       }
 
-      // Developer Showcase Card with Photo
-      item(key = "more_developer_card") {
-        Surface(
-          shape = RoundedCornerShape(22.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-          shadowElevation = 4.dp,
-          modifier =
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(22.dp))
-              .clickable(onClick = onOpenContact)
-              .minimumInteractiveComponentSize()
-              .testTag("open_contact_card"),
-        ) {
-          Row(
-            modifier =
-              Modifier.fillMaxWidth()
-                .background(
-                  Brush.horizontalGradient(
-                    colors =
-                      listOf(
-                        (if (isDarkScreen) HeroEndDark else HeroStartLight).copy(
-                          alpha = if (isDarkScreen) 0.22f else 0.08f
-                        ),
-                        AmberAccent.copy(alpha = if (isDarkScreen) 0.14f else 0.05f),
-                        CoralAccentStart.copy(alpha = if (isDarkScreen) 0.12f else 0.05f),
-                      )
-                  )
-                )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-          ) {
-            Box(
-              modifier =
-                Modifier.size(56.dp)
-                  .clip(CircleShape)
-                  .background(
-                    Brush.linearGradient(
-                      listOf(CoralAccentStart, GoldGlow, PeachSpark, RubyPrimary)
-                    )
-                  )
-                  .padding(2.5.dp)
-                  .clip(CircleShape)
-                  .background(MaterialTheme.colorScheme.surface)
-                  .padding(2.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              Image(
-                painter = painterResource(id = R.drawable.img_developer_pradip),
-                contentDescription = strings.developerName,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier =
-                  Modifier.fillMaxSize().clip(CircleShape).testTag("home_developer_avatar"),
-              )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-              Text(
-                text = strings.developerRoleLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-              )
-              Text(
-                text = strings.developerName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                text = strings.contactCardHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-
-            Box(
-              modifier =
-                Modifier.size(36.dp)
-                  .clip(CircleShape)
-                  .background(
-                    Brush.linearGradient(
-                      if (isDarkScreen) listOf(HeroMidDark, HeroEndDark)
-                      else listOf(HeroStartLight, HeroMidLight)
-                    )
-                  ),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = strings.contactPageTitle,
-                tint = GoldGlow,
-              )
-            }
-          }
-        }
-      }
-
-      // Theme Mode Inline Toggle Cards
-      item(key = "more_theme_section") {
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Text(
-              text = strings.themeSectionTitle,
-              style = MaterialTheme.typography.titleSmall,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              listOf(
-                  Triple(AppThemeMode.SYSTEM, strings.themeSystem, Icons.Rounded.Schedule),
-                  Triple(AppThemeMode.LIGHT, strings.themeLight, Icons.Rounded.LightMode),
-                  Triple(AppThemeMode.DARK, strings.themeDark, Icons.Rounded.DarkMode),
-                )
-                .forEach { (mode, label, icon) ->
-                  val selected = uiState.syncSettings.themeMode == mode
-                  Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color =
-                      if (selected) MaterialTheme.colorScheme.primaryContainer
-                      else MaterialTheme.colorScheme.surfaceVariant,
-                    border =
-                      BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color =
-                          if (selected) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                      ),
-                    modifier =
-                      Modifier.weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSelectThemeMode(mode) }
-                        .minimumInteractiveComponentSize(),
-                  ) {
-                    Column(
-                      modifier = Modifier.padding(vertical = 10.dp),
-                      horizontalAlignment = Alignment.CenterHorizontally,
-                      verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                      Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint =
-                          if (selected) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                      )
-                      Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color =
-                          if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                          else MaterialTheme.colorScheme.onSurface,
-                      )
-                    }
-                  }
-                }
-            }
-          }
-        }
-      }
-
-      // Language Switcher Card
-      item(key = "more_language_section") {
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Translate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-              )
-              Text(
-                text = strings.chooseLanguageTitle,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-              )
-            }
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              AppLanguage.entries.forEach { lang ->
-                val selected = lang == uiState.syncSettings.language
-                Surface(
-                  shape = RoundedCornerShape(12.dp),
-                  color =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                  border =
-                    BorderStroke(
-                      width = if (selected) 1.5.dp else 1.dp,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                    ),
-                  modifier =
-                    Modifier.weight(1f)
-                      .clip(RoundedCornerShape(12.dp))
-                      .clickable { onSelectLanguage(lang) }
-                      .minimumInteractiveComponentSize(),
-                ) {
-                  Box(
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                  ) {
-                    Text(
-                      text = lang.nativeDisplayName(),
-                      style = MaterialTheme.typography.labelLarge,
-                      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface,
-                    )
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
       // Daily Morning Hindu Panchang Voice & Notification Settings
       item(key = "more_morning_panchang") {
         MorningPanchangSettingsCard(
@@ -946,7 +799,7 @@ fun MoreTabContent(
         }
       }
 
-      // Action List Items: Voice Settings, Test Voice, Name, Google Sheets Sync
+      // Action List Items: Voice Settings, Google Sheets Sync, Developer Contact
       item(key = "more_action_rows") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           MoreActionTile(
@@ -957,13 +810,6 @@ fun MoreTabContent(
             icon = Icons.Rounded.RecordVoiceOver,
             badgeColors = listOf(CoralAccentStart, CoralAccentEnd),
             onClick = onOpenVoiceSettings,
-          )
-          MoreActionTile(
-            title = strings.testVoiceBtn,
-            subtitle = strings.voicePreviewTitle,
-            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            badgeColors = listOf(AmberAccent, CoralAccentStart),
-            onClick = onTestVoice,
           )
           MoreActionTile(
             title = strings.sheetDialogTitle,

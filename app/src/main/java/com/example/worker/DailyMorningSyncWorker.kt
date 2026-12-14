@@ -10,6 +10,9 @@ import com.example.data.TaskRepository
 import com.example.news.NewsAndHistoryRepository
 import com.example.news.NewsTopic
 import java.util.Calendar
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 class DailyMorningSyncWorker(
   appContext: Context,
@@ -29,48 +32,57 @@ class DailyMorningSyncWorker(
     val cal = Calendar.getInstance()
     val month = cal.get(Calendar.MONTH) + 1
     val day = cal.get(Calendar.DAY_OF_MONTH)
-    var anySuccess = false
 
-    val morningTopics =
-      listOf(
-        NewsTopic.TOP_HEADLINES,
-        NewsTopic.INDIA,
-        NewsTopic.MAHARASHTRA,
-      )
-    for (topic in morningTopics) {
-      val result =
-        newsRepository.fetchDailyNews(
-          language = settings.language,
-          topic = topic,
-          forceRefresh = true,
-        )
-      if (result.isSuccess) {
-        anySuccess = true
-      } else {
-        Log.w(TAG, "Morning news sync failed for $topic", result.exceptionOrNull())
+    val anySuccess = coroutineScope {
+      val newsDeferred =
+        NewsTopic.entries.map { topic ->
+          async {
+            val result =
+              newsRepository.fetchDailyNews(
+                language = settings.language,
+                topic = topic,
+                forceRefresh = true,
+              )
+            if (result.isFailure) {
+              Log.w(TAG, "Morning news sync failed for $topic", result.exceptionOrNull())
+            }
+            result.isSuccess
+          }
+        }
+
+      val otdDeferred = async {
+        val otdResult =
+          newsRepository.fetchOnThisDay(
+            month = month,
+            day = day,
+            language = settings.language,
+            forceRefresh = true,
+          )
+        if (otdResult.isFailure) {
+          Log.w(TAG, "Morning Dinvishesh sync failed", otdResult.exceptionOrNull())
+        }
+        otdResult.isSuccess
       }
-    }
 
-    val otdResult =
-      newsRepository.fetchOnThisDay(
-        month = month,
-        day = day,
-        language = settings.language,
-        forceRefresh = true,
-      )
-    if (otdResult.isSuccess) {
-      anySuccess = true
-    } else {
-      Log.w(TAG, "Morning Dinvishesh sync failed", otdResult.exceptionOrNull())
-    }
-
-    if (settings.sheetWebAppUrl.isNotBlank()) {
-      when (val outcome = repository.syncWithGoogleSheet()) {
-        is SyncOutcome.Success -> anySuccess = true
-        is SyncOutcome.RetryableError ->
-          Log.w(TAG, "Morning Google Sheet sync retryable error: ${outcome.message}")
-        else -> Unit
+      val sheetDeferred = async {
+        if (settings.sheetWebAppUrl.isNotBlank()) {
+          when (val outcome = repository.syncWithGoogleSheet()) {
+            is SyncOutcome.Success -> true
+            is SyncOutcome.RetryableError -> {
+              Log.w(TAG, "Morning Google Sheet sync retryable error: ${outcome.message}")
+              false
+            }
+            else -> false
+          }
+        } else {
+          false
+        }
       }
+
+      val newsResults = newsDeferred.awaitAll()
+      val otdOk = otdDeferred.await()
+      val sheetOk = sheetDeferred.await()
+      newsResults.any { it } || otdOk || sheetOk
     }
 
     return if (anySuccess) {

@@ -316,7 +316,7 @@ fun NewsAndDinvisheshTab(
               LoadingFeedCard(message = strings.newsLoadingMsg)
             }
           }
-          newsUiState.newsError != null && newsUiState.articles.isEmpty() -> {
+          newsUiState.articles.isEmpty() -> {
             item(key = "news_error") {
               ErrorRetryCard(
                 message = strings.newsErrorMsg,
@@ -382,7 +382,7 @@ fun NewsAndDinvisheshTab(
               LoadingFeedCard(message = strings.newsLoadingMsg)
             }
           }
-          newsUiState.onThisDayError != null && feed == null -> {
+          feed == null -> {
             item(key = "onthisday_error") {
               ErrorRetryCard(
                 message = strings.onThisDayErrorMsg,
@@ -392,6 +392,14 @@ fun NewsAndDinvisheshTab(
             }
           }
           else -> {
+            if (newsUiState.isLoadingOnThisDay) {
+              item(key = "onthisday_refreshing_indicator") {
+                LinearProgressIndicator(
+                  modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
             if (visibleOnThisDayItems.isEmpty()) {
               item(key = "onthisday_empty") {
                 Surface(

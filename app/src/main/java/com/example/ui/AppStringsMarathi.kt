@@ -81,16 +81,16 @@ internal object MarathiUiStrings : UiStrings {
   override val saveBtn = "सेव्ह करा"
   override val greetingPrefix = "नमस्कार"
   override val voiceSettingsTitle = "रिमाइंडर आवाज निवडा"
-  override val voiceSettingsDesc = "Google Assistant / Maps प्रमाणे महिला किंवा पुरुष आवाज निवडा."
+  override val voiceSettingsDesc = "निवडलेल्या भाषेतील फक्त सर्वोत्तम महिला किंवा पुरुष आवाज निवडा."
   override val femaleVoiceTitle = "महिला आवाज"
-  override val femaleVoiceSubtitle = "स्पष्ट व नैसर्गिक स्वर"
+  override val femaleVoiceSubtitle = "स्पष्ट व मधुर स्वर (ऑफलाइन)"
   override val maleVoiceTitle = "पुरुष आवाज"
-  override val maleVoiceSubtitle = "गंभीर व स्पष्ट स्वर"
+  override val maleVoiceSubtitle = "गंभीर व स्पष्ट स्वर (ऑफलाइन)"
   override val autoVoiceLabel = "ऑटो (सर्वोत्तम आवाज)"
-  override val installedVoicesHeader = "फोनमध्ये उपलब्ध आवाज"
+  override val installedVoicesHeader = "उपलब्ध आवाज"
   override val previewVoiceBtn = "आवाज ऐका"
   override val voiceGoogleTip =
-    "अधिक नैसर्गिक Google आवाजांसाठी फोनच्या Settings > Text-to-Speech > Google Speech Services मध्ये मराठी, हिंदी व इंग्रजी व्हॉइस डेटा डाउनलोड करा."
+    "निवडलेल्या भाषेत डिव्हाइसचा सर्वोत्तम ऑफलाइन आवाज वापरला जातो."
   override val voicePillFemale = "महिला आवाज"
   override val voicePillMale = "पुरुष आवाज"
   override val chooseLanguageTitle = "अॅप आणि व्हॉइस भाषा निवडा"
@@ -220,8 +220,8 @@ internal object MarathiUiStrings : UiStrings {
     "\"$title\" $mins मिनिटांनी पुढे ढकलले"
   }
   override val skippedBanner: (String) -> String = { title -> "\"$title\" आजसाठी वगळले" }
-  override val historyEmptyTitle = "अद्याप पूर्ण किंवा वगळलेली कामे नाहीत"
-  override val historyEmptyDesc = "तुम्ही पूर्ण केलेली किंवा वगळलेली सर्व कामे येथे दिसतील."
+  override val historyEmptyTitle = "अद्याप कोणतेही टास्क सेव्ह नाहीत"
+  override val historyEmptyDesc = "तुम्ही जोडलेले पूर्ण आणि बाकी सर्व टास्क येथे कायम स्टोर राहतील."
   override val timelineTitle = "रिमाइंडर टाइमलाइन"
   override val moreTitle = "सेटिंग्ज आणि प्रोफाइल"
   override val testVoiceBtn = "आवाज ऐका"
@@ -266,6 +266,7 @@ internal object MarathiUiStrings : UiStrings {
   override val dailyRahuKalamLabel = "राहुकाळ (टाळावयाची वेळ): संध्याकाळी ४:३० ते ६:००"
   override val suvicharListenBtn = "सुविचार ऐका"
   override val suvicharCopiedMsg = "सुविचार कॉपी झाला!"
+  override val suvicharNextBtn = "पुढील विचार"
   override val auspiciousTimingsTitle = "आजचे शुभ व वर्ज्य मुहूर्त"
   override val rashiChandraPrefix = "चंद्र राशी"
   override val rashiNakshatraPrefix = "नक्षत्र"
@@ -327,7 +328,15 @@ internal object MarathiUiStrings : UiStrings {
   override val historySummaryStats: (Int, Int) -> String = { done, skipped ->
     "पूर्ण: $done  •  वगळलेले: $skipped"
   }
+  override val historyAllSummaryStats: (Int, Int, Int) -> String = { pending, done, skipped ->
+    "बाकी: $pending  •  पूर्ण: $done  •  वगळलेले: $skipped"
+  }
+  override val historyScreenTitle = "सर्व टास्क व इतिहास"
+  override val pendingBadge = "बाकी"
+  override val historyFilterAll: (Int) -> String = { count -> "सर्व ($count)" }
+  override val historyFilterPending: (Int) -> String = { count -> "बाकी ($count)" }
+  override val historyFilterCompleted: (Int) -> String = { count -> "पूर्ण ($count)" }
   override val searchHistoryMatches = "इतिहास मधून सापडले"
-  override val historyTabDesc = "तुम्ही पूर्ण केलेले आणि वगळलेले सर्व रिमाइंडर येथे सुरक्षित आहेत. हवे असल्यास जुने रिमाइंडर पुन्हा सक्रिय करू शकता."
+  override val historyTabDesc = "तुम्ही ॲड केलेले पूर्ण आणि बाकी सर्व टास्क येथे सुरक्षित स्टोर राहतात. तुम्ही ते येथून पूर्ण, पुन्हा सक्रिय, एडिट किंवा डिलिट करू शकता."
   override val timelineTabDesc = "सप्ताहिक प्रगती, रिमाइंडर पूर्ण करण्याचे प्रमाण आणि दिवसनिहाय ट्रॅक केलेल्या कामांची आकडेवारी येथे दिसते."
 }

@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         var showVoiceDialog by remember { mutableStateOf(false) }
         var showMorningPanchangTimeDialog by remember { mutableStateOf(false) }
         var showExitConfirmDialog by remember { mutableStateOf(false) }
-        var installedVoices by remember { mutableStateOf<List<TtsVoiceOption>>(emptyList()) }
+        var voiceDialogStatus by remember { mutableStateOf<String?>(null) }
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(Unit) { onDispose { voiceSpeaker.shutdown() } }
 
         LaunchedEffect(showVoiceDialog) {
-          if (showVoiceDialog) {
-            voiceSpeaker.fetchInstalledVoices { voices -> installedVoices = voices }
+          if (!showVoiceDialog) {
+            voiceDialogStatus = null
           }
         }
 
@@ -415,6 +415,7 @@ class MainActivity : ComponentActivity() {
                 onToggleInternetAutoSync = { allowed ->
                   viewModel.setInternetAutoSync(allowed = allowed, asked = true)
                 },
+                onEnsureOnlineContentLoaded = viewModel::ensureOnlineContentLoaded,
               )
 
               if (!uiState.syncSettings.internetConsentAsked) {
@@ -526,7 +527,8 @@ class MainActivity : ComponentActivity() {
               if (showVoiceDialog) {
                 VoiceSettingsDialog(
                   settings = uiState.syncSettings,
-                  installedVoices = installedVoices,
+                  isSpeaking = isSpeaking,
+                  statusMessage = voiceDialogStatus,
                   onDismiss = { showVoiceDialog = false },
                   onPreview = { gender, preferredVoiceName ->
                     val sampleTask =
@@ -542,6 +544,7 @@ class MainActivity : ComponentActivity() {
                       language = uiState.syncSettings.language,
                       voiceGender = gender,
                       preferredVoiceName = preferredVoiceName,
+                      onStatus = { status -> voiceDialogStatus = status },
                     )
                   },
                   onSave = { gender, preferredVoiceName ->

@@ -626,5 +626,128 @@ class ExampleUnitTest {
     val thought2 = com.example.ui.DailySuvicharProvider.getThoughtForDate(day2, AppLanguage.MARATHI)
     assertNotEquals(thought1.quote, thought2.quote)
   }
+
+  @Test
+  fun dailySuvicharProvider_manualOffsetChangesThought() {
+    val date = 1_765_620_000_000L
+    val thought0 = com.example.ui.DailySuvicharProvider.getThoughtForDate(date, AppLanguage.MARATHI, offset = 0)
+    val thought1 = com.example.ui.DailySuvicharProvider.getThoughtForDate(date, AppLanguage.MARATHI, offset = 1)
+    assertNotEquals(thought0.quote, thought1.quote)
+  }
+
+  @Test
+  fun taskUiState_retainsBothPendingAndCompletedTasksAndFiltersCorrectly() {
+    val pendingTask =
+      TaskEntity(
+        id = "p1",
+        title = "सकाळी औषध घेणे",
+        triggerAtMillis = 1_765_620_000_000L,
+        isCompleted = false,
+        isSkipped = false,
+      )
+    val completedTask =
+      TaskEntity(
+        id = "c1",
+        title = "योगा पूर्ण",
+        triggerAtMillis = 1_765_610_000_000L,
+        isCompleted = true,
+        isSkipped = false,
+      )
+    val skippedTask =
+      TaskEntity(
+        id = "s1",
+        title = "कॉल करणे",
+        triggerAtMillis = 1_765_600_000_000L,
+        isCompleted = false,
+        isSkipped = true,
+      )
+    val allTasks = listOf(pendingTask, completedTask, skippedTask)
+
+    val allState =
+      com.example.ui.TaskUiState(
+        tasks = allTasks,
+        selectedFilter = com.example.ui.TaskFilter.ALL,
+      )
+    assertEquals(3, allState.filteredTasks.size)
+
+    val upcomingState = allState.copy(selectedFilter = com.example.ui.TaskFilter.UPCOMING)
+    assertEquals(listOf(pendingTask), upcomingState.filteredTasks)
+
+    val completedState = allState.copy(selectedFilter = com.example.ui.TaskFilter.COMPLETED)
+    assertEquals(listOf(completedTask, skippedTask), completedState.filteredTasks)
+  }
+
+  @Test
+  fun appStrings_allLanguagesExposeStoredTaskArchiveAndFilterStrings() {
+    for (lang in listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)) {
+      val s = com.example.ui.AppStrings.forLanguage(lang)
+      assertTrue(s.historyScreenTitle.isNotBlank())
+      assertTrue(s.pendingBadge.isNotBlank())
+      assertTrue(s.historyFilterAll(5).contains("5"))
+      assertTrue(s.historyFilterPending(2).contains("2"))
+      assertTrue(s.historyFilterCompleted(3).contains("3"))
+      assertTrue(s.historyAllSummaryStats(2, 1, 1).contains("2"))
+      assertTrue(s.deleteBtn.isNotBlank())
+    }
+  }
+
+  @Test
+  fun voiceSelector_mapsLanguageLocalesAndMaleFemaleVoiceHints() {
+    assertEquals("mr", com.example.alarm.VoiceSelector.targetLocaleForLanguage(AppLanguage.MARATHI).language)
+    assertEquals("hi", com.example.alarm.VoiceSelector.targetLocaleForLanguage(AppLanguage.HINDI).language)
+    assertEquals("en", com.example.alarm.VoiceSelector.targetLocaleForLanguage(AppLanguage.ENGLISH).language)
+
+    assertTrue(com.example.alarm.VoiceSelector.isFemaleVoiceHint("mr-in-x-mre-local"))
+    assertTrue(com.example.alarm.VoiceSelector.isMaleVoiceHint("mr-in-x-mrd-local"))
+    assertTrue(com.example.alarm.VoiceSelector.isFemaleVoiceHint("hi-in-x-hia-local"))
+    assertTrue(com.example.alarm.VoiceSelector.isMaleVoiceHint("hi-in-x-hid-local"))
+    assertFalse(com.example.alarm.VoiceSelector.isMaleVoiceHint("en-us-female-neural"))
+  }
+
+  @Test
+  fun swarVelColorStyle_providesMultipleDistinctColorPalettes() {
+    val styles = com.example.ui.SwarVelColorStyle.entries
+    assertTrue(styles.size >= 5)
+    for (style in styles) {
+      assertTrue(style.lightPalette.distinct().size >= 4)
+      assertTrue(style.darkOrHeroPalette.distinct().size >= 4)
+    }
+    assertNotEquals(styles.first(), styles.first().next())
+  }
+
+  @Test
+  fun dailyNewsRssParser_parsesAtomEntryFallbackFeeds() {
+    val sampleAtom =
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <title>India Updates</title>
+        <entry>
+          <title>ISRO launches new weather satellite - PIB</title>
+          <link href="https://example.com/isro-launch" />
+          <updated>2026-12-14T08:30:00Z</updated>
+          <summary>Successful morning launch from Sriharikota.</summary>
+        </entry>
+      </feed>
+      """.trimIndent()
+    val parsed = DailyNewsRssParser.parse(sampleAtom, maxItems = 10)
+    assertEquals(1, parsed.size)
+    assertEquals("ISRO launches new weather satellite", parsed[0].title)
+    assertEquals("PIB", parsed[0].source)
+    assertEquals("https://example.com/isro-launch", parsed[0].link)
+    assertTrue(parsed[0].summary.contains("Sriharikota"))
+  }
+
+  @Test
+  fun newsAndHistoryRepository_buildCandidateNewsUrls_includesFallbacksForAllTopics() {
+    for (lang in listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)) {
+      for (topic in NewsTopic.entries) {
+        val urls = NewsAndHistoryRepository.buildCandidateNewsUrls(lang, topic)
+        assertTrue(urls.size >= 2)
+        assertEquals(urls.distinct().size, urls.size)
+        assertTrue(urls.all { it.startsWith("https://") })
+      }
+    }
+  }
 }
 

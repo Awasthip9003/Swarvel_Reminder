@@ -84,16 +84,16 @@ internal object EnglishUiStrings : UiStrings {
   override val saveBtn = "Save"
   override val greetingPrefix = "Hello"
   override val voiceSettingsTitle = "Reminder Voice"
-  override val voiceSettingsDesc = "Choose Female or Male voice style like Google Assistant & Maps."
+  override val voiceSettingsDesc = "Choose only the best Female or Male voice in your selected language."
   override val femaleVoiceTitle = "Female Voice"
-  override val femaleVoiceSubtitle = "Clear & warm tone"
+  override val femaleVoiceSubtitle = "Clear & warm (Offline)"
   override val maleVoiceTitle = "Male Voice"
-  override val maleVoiceSubtitle = "Deep & steady tone"
+  override val maleVoiceSubtitle = "Deep & steady (Offline)"
   override val autoVoiceLabel = "Auto (Best Match)"
-  override val installedVoicesHeader = "Installed Engine Voices"
-  override val previewVoiceBtn = "Preview"
+  override val installedVoicesHeader = "Available Voices"
+  override val previewVoiceBtn = "Preview Voice"
   override val voiceGoogleTip =
-    "Tip: Download Hindi, Marathi & English voices in Phone Settings > Text-to-Speech > Google Speech Services for more neural options."
+    "Automatically picks the clearest offline voice in your selected language."
   override val voicePillFemale = "Female"
   override val voicePillMale = "Male"
   override val chooseLanguageTitle = "Choose App & Voice Language"
@@ -221,8 +221,8 @@ internal object EnglishUiStrings : UiStrings {
   }
   override val snoozedBanner: (String, Int) -> String = { title, mins -> "Snoozed \"$title\" by $mins min" }
   override val skippedBanner: (String) -> String = { title -> "Skipped \"$title\"" }
-  override val historyEmptyTitle = "No history entries yet"
-  override val historyEmptyDesc = "Completed and skipped reminders will appear here."
+  override val historyEmptyTitle = "No stored tasks yet"
+  override val historyEmptyDesc = "All added tasks—both pending and completed—stay saved here."
   override val timelineTitle = "Reminder Timeline"
   override val moreTitle = "Settings & More"
   override val testVoiceBtn = "Test Voice"
@@ -268,6 +268,7 @@ internal object EnglishUiStrings : UiStrings {
   override val dailyRahuKalamLabel = "Rahu Kalam (Avoid new starts): 4:30 PM - 6:00 PM"
   override val suvicharListenBtn = "Listen Thought"
   override val suvicharCopiedMsg = "Thought copied!"
+  override val suvicharNextBtn = "Next Thought"
   override val auspiciousTimingsTitle = "Today's Auspicious & Inauspicious Timings"
   override val rashiChandraPrefix = "Moon Sign"
   override val rashiNakshatraPrefix = "Nakshatra"
@@ -328,7 +329,15 @@ internal object EnglishUiStrings : UiStrings {
   override val historySummaryStats: (Int, Int) -> String = { done, skipped ->
     "Completed: $done  •  Skipped: $skipped"
   }
+  override val historyAllSummaryStats: (Int, Int, Int) -> String = { pending, done, skipped ->
+    "Pending: $pending  •  Done: $done  •  Skipped: $skipped"
+  }
+  override val historyScreenTitle = "All Tasks & History"
+  override val pendingBadge = "Pending"
+  override val historyFilterAll: (Int) -> String = { count -> "All ($count)" }
+  override val historyFilterPending: (Int) -> String = { count -> "Pending ($count)" }
+  override val historyFilterCompleted: (Int) -> String = { count -> "Done ($count)" }
   override val searchHistoryMatches = "Matches from History"
-  override val historyTabDesc = "All your completed and skipped reminders are archived here. You can restore or delete them anytime."
+  override val historyTabDesc = "All tasks you added—both pending and completed—stay stored here. You can complete, restore, edit, or delete them anytime."
   override val timelineTabDesc = "Track your weekly progress, adherence percentage, and day-wise reminder completion statistics."
 }

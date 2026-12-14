@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,19 +19,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,15 +57,15 @@ import com.example.ui.theme.CoralAccentStart
 @Composable
 fun VoiceSettingsDialog(
   settings: SyncSettings,
-  installedVoices: List<TtsVoiceOption>,
+  installedVoices: List<TtsVoiceOption> = emptyList(),
+  isSpeaking: Boolean = false,
+  statusMessage: String? = null,
   onDismiss: () -> Unit,
   onPreview: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
   onSave: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
 ) {
   val strings = AppStrings.forLanguage(settings.language)
   var selectedGender by remember(settings.voiceGender) { mutableStateOf(settings.voiceGender) }
-  var selectedVoiceName by
-    remember(settings.preferredVoiceName) { mutableStateOf(settings.preferredVoiceName) }
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -117,6 +115,20 @@ fun VoiceSettingsDialog(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        Surface(
+          shape = RoundedCornerShape(999.dp),
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+        ) {
+          Text(
+            text = "${strings.chooseLanguageTitle}: ${settings.language.nativeDisplayName()}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+          )
+        }
+
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -129,7 +141,6 @@ fun VoiceSettingsDialog(
             modifier = Modifier.weight(1f).testTag("voice_female_card"),
             onClick = {
               selectedGender = VoiceGender.FEMALE
-              selectedVoiceName = ""
               onPreview(VoiceGender.FEMALE, "")
             },
           )
@@ -142,77 +153,47 @@ fun VoiceSettingsDialog(
             modifier = Modifier.weight(1f).testTag("voice_male_card"),
             onClick = {
               selectedGender = VoiceGender.MALE
-              selectedVoiceName = ""
               onPreview(VoiceGender.MALE, "")
             },
           )
         }
 
-        if (installedVoices.isNotEmpty()) {
-          val prioritizedVoices =
-            remember(installedVoices, settings.language) {
-              installedVoices.sortedByDescending {
-                it.localeTag.startsWith(settings.language.code, ignoreCase = true)
-              }
-            }
-          Text(
-            text = strings.installedVoicesHeader,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            VoiceOptionRow(
-              label = strings.autoVoiceLabel,
-              selected = selectedVoiceName.isBlank(),
-              onClick = { selectedVoiceName = "" },
-            )
-            prioritizedVoices.forEach { option ->
-              VoiceOptionRow(
-                label = option.displayLabel,
-                selected = selectedVoiceName == option.name,
-                onClick = {
-                  selectedVoiceName = option.name
-                  onPreview(selectedGender, option.name)
-                },
-              )
-            }
-          }
-        }
-
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
+        if (!statusMessage.isNullOrBlank()) {
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth(),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.Info,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(18.dp),
-            )
             Text(
-              text = strings.voiceGoogleTip,
+              text = statusMessage,
               style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurface,
+              color = MaterialTheme.colorScheme.onSecondaryContainer,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             )
           }
         }
 
         OutlinedButton(
-          onClick = { onPreview(selectedGender, selectedVoiceName) },
+          onClick = { onPreview(selectedGender, "") },
           shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth().testTag("preview_voice_dialog_button"),
+          modifier =
+            Modifier.fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .testTag("preview_voice_dialog_button"),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-          )
+          if (isSpeaking) {
+            CircularProgressIndicator(
+              modifier = Modifier.size(16.dp),
+              strokeWidth = 2.dp,
+            )
+          } else {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+            )
+          }
           Spacer(Modifier.width(8.dp))
           Text(strings.previewVoiceBtn)
         }
@@ -224,7 +205,7 @@ fun VoiceSettingsDialog(
           TextButton(onClick = onDismiss) { Text(strings.cancel) }
           Spacer(Modifier.width(8.dp))
           Button(
-            onClick = { onSave(selectedGender, selectedVoiceName) },
+            onClick = { onSave(selectedGender, "") },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.testTag("save_voice_settings_button"),
           ) {
@@ -263,7 +244,10 @@ private fun VoiceGenderCard(
           if (selected) MaterialTheme.colorScheme.secondary
           else MaterialTheme.colorScheme.outline,
       ),
-    modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
+    modifier =
+      modifier.clip(RoundedCornerShape(18.dp))
+        .clickable(onClick = onClick)
+        .minimumInteractiveComponentSize(),
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -303,44 +287,6 @@ private fun VoiceGenderCard(
         color =
           if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
           else MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
-  }
-}
-
-@Composable
-private fun VoiceOptionRow(
-  label: String,
-  selected: Boolean,
-  onClick: () -> Unit,
-) {
-  Surface(
-    shape = RoundedCornerShape(12.dp),
-    color =
-      if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-      else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Icon(
-        imageVector =
-          if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-        contentDescription = null,
-        tint =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(18.dp),
-      )
-      Text(
-        text = label,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

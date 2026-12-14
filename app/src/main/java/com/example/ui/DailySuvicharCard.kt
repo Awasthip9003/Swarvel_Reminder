@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -264,7 +265,7 @@ object DailySuvicharProvider {
       ),
     )
 
-  fun getThoughtForDate(dateMillis: Long, language: AppLanguage): SuvicharData {
+  fun getThoughtForDate(dateMillis: Long, language: AppLanguage, offset: Int = 0): SuvicharData {
     val list =
       when (language) {
         AppLanguage.MARATHI -> marathiThoughts
@@ -272,7 +273,7 @@ object DailySuvicharProvider {
         AppLanguage.ENGLISH -> englishThoughts
       }
     val daySeed = (dateMillis / (24L * 60 * 60 * 1000L)).toInt()
-    val index = Math.floorMod(daySeed, list.size)
+    val index = Math.floorMod(daySeed + offset, list.size)
     return list[index]
   }
 }
@@ -287,9 +288,13 @@ fun DailySuvicharCard(
 ) {
   val context = LocalContext.current
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val manualOffsetState = androidx.compose.runtime.saveable.rememberSaveable(dateMillis) {
+    androidx.compose.runtime.mutableIntStateOf(0)
+  }
+  val manualOffset = manualOffsetState.intValue
 
-  val suvichar = remember(dateMillis, language) {
-    DailySuvicharProvider.getThoughtForDate(dateMillis, language)
+  val suvichar = remember(dateMillis, language, manualOffset) {
+    DailySuvicharProvider.getThoughtForDate(dateMillis, language, manualOffset)
   }
 
   val formattedDate =
@@ -324,8 +329,8 @@ fun DailySuvicharCard(
   Surface(
     shape = RoundedCornerShape(22.dp),
     color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.2.dp, AmberAccent.copy(alpha = 0.45f)),
-    shadowElevation = 3.dp,
+    border = BorderStroke(1.5.dp, AmberAccent.copy(alpha = 0.6f)),
+    shadowElevation = 4.dp,
     modifier = modifier.fillMaxWidth().testTag("daily_suvichar_card"),
   ) {
     Column(
@@ -384,11 +389,34 @@ fun DailySuvicharCard(
           }
         }
 
-        // Action Buttons: Listen & Copy
+        // Action Buttons: Next Thought, Listen & Copy
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(2.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+          // Next Thought Button
+          Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+            modifier =
+              Modifier.clip(CircleShape)
+                .clickable { manualOffsetState.intValue++ }
+                .minimumInteractiveComponentSize()
+                .testTag("next_suvichar_button"),
+          ) {
+            Box(
+              modifier = Modifier.size(36.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = strings.suvicharNextBtn,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(19.dp),
+              )
+            }
+          }
+
           // Listen Voice Button
           Surface(
             shape = CircleShape,
@@ -441,7 +469,7 @@ fun DailySuvicharCard(
         color =
           if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
           else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
@@ -467,11 +495,18 @@ fun DailySuvicharCard(
               fontWeight = FontWeight.Bold,
               color = AmberAccent,
             )
-            Text(
-              text = "स्वरवेळ दैनिक प्रेरणा",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
+            androidx.compose.material3.TextButton(
+              onClick = { manualOffsetState.intValue++ },
+              contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+              modifier = Modifier.minimumInteractiveComponentSize(),
+            ) {
+              Text(
+                text = "${strings.suvicharNextBtn} ➔",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
+              )
+            }
           }
         }
       }

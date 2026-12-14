@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
@@ -78,17 +79,22 @@ fun SplashIntroScreen(
     )
 
   var showContent by remember { mutableStateOf(false) }
+  var logoStyle by remember { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
 
   LaunchedEffect(Unit) {
     delay(160L)
     showContent = true
-    delay(2_400L)
+    repeat(3) {
+      delay(650L)
+      logoStyle = logoStyle.next()
+    }
+    delay(450L)
     onFinished()
   }
 
   LaunchedEffect(composition, progress) {
     if (composition != null && progress >= 0.99f) {
-      delay(220L)
+      delay(420L)
       onFinished()
     }
   }
@@ -142,7 +148,7 @@ fun SplashIntroScreen(
       LottieAnimation(
         composition = composition,
         progress = { progress },
-        modifier = Modifier.size(165.dp),
+        modifier = Modifier.size(152.dp),
       )
 
       Spacer(modifier = Modifier.height(10.dp))
@@ -157,14 +163,32 @@ fun SplashIntroScreen(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center,
         ) {
-          Text(
-            text = strings.appTitle,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            textAlign = TextAlign.Center,
+          SwarVelBrandBadge(
+            colorStyle = logoStyle,
+            onDarkOrHeroBackground = true,
+            fontSize = 34.sp,
+            emblemSize = 38.dp,
+            showPillBackdrop = true,
+            onClick = { logoStyle = logoStyle.next() },
+            modifier = Modifier.testTag("splash_swarvel_logo"),
           )
-          Spacer(modifier = Modifier.height(6.dp))
+          Spacer(modifier = Modifier.height(8.dp))
+          SwarVelColorPaletteSelector(
+            selectedStyle = logoStyle,
+            onDarkOrHeroBackground = true,
+            onSelectStyle = { logoStyle = it },
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          if (strings.appTitle != "SwarVel") {
+            Text(
+              text = strings.appTitle,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+              textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+          }
           Text(
             text = strings.appSubtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -172,7 +196,7 @@ fun SplashIntroScreen(
             textAlign = TextAlign.Center,
           )
 
-          Spacer(modifier = Modifier.height(44.dp))
+          Spacer(modifier = Modifier.height(32.dp))
 
           // Stacked Coral & White Pill Buttons matching Screen 1
           Surface(

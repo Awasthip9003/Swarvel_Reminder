@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Medication
@@ -130,6 +131,7 @@ fun TodayDashboardTab(
   onOpenDailyNews: () -> Unit,
   onOpenBirthsDeaths: () -> Unit,
   onRestoreTask: (TaskEntity) -> Unit = {},
+  onDeleteTask: (TaskEntity) -> Unit = {},
 ) {
   val now = uiState.currentTimeMillis
   val todayStart = startOfDayMillis(now)
@@ -251,6 +253,16 @@ fun TodayDashboardTab(
         }
       }
 
+      // Standalone Dedicated Daily Suvichar Card (Prominently separated at the top of the day)
+      item(key = "today_daily_suvichar_standalone") {
+        DailySuvicharCard(
+          dateMillis = now,
+          language = uiState.syncSettings.language,
+          strings = strings,
+          onListenSuvichar = onSpeakPreview,
+        )
+      }
+
       if (!uiState.permissions.hasNotificationPermission) {
         item(key = "notif_perm_banner") {
           PermissionBannerCardCompact(
@@ -309,6 +321,7 @@ fun TodayDashboardTab(
               onSkip = { onSkip(task) },
               onEdit = { onEditTask(task) },
               onSpeakPreview = { onSpeakPreview(task.title) },
+              onDelete = { onDeleteTask(task) },
             )
           }
         }
@@ -336,6 +349,7 @@ fun TodayDashboardTab(
               onSkip = { onSkip(task) },
               onEdit = { onEditTask(task) },
               onSpeakPreview = { onSpeakPreview(task.title) },
+              onDelete = { onDeleteTask(task) },
             )
           }
         }
@@ -363,6 +377,7 @@ fun TodayDashboardTab(
               onSkip = { onSkip(task) },
               onEdit = { onEditTask(task) },
               onSpeakPreview = { onSpeakPreview(task.title) },
+              onDelete = { onDeleteTask(task) },
             )
           }
         }
@@ -380,10 +395,14 @@ fun TodayDashboardTab(
               shape = RoundedCornerShape(16.dp),
               color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
               border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-              modifier = Modifier.fillMaxWidth().testTag("search_history_card_${task.id}"),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clip(RoundedCornerShape(16.dp))
+                  .clickable { onEditTask(task) }
+                  .testTag("search_history_card_${task.id}"),
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
               ) {
@@ -402,11 +421,25 @@ fun TodayDashboardTab(
                     fontWeight = FontWeight.SemiBold,
                   )
                 }
-                TextButton(
-                  onClick = { onRestoreTask(task) },
-                  modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                  Text(strings.btnRestore, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  TextButton(
+                    onClick = { onRestoreTask(task) },
+                    modifier = Modifier.minimumInteractiveComponentSize(),
+                  ) {
+                    Text(strings.btnRestore, fontWeight = FontWeight.Bold)
+                  }
+                  IconButton(
+                    onClick = { onDeleteTask(task) },
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize()
+                        .testTag("delete_search_task_${task.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.DeleteOutline,
+                      contentDescription = strings.deleteBtn,
+                      tint = MaterialTheme.colorScheme.error,
+                    )
+                  }
                 }
               }
             }
@@ -414,13 +447,13 @@ fun TodayDashboardTab(
         }
       }
 
-      // 5. Daily Companions (below reminders): Suvichar, Hindu Panchang, Rashifal & News Preview
-      item(key = "today_daily_suvichar") {
-        DailySuvicharCard(
-          dateMillis = now,
-          language = uiState.syncSettings.language,
-          strings = strings,
-          onListenSuvichar = onSpeakPreview,
+      // 5. Daily Companions: Hindu Panchang, Rashifal & News Preview
+      item(key = "header_panchang") {
+        SectionHeaderRow(
+          dotColor = AmberAccent,
+          title = strings.panchangTodayTitle,
+          count = 1,
+          titleColor = AmberAccent,
         )
       }
 
@@ -441,6 +474,15 @@ fun TodayDashboardTab(
         )
       }
 
+      item(key = "header_rashi") {
+        SectionHeaderRow(
+          dotColor = MaterialTheme.colorScheme.primary,
+          title = strings.rashiSectionTitle,
+          count = 1,
+          titleColor = MaterialTheme.colorScheme.primary,
+        )
+      }
+
       item(key = "today_daily_rashi") {
         DailyRashiBhavishyaCard(
           dateMillis = now,
@@ -449,16 +491,6 @@ fun TodayDashboardTab(
           strings = strings,
           onSelectRashi = onSelectRashi,
           onListenRashi = onListenRashi,
-        )
-      }
-
-      item(key = "today_news_history_preview") {
-        TodayNewsAndHistoryPreviewCard(
-          newsUiState = newsUiState,
-          strings = strings,
-          currentTimeMillis = now,
-          onOpenDailyNews = onOpenDailyNews,
-          onOpenBirthsDeaths = onOpenBirthsDeaths,
         )
       }
     }
@@ -899,6 +931,7 @@ fun ScreenshotReminderCard(
   onSkip: () -> Unit,
   onEdit: () -> Unit,
   onSpeakPreview: () -> Unit,
+  onDelete: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -1071,11 +1104,11 @@ fun ScreenshotReminderCard(
           }
         }
 
-        // Notes / Voice preview + Speaker Icon
+        // Notes / Voice preview + Speaker & Delete Icons
         Row(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
           Text(
             text = subtitleText,
@@ -1087,14 +1120,29 @@ fun ScreenshotReminderCard(
           )
           IconButton(
             onClick = onSpeakPreview,
-            modifier = Modifier.size(28.dp).testTag("speak_preview_${task.id}"),
+            modifier =
+              Modifier.minimumInteractiveComponentSize().testTag("speak_preview_${task.id}"),
           ) {
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
               contentDescription = strings.announceNow,
               tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(16.dp),
+              modifier = Modifier.size(18.dp),
             )
+          }
+          if (onDelete != null) {
+            IconButton(
+              onClick = onDelete,
+              modifier =
+                Modifier.minimumInteractiveComponentSize().testTag("delete_task_${task.id}"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = strings.deleteBtn,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+              )
+            }
           }
         }
 

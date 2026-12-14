@@ -251,6 +251,7 @@ interface UiStrings {
   val dailyRahuKalamLabel: String
   val suvicharListenBtn: String
   val suvicharCopiedMsg: String
+  val suvicharNextBtn: String
   val auspiciousTimingsTitle: String
   val rashiChandraPrefix: String
   val rashiNakshatraPrefix: String
@@ -303,6 +304,12 @@ interface UiStrings {
   val msgAllDataSynced: String
   val completedHistoryBanner: (String) -> String
   val historySummaryStats: (Int, Int) -> String
+  val historyAllSummaryStats: (Int, Int, Int) -> String
+  val historyScreenTitle: String
+  val pendingBadge: String
+  val historyFilterAll: (Int) -> String
+  val historyFilterPending: (Int) -> String
+  val historyFilterCompleted: (Int) -> String
   val searchHistoryMatches: String
   val historyTabDesc: String
   val timelineTabDesc: String

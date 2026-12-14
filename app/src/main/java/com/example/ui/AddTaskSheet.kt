@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -157,6 +158,7 @@ fun AddTaskSheet(
   var showDatePicker by remember { mutableStateOf(false) }
   var showTimePicker by remember { mutableStateOf(false) }
   var showUnsavedDialog by remember { mutableStateOf(false) }
+  var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
   val hasUnsavedChanges =
     if (editingTask == null) {
@@ -247,7 +249,10 @@ fun AddTaskSheet(
     properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     containerColor = MaterialTheme.colorScheme.surface,
   ) {
-    BackHandler(enabled = !showDatePicker && !showTimePicker && !showUnsavedDialog) {
+    BackHandler(
+      enabled =
+        !showDatePicker && !showTimePicker && !showUnsavedDialog && !showDeleteConfirmDialog
+    ) {
       handleAttemptClose()
     }
     Column(
@@ -271,7 +276,7 @@ fun AddTaskSheet(
         )
         if (editingTask != null && onDeleteTask != null) {
           IconButton(
-            onClick = { onDeleteTask(editingTask) },
+            onClick = { showDeleteConfirmDialog = true },
             modifier = Modifier.minimumInteractiveComponentSize().testTag("sheet_delete_task_button"),
           ) {
             Icon(
@@ -894,6 +899,45 @@ fun AddTaskSheet(
               Text(strings.keepEditingBtn)
             }
           }
+        }
+      },
+    )
+  }
+
+  if (showDeleteConfirmDialog && editingTask != null && onDeleteTask != null) {
+    AlertDialog(
+      onDismissRequest = { showDeleteConfirmDialog = false },
+      icon = {
+        Icon(
+          imageVector = Icons.Rounded.DeleteOutline,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.error,
+        )
+      },
+      title = { Text(text = strings.deleteConfirmTitle, fontWeight = FontWeight.Bold) },
+      text = { Text(text = strings.deleteConfirmMessage(editingTask.title)) },
+      confirmButton = {
+        Button(
+          onClick = {
+            showDeleteConfirmDialog = false
+            onDeleteTask(editingTask)
+          },
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.error,
+              contentColor = MaterialTheme.colorScheme.onError,
+            ),
+          modifier = Modifier.testTag("sheet_confirm_delete_button"),
+        ) {
+          Text(strings.deleteBtn)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = { showDeleteConfirmDialog = false },
+          modifier = Modifier.testTag("sheet_cancel_delete_button"),
+        ) {
+          Text(strings.cancel)
         }
       },
     )
