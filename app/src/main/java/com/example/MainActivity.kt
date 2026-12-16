@@ -49,17 +49,25 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alarm.TtsVoiceOption
 import com.example.alarm.VoiceSpeaker
 import com.example.alarm.VoiceTaskParser
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.MoneyLoanEntity
+import com.example.data.MoneyLoanSmsHelper
+import com.example.data.MoneyPdfExporter
+import com.example.data.MoneySmsType
+import com.example.data.MoneyTransactionType
+import com.example.data.SmsLaunchOutcome
 import com.example.data.TaskEntity
+import java.io.OutputStream
 import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.RashiBhavishyaEngine
+import com.example.ui.AddMoneyLoanSheet
 import com.example.ui.AddTaskSheet
 import com.example.ui.AppStrings
 import com.example.ui.DeveloperContactScreen
+import com.example.ui.HomePreferencesDialog
 import com.example.ui.SheetSyncDialog
 import com.example.ui.SmaranScreen
 import com.example.ui.SplashIntroScreen
@@ -110,14 +118,18 @@ class MainActivity : ComponentActivity() {
         var showContactPage by rememberSaveable { mutableStateOf(false) }
         var showAddSheet by remember { mutableStateOf(false) }
         var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
+        var showAddMoneySheet by remember { mutableStateOf(false) }
+        var editingMoneyLoan by remember { mutableStateOf<MoneyLoanEntity?>(null) }
         var prefilledTitle by remember { mutableStateOf("") }
         var prefilledTriggerAtMillis by remember { mutableStateOf<Long?>(null) }
         var showSheetDialog by remember { mutableStateOf(false) }
         var showEditNameDialog by remember { mutableStateOf(false) }
         var showVoiceDialog by remember { mutableStateOf(false) }
+        var showHomePreferencesDialog by remember { mutableStateOf(false) }
         var showMorningPanchangTimeDialog by remember { mutableStateOf(false) }
         var showExitConfirmDialog by remember { mutableStateOf(false) }
         var voiceDialogStatus by remember { mutableStateOf<String?>(null) }
+        var pendingPdfWriter by remember { mutableStateOf<((OutputStream) -> Unit)?>(null) }
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
@@ -161,6 +173,26 @@ class MainActivity : ComponentActivity() {
             contract = ActivityResultContracts.StartActivityForResult()
           ) {
             viewModel.refreshPermissions()
+          }
+
+        // Zero-permission SAF PDF document saver.
+        val savePdfDocumentLauncher =
+          rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/pdf")
+          ) { uri ->
+            val writer = pendingPdfWriter
+            pendingPdfWriter = null
+            if (uri != null && writer != null) {
+              val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+              val saved =
+                runCatching {
+                    contentResolver.openOutputStream(uri)?.use { stream -> writer(stream) }
+                      ?: error("Unable to open destination stream")
+                    true
+                  }
+                  .getOrDefault(false)
+              viewModel.showMessage(if (saved) strings.khataPdfSavedMsg else strings.khataPdfErrorMsg)
+            }
           }
 
         // Quick voice-to-text task creation launcher from Home screen.
@@ -416,6 +448,213 @@ class MainActivity : ComponentActivity() {
                   viewModel.setInternetAutoSync(allowed = allowed, asked = true)
                 },
                 onEnsureOnlineContentLoaded = viewModel::ensureOnlineContentLoaded,
+                onAddMoneyLoan = {
+                  editingMoneyLoan = null
+                  showAddMoneySheet = true
+                },
+                onEditMoneyLoan = { loan ->
+                  editingMoneyLoan = loan
+                  showAddMoneySheet = true
+                },
+                onSendMoneySms = { loan ->
+                  val lang = uiState.syncSettings.language
+                  val strings = AppStrings.forLanguage(lang)
+                  val smsType =
+                    when {
+                      loan.isReturned -> MoneySmsType.SETTLED_THANK_YOU
+                      loan.dueAtMillis <= System.currentTimeMillis() -> MoneySmsType.DUE_REMINDER
+                      else -> MoneySmsType.INITIAL_GIVEN
+                    }
+                  val body =
+                    MoneyLoanSmsHelper.buildMessage(
+                      personName = loan.personName,
+                      amountRupees = loan.amountRupees,
+                      givenAtMillis = loan.givenAtMillis,
+                      dueAtMillis = loan.dueAtMillis,
+                      notes = loan.notes,
+                      language = lang,
+                      smsType = smsType,
+                      senderName = uiState.syncSettings.userName,
+                    )
+                  val outcome =
+                    MoneyLoanSmsHelper.launchSmsOrShare(
+                      context = this@MainActivity,
+                      phoneNumber = loan.phoneNumber,
+                      message = body,
+                      chooserTitle = strings.moneySendSmsBtn,
+                    )
+                  if (outcome == SmsLaunchOutcome.COPIED_FALLBACK) {
+                    viewModel.showMessage(strings.moneySmsCopiedFallback)
+                  }
+                },
+                onToggleMoneyReturned = viewModel::toggleMoneyLoanReturned,
+                onDeleteMoneyLoan = viewModel::deleteMoneyLoan,
+                onListenMoneyLoan = { loan ->
+                  val lang = uiState.syncSettings.language
+                  val title =
+                    MoneyLoanSmsHelper.buildReminderTaskTitle(
+                      personName = loan.personName,
+                      amountRupees = loan.amountRupees,
+                      language = lang,
+                    )
+                  voiceSpeaker.speakTask(
+                    taskTitle = title,
+                    userName = uiState.syncSettings.userName,
+                    language = lang,
+                    voiceGender = uiState.syncSettings.voiceGender,
+                    preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = loan.personName,
+                  ) { status -> viewModel.showMessage(status) }
+                },
+                onCallMoneyPerson = { phone ->
+                  MoneyLoanSmsHelper.launchDialer(this@MainActivity, phone)
+                },
+                onRecordMoneyTransaction = { loan, txType, amount, note, tsMillis, sendSms ->
+                  val lang = uiState.syncSettings.language
+                  val strings = AppStrings.forLanguage(lang)
+                  viewModel.recordMoneyTransaction(
+                    loan = loan,
+                    type = txType,
+                    amountRupees = amount,
+                    note = note,
+                    timestampMillis = tsMillis,
+                  ) { updatedLoan ->
+                    if (sendSms) {
+                      val smsType =
+                        when {
+                          txType == MoneyTransactionType.GIVEN -> MoneySmsType.INITIAL_GIVEN
+                          updatedLoan.isReturned -> MoneySmsType.SETTLED_THANK_YOU
+                          else -> MoneySmsType.PARTIAL_RECEIVED
+                        }
+                      val body =
+                        MoneyLoanSmsHelper.buildMessage(
+                          personName = updatedLoan.personName,
+                          amountRupees = amount,
+                          givenAtMillis = tsMillis,
+                          dueAtMillis = updatedLoan.dueAtMillis,
+                          notes = note,
+                          language = lang,
+                          smsType = smsType,
+                          senderName = uiState.syncSettings.userName,
+                          remainingRupees = if (updatedLoan.isReturned) 0.0 else updatedLoan.amountRupees,
+                        )
+                      val outcome =
+                        MoneyLoanSmsHelper.launchSmsOrShare(
+                          context = this@MainActivity,
+                          phoneNumber = updatedLoan.phoneNumber,
+                          message = body,
+                          chooserTitle = strings.moneySendSmsBtn,
+                        )
+                      if (outcome == SmsLaunchOutcome.COPIED_FALLBACK) {
+                        viewModel.showMessage(strings.moneySmsCopiedFallback)
+                      }
+                    }
+                  }
+                },
+                onExtendMoneyLoan = { loan, newDueAtMillis, note, sendSms ->
+                  val lang = uiState.syncSettings.language
+                  val strings = AppStrings.forLanguage(lang)
+                  viewModel.extendMoneyLoanDueDate(
+                    loan = loan,
+                    newDueAtMillis = newDueAtMillis,
+                    note = note,
+                  ) { updatedLoan ->
+                    if (sendSms) {
+                      val body =
+                        MoneyLoanSmsHelper.buildMessage(
+                          personName = updatedLoan.personName,
+                          amountRupees = updatedLoan.amountRupees,
+                          givenAtMillis = updatedLoan.givenAtMillis,
+                          dueAtMillis = updatedLoan.dueAtMillis,
+                          notes = note,
+                          language = lang,
+                          smsType = MoneySmsType.DUE_EXTENDED,
+                          senderName = uiState.syncSettings.userName,
+                        )
+                      val outcome =
+                        MoneyLoanSmsHelper.launchSmsOrShare(
+                          context = this@MainActivity,
+                          phoneNumber = updatedLoan.phoneNumber,
+                          message = body,
+                          chooserTitle = strings.moneySendSmsBtn,
+                        )
+                      if (outcome == SmsLaunchOutcome.COPIED_FALLBACK) {
+                        viewModel.showMessage(strings.moneySmsCopiedFallback)
+                      }
+                    }
+                  }
+                },
+                onSaveAllMoneyPdf = { loans, txByLoan ->
+                  val lang = uiState.syncSettings.language
+                  val owner = uiState.syncSettings.userName
+                  pendingPdfWriter = { out ->
+                    MoneyPdfExporter.writeAllTransactionsPdf(
+                      outputStream = out,
+                      loans = loans,
+                      transactionsByLoan = txByLoan,
+                      ownerName = owner,
+                      language = lang,
+                    )
+                  }
+                  runCatching {
+                    savePdfDocumentLauncher.launch(MoneyPdfExporter.suggestedAllLedgerFileName())
+                  }.onFailure {
+                    pendingPdfWriter = null
+                    viewModel.showMessage(AppStrings.forLanguage(lang).khataPdfErrorMsg)
+                  }
+                },
+                onSendAllMoneyPdf = { loans, txByLoan ->
+                  val lang = uiState.syncSettings.language
+                  val strings = AppStrings.forLanguage(lang)
+                  val shared =
+                    MoneyPdfExporter.shareAllTransactionsPdf(
+                      context = this@MainActivity,
+                      loans = loans,
+                      transactionsByLoan = txByLoan,
+                      ownerName = uiState.syncSettings.userName,
+                      language = lang,
+                      chooserTitle = strings.khataAllPdfLabel,
+                    )
+                  if (!shared) {
+                    viewModel.showMessage(strings.khataPdfErrorMsg)
+                  }
+                },
+                onSavePersonMoneyPdf = { loan, txns ->
+                  val lang = uiState.syncSettings.language
+                  val owner = uiState.syncSettings.userName
+                  pendingPdfWriter = { out ->
+                    MoneyPdfExporter.writePersonStatementPdf(
+                      outputStream = out,
+                      loan = loan,
+                      transactions = txns,
+                      ownerName = owner,
+                      language = lang,
+                    )
+                  }
+                  runCatching {
+                    savePdfDocumentLauncher.launch(MoneyPdfExporter.suggestedPersonFileName(loan))
+                  }.onFailure {
+                    pendingPdfWriter = null
+                    viewModel.showMessage(AppStrings.forLanguage(lang).khataPdfErrorMsg)
+                  }
+                },
+                onSendPersonMoneyPdf = { loan, txns ->
+                  val lang = uiState.syncSettings.language
+                  val strings = AppStrings.forLanguage(lang)
+                  val shared =
+                    MoneyPdfExporter.sharePersonStatementPdf(
+                      context = this@MainActivity,
+                      loan = loan,
+                      transactions = txns,
+                      ownerName = uiState.syncSettings.userName,
+                      language = lang,
+                      chooserTitle = "${loan.personName} • ${strings.khataPersonPdfLabel}",
+                    )
+                  if (!shared) {
+                    viewModel.showMessage(strings.khataPdfErrorMsg)
+                  }
+                },
+                onOpenHomePreferences = { showHomePreferencesDialog = true },
               )
 
               if (!uiState.syncSettings.internetConsentAsked) {
@@ -493,6 +732,62 @@ class MainActivity : ComponentActivity() {
                 )
               }
 
+              if (showAddMoneySheet) {
+                AddMoneyLoanSheet(
+                  editingLoan = editingMoneyLoan,
+                  userName = uiState.syncSettings.userName,
+                  language = uiState.syncSettings.language,
+                  onDeleteLoan = { toDelete ->
+                    viewModel.deleteMoneyLoan(toDelete)
+                    showAddMoneySheet = false
+                    editingMoneyLoan = null
+                  },
+                  onDismiss = {
+                    showAddMoneySheet = false
+                    editingMoneyLoan = null
+                  },
+                  onSave = {
+                    existingId,
+                    personName,
+                    phoneNumber,
+                    amountRupees,
+                    notes,
+                    givenAtMillis,
+                    dueAtMillis,
+                    reminderEnabled,
+                    sendSmsAfterSave,
+                    customSmsText,
+                    ->
+                    val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+                    viewModel.saveMoneyLoan(
+                      existingId = existingId,
+                      personName = personName,
+                      phoneNumber = phoneNumber,
+                      amountRupees = amountRupees,
+                      notes = notes,
+                      givenAtMillis = givenAtMillis,
+                      dueAtMillis = dueAtMillis,
+                      reminderEnabled = reminderEnabled,
+                    ) { savedLoan ->
+                      if (sendSmsAfterSave) {
+                        val outcome =
+                          MoneyLoanSmsHelper.launchSmsOrShare(
+                            context = this@MainActivity,
+                            phoneNumber = savedLoan.phoneNumber,
+                            message = customSmsText,
+                            chooserTitle = strings.moneySendSmsBtn,
+                          )
+                        if (outcome == SmsLaunchOutcome.COPIED_FALLBACK) {
+                          viewModel.showMessage(strings.moneySmsCopiedFallback)
+                        }
+                      }
+                    }
+                    showAddMoneySheet = false
+                    editingMoneyLoan = null
+                  },
+                )
+              }
+
               if (showSheetDialog) {
                 SheetSyncDialog(
                   settings = uiState.syncSettings,
@@ -504,6 +799,23 @@ class MainActivity : ComponentActivity() {
                     showSheetDialog = false
                   },
                   onCopiedMessage = viewModel::showMessage,
+                )
+              }
+
+              if (showHomePreferencesDialog) {
+                HomePreferencesDialog(
+                  settings = uiState.syncSettings,
+                  onDismiss = { showHomePreferencesDialog = false },
+                  onSave = { preferredCategories, showSuvichar, showMetrics, showPanchang, showRashifal ->
+                    viewModel.saveHomePreferences(
+                      preferredCategories = preferredCategories,
+                      showSuvicharCard = showSuvichar,
+                      showSummaryMetrics = showMetrics,
+                      showPanchangCard = showPanchang,
+                      showRashifalCard = showRashifal,
+                    )
+                    showHomePreferencesDialog = false
+                  },
                 )
               }
 

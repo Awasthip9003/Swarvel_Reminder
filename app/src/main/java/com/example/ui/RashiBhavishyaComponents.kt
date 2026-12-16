@@ -71,7 +71,6 @@ import com.example.ui.theme.RubyPrimary
 
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun DailyRashiBhavishyaCard(
@@ -84,14 +83,6 @@ fun DailyRashiBhavishyaCard(
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   var showAllRashisSheet by remember { mutableStateOf(false) }
-  val locale =
-    remember(language) {
-      when (language) {
-        AppLanguage.MARATHI -> Locale.forLanguageTag("mr-IN")
-        AppLanguage.HINDI -> Locale.forLanguageTag("hi-IN")
-        AppLanguage.ENGLISH -> Locale.ENGLISH
-      }
-    }
   val dayAnchor = remember(dateMillis) { startOfDayMillis(dateMillis) }
 
   val allRashis = remember(language) { RashiBhavishyaEngine.getAllRashis(language) }
@@ -100,25 +91,42 @@ fun DailyRashiBhavishyaCard(
       RashiBhavishyaEngine.forecastFor(dayAnchor, selectedRashiIndex, language)
     }
   val dailyDateLabel =
-    remember(forecast.panchangInfo.dateMillis, locale) {
-      SimpleDateFormat("d MMM", locale).format(Date(forecast.panchangInfo.dateMillis))
+    remember(forecast.panchangInfo.dateMillis, language) {
+      SimpleDateFormat("d MMM", language.toLocale()).format(Date(forecast.panchangInfo.dateMillis))
     }
 
+  val surfaceColor = MaterialTheme.colorScheme.surface
   val cardBgBrush =
-    Brush.verticalGradient(
-      colors =
-        if (isDark) {
-          listOf(
-            HeroStartDark.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.surface,
-          )
-        } else {
-          listOf(
-            Color(0xFFFFF6EE),
-            Color(0xFFFFFFFF),
-          )
-        }
-    )
+    remember(isDark, surfaceColor) {
+      Brush.verticalGradient(
+        colors =
+          if (isDark) {
+            listOf(
+              HeroStartDark.copy(alpha = 0.45f),
+              surfaceColor,
+            )
+          } else {
+            listOf(
+              Color(0xFFFFF6EE),
+              Color(0xFFFFFFFF),
+            )
+          }
+      )
+    }
+  val symbolBadgeBrush =
+    remember(isDark) {
+      Brush.linearGradient(
+        if (isDark) listOf(HeroMidDark, CoralAccentStart)
+        else listOf(RubyPrimary, AmberAccent)
+      )
+    }
+  val pillBrush =
+    remember(isDark) {
+      Brush.linearGradient(
+        if (isDark) listOf(HeroMidDark, CoralAccentEnd)
+        else listOf(HeroStartLight, HeroMidLight)
+      )
+    }
 
   val badgeColors =
     when (forecast.chandrabala) {
@@ -168,12 +176,7 @@ fun DailyRashiBhavishyaCard(
             modifier =
               Modifier.size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(
-                  Brush.linearGradient(
-                    if (isDark) listOf(HeroMidDark, CoralAccentStart)
-                    else listOf(RubyPrimary, AmberAccent)
-                  )
-                ),
+                .background(symbolBadgeBrush),
             contentAlignment = Alignment.Center,
           ) {
             Text(
@@ -245,11 +248,6 @@ fun DailyRashiBhavishyaCard(
       ) {
         allRashis.forEach { rashi ->
           val selected = rashi.index == forecast.rashi.index
-          val pillBrush =
-            Brush.linearGradient(
-              if (isDark) listOf(HeroMidDark, CoralAccentEnd)
-              else listOf(HeroStartLight, HeroMidLight)
-            )
           Surface(
             shape = RoundedCornerShape(999.dp),
             color =
@@ -495,14 +493,6 @@ private fun AllRashisBottomSheet(
   onDismiss: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-  val locale =
-    remember(language) {
-      when (language) {
-        AppLanguage.MARATHI -> Locale.forLanguageTag("mr-IN")
-        AppLanguage.HINDI -> Locale.forLanguageTag("hi-IN")
-        AppLanguage.ENGLISH -> Locale.ENGLISH
-      }
-    }
   val dayAnchor = remember(dateMillis) { startOfDayMillis(dateMillis) }
   val allForecasts =
     remember(dayAnchor, language) {
@@ -510,8 +500,8 @@ private fun AllRashisBottomSheet(
     }
   val firstInfo = allForecasts.firstOrNull()?.panchangInfo
   val dailyDateLabel =
-    remember(firstInfo?.dateMillis, locale) {
-      firstInfo?.let { SimpleDateFormat("d MMM yyyy", locale).format(Date(it.dateMillis)) }.orEmpty()
+    remember(firstInfo?.dateMillis, language) {
+      firstInfo?.let { SimpleDateFormat("d MMM yyyy", language.toLocale()).format(Date(it.dateMillis)) }.orEmpty()
     }
 
   ModalBottomSheet(

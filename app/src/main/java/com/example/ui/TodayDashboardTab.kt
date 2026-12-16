@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -90,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.alarm.AnnouncementFormatter
 import com.example.data.AppLanguage
+import com.example.data.MoneyLoanEntity
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.data.VoiceGender
@@ -105,11 +108,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val TakenCrimson = Color(0xFFD91B42)
+private val DonePillBrush = Brush.horizontalGradient(listOf(TakenCrimson, Color(0xFFEB2850)))
+private val BirthdayBannerBrush =
+  Brush.linearGradient(listOf(TakenCrimson, CoralAccentStart, AmberAccent))
 
 @Composable
 fun TodayDashboardTab(
   uiState: TaskUiState,
-  newsUiState: NewsUiState,
   strings: UiStrings,
   searchQuery: String,
   onSearchQueryChange: (String) -> Unit,
@@ -123,34 +128,49 @@ fun TodayDashboardTab(
   onEditTask: (TaskEntity) -> Unit,
   onSpeakPreview: (String) -> Unit,
   onListenPanchang: (HinduPanchangInfo) -> Unit,
-  onClickMorningPanchangTime: () -> Unit,
   onAddFestivalReminder: (String, Long) -> Unit,
   onSelectRashi: (Int) -> Unit,
   onListenRashi: (DailyRashiBhavishya) -> Unit,
   onListenBirthdayWish: () -> Unit,
-  onOpenDailyNews: () -> Unit,
-  onOpenBirthsDeaths: () -> Unit,
   onRestoreTask: (TaskEntity) -> Unit = {},
   onDeleteTask: (TaskEntity) -> Unit = {},
+  onOpenMoneyLedger: () -> Unit = {},
+  onAddMoneyLoan: () -> Unit = {},
+  onSendMoneySms: (MoneyLoanEntity) -> Unit = {},
+  onToggleMoneyReturned: (MoneyLoanEntity) -> Unit = {},
+  onExtendMoneyLoan: (MoneyLoanEntity) -> Unit = {},
+  onOpenHomePreferences: () -> Unit = {},
 ) {
   val now = uiState.currentTimeMillis
   val todayStart = startOfDayMillis(now)
   val tomorrowStart = todayStart + 24 * 60 * 60_000L
 
   val allTasks = uiState.tasks
-  val completedCount = allTasks.count { it.isCompleted }
-  val totalTrackable = allTasks.count { !it.isSkipped }.coerceAtLeast(0)
+  val (completedCount, totalTrackable, overdueCount) =
+    remember(allTasks, now) {
+      var completed = 0
+      var trackable = 0
+      var overdue = 0
+      for (task in allTasks) {
+        if (task.isCompleted) completed++
+        if (!task.isSkipped) trackable++
+        if (!task.isCompleted && !task.isSkipped && task.triggerAtMillis <= now) overdue++
+      }
+      Triple(completed, trackable, overdue)
+    }
   val adherencePct =
     if (totalTrackable == 0) 0
     else ((completedCount.toFloat() / totalTrackable.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
-  val overdueCount = allTasks.count { !it.isCompleted && !it.isSkipped && it.triggerAtMillis <= now }
 
+  val preferredCategories = uiState.syncSettings.preferredCategories
   val filteredActive =
-    remember(allTasks, searchQuery, selectedCategory) {
+    remember(allTasks, searchQuery, selectedCategory, preferredCategories) {
       val q = searchQuery.trim().lowercase()
       allTasks.filter { task ->
         val notDoneOrSkipped = !task.isCompleted && !task.isSkipped
-        val matchesCategory = selectedCategory == null || task.taskCategory == selectedCategory
+        val matchesCategory =
+          if (selectedCategory != null) task.taskCategory == selectedCategory
+          else task.taskCategory in preferredCategories
         val matchesQuery =
           q.isEmpty() ||
             task.title.lowercase().contains(q) ||
@@ -159,10 +179,21 @@ fun TodayDashboardTab(
       }
     }
 
-  val dueNowTasks = filteredActive.filter { it.triggerAtMillis <= now }
-  val upcomingTodayTasks =
-    filteredActive.filter { it.triggerAtMillis > now && it.triggerAtMillis < tomorrowStart }
-  val upcomingLaterTasks = filteredActive.filter { it.triggerAtMillis >= tomorrowStart }
+  val (dueNowTasks, upcomingTodayTasks, upcomingLaterTasks) =
+    remember(filteredActive, now, tomorrowStart) {
+      val dueNow = ArrayList<TaskEntity>()
+      val upcomingToday = ArrayList<TaskEntity>()
+      val upcomingLater = ArrayList<TaskEntity>()
+      for (task in filteredActive) {
+        val t = task.triggerAtMillis
+        when {
+          t <= now -> dueNow.add(task)
+          t < tomorrowStart -> upcomingToday.add(task)
+          else -> upcomingLater.add(task)
+        }
+      }
+      Triple(dueNow, upcomingToday, upcomingLater)
+    }
   val filteredHistoryMatches =
     remember(allTasks, searchQuery, selectedCategory) {
       val q = searchQuery.trim().lowercase()
@@ -209,58 +240,64 @@ fun TodayDashboardTab(
         )
       }
 
-      // 2. Category Filter Chips Row
+      // 2. Category Filter Chips Row + Customize Preferences Pill
       item(key = "category_chips") {
         CategoryFilterRow(
           selectedCategory = selectedCategory,
+          preferredCategories = preferredCategories,
           strings = strings,
           onSelectCategory = onSelectCategory,
+          onOpenHomePreferences = onOpenHomePreferences,
         )
       }
 
       // 3. Three Metric Summary Cards (Adherence / Completed / Overdue)
-      item(key = "summary_metrics") {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          MetricSummaryCard(
-            icon = Icons.Rounded.Speed,
-            iconTint = MaterialTheme.colorScheme.primary,
-            value = "$adherencePct%",
-            label = strings.metricAdherence,
-            valueColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f).testTag("metric_adherence_card"),
-          )
-          MetricSummaryCard(
-            icon = Icons.Rounded.CheckCircleOutline,
-            iconTint = MaterialTheme.colorScheme.secondary,
-            value = "$completedCount/$totalTrackable",
-            label = strings.metricCompleted,
-            valueColor = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.weight(1f).testTag("metric_completed_card"),
-          )
-          MetricSummaryCard(
-            icon = Icons.Rounded.WarningAmber,
-            iconTint =
-              if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurfaceVariant,
-            value = overdueCount.toString(),
-            label = strings.metricOverdue,
-            valueColor =
-              if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).testTag("metric_overdue_card"),
-          )
+      if (uiState.syncSettings.showSummaryMetrics) {
+        item(key = "summary_metrics") {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            MetricSummaryCard(
+              icon = Icons.Rounded.Speed,
+              iconTint = MaterialTheme.colorScheme.primary,
+              value = "$adherencePct%",
+              label = strings.metricAdherence,
+              valueColor = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.weight(1f).testTag("metric_adherence_card"),
+            )
+            MetricSummaryCard(
+              icon = Icons.Rounded.CheckCircleOutline,
+              iconTint = MaterialTheme.colorScheme.secondary,
+              value = "$completedCount/$totalTrackable",
+              label = strings.metricCompleted,
+              valueColor = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.weight(1f).testTag("metric_completed_card"),
+            )
+            MetricSummaryCard(
+              icon = Icons.Rounded.WarningAmber,
+              iconTint =
+                if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurfaceVariant,
+              value = overdueCount.toString(),
+              label = strings.metricOverdue,
+              valueColor =
+                if (overdueCount > 0) TakenCrimson else MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.weight(1f).testTag("metric_overdue_card"),
+            )
+          }
         }
       }
 
-      // Standalone Dedicated Daily Suvichar Card (Prominently separated at the top of the day)
-      item(key = "today_daily_suvichar_standalone") {
-        DailySuvicharCard(
-          dateMillis = now,
-          language = uiState.syncSettings.language,
-          strings = strings,
-          onListenSuvichar = onSpeakPreview,
-        )
+      // Standalone Dedicated Daily Suvichar Card (Shown only in the morning up to 11:50 AM)
+      if (uiState.syncSettings.isSuvicharVisibleAt(now)) {
+        item(key = "today_daily_suvichar_standalone") {
+          DailySuvicharCard(
+            dateMillis = now,
+            language = uiState.syncSettings.language,
+            strings = strings,
+            onListenSuvichar = onSpeakPreview,
+          )
+        }
       }
 
       if (!uiState.permissions.hasNotificationPermission) {
@@ -447,51 +484,72 @@ fun TodayDashboardTab(
         }
       }
 
-      // 5. Daily Companions: Hindu Panchang, Rashifal & News Preview
-      item(key = "header_panchang") {
-        SectionHeaderRow(
-          dotColor = AmberAccent,
-          title = strings.panchangTodayTitle,
-          count = 1,
-          titleColor = AmberAccent,
-        )
+      val activeMoneyReminders =
+        uiState.moneyLoans.filter { !it.isReturned && it.reminderEnabled }
+      if (activeMoneyReminders.isNotEmpty() && TaskCategory.MONEY in preferredCategories) {
+        item(key = "today_money_given_summary") {
+          MoneyGivenTodaySummaryCard(
+            loans = activeMoneyReminders,
+            nowMillis = now,
+            language = uiState.syncSettings.language,
+            strings = strings,
+            onAddMoneyClick = onAddMoneyLoan,
+            onOpenLedger = onOpenMoneyLedger,
+            onSendSms = onSendMoneySms,
+            onToggleReturned = onToggleMoneyReturned,
+            onExtendTime = onExtendMoneyLoan,
+          )
+        }
       }
 
-      item(key = "today_hindu_panchang") {
-        val todayPanchang =
-          remember(todayStart, uiState.syncSettings.language) {
-            HinduPanchangEngine.forMillis(now, uiState.syncSettings.language)
-          }
-        HinduPanchangTodayCard(
-          info = todayPanchang,
-          morningEnabled = uiState.syncSettings.morningPanchangEnabled,
-          morningHour = uiState.syncSettings.morningPanchangHour,
-          morningMinute = uiState.syncSettings.morningPanchangMinute,
-          strings = strings,
-          onListenPanchang = onListenPanchang,
-          onClickMorningTime = onClickMorningPanchangTime,
-          onAddReminderForSpecialDay = onAddFestivalReminder,
-        )
+      // 5. Daily Companions: Hindu Panchang & Rashifal (controlled by user preferences)
+      if (uiState.syncSettings.showPanchangCard) {
+        item(key = "header_panchang") {
+          SectionHeaderRow(
+            dotColor = AmberAccent,
+            title = strings.panchangTodayTitle,
+            count = 1,
+            titleColor = AmberAccent,
+          )
+        }
+
+        item(key = "today_hindu_panchang") {
+          val todayPanchang =
+            remember(todayStart, uiState.syncSettings.language) {
+              HinduPanchangEngine.forMillis(now, uiState.syncSettings.language)
+            }
+          HinduPanchangTodayCard(
+            info = todayPanchang,
+            language = uiState.syncSettings.language,
+            morningHour = uiState.syncSettings.morningPanchangHour,
+            morningMinute = uiState.syncSettings.morningPanchangMinute,
+            strings = strings,
+            onListenPanchang = onListenPanchang,
+            onAddReminderForSpecialDay = onAddFestivalReminder,
+          )
+        }
       }
 
-      item(key = "header_rashi") {
-        SectionHeaderRow(
-          dotColor = MaterialTheme.colorScheme.primary,
-          title = strings.rashiSectionTitle,
-          count = 1,
-          titleColor = MaterialTheme.colorScheme.primary,
-        )
-      }
+      if (uiState.syncSettings.showRashifalCard) {
+        item(key = "header_rashi") {
+          SectionHeaderRow(
+            dotColor = MaterialTheme.colorScheme.primary,
+            title = strings.rashiSectionTitle,
+            count = 1,
+            titleColor = MaterialTheme.colorScheme.primary,
+          )
+        }
 
-      item(key = "today_daily_rashi") {
-        DailyRashiBhavishyaCard(
-          dateMillis = now,
-          selectedRashiIndex = uiState.syncSettings.selectedRashiIndex,
-          language = uiState.syncSettings.language,
-          strings = strings,
-          onSelectRashi = onSelectRashi,
-          onListenRashi = onListenRashi,
-        )
+        item(key = "today_daily_rashi") {
+          DailyRashiBhavishyaCard(
+            dateMillis = now,
+            selectedRashiIndex = uiState.syncSettings.selectedRashiIndex,
+            language = uiState.syncSettings.language,
+            strings = strings,
+            onSelectRashi = onSelectRashi,
+            onListenRashi = onListenRashi,
+          )
+        }
       }
     }
   }
@@ -506,14 +564,8 @@ internal fun CurrentDateAndTimeStrip(
   val minuteBucket = currentTimeMillis / 60_000L
   val (fullDateText, timeText) =
     remember(minuteBucket, language) {
-      val locale =
-        when (language) {
-          AppLanguage.MARATHI -> Locale("mr", "IN")
-          AppLanguage.HINDI -> Locale("hi", "IN")
-          AppLanguage.ENGLISH -> Locale.ENGLISH
-        }
       val nowDate = Date(currentTimeMillis)
-      val dateFmt = SimpleDateFormat("EEEE, d MMMM yyyy", locale)
+      val dateFmt = SimpleDateFormat("EEEE, d MMMM yyyy", language.toLocale())
       val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
       dateFmt.format(nowDate) to timeFmt.format(nowDate)
     }
@@ -702,8 +754,10 @@ private fun ReminderSearchBar(
 @Composable
 private fun CategoryFilterRow(
   selectedCategory: TaskCategory?,
+  preferredCategories: Set<TaskCategory>,
   strings: UiStrings,
   onSelectCategory: (TaskCategory?) -> Unit,
+  onOpenHomePreferences: () -> Unit,
 ) {
   Row(
     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -711,76 +765,108 @@ private fun CategoryFilterRow(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     CategoryChipPill(
+      label = strings.prefCustomizeBtn,
+      icon = Icons.Rounded.Tune,
+      selected = false,
+      testTag = "customize_preferences_chip",
+      onClick = onOpenHomePreferences,
+    )
+    CategoryChipPill(
       label = strings.catAll,
       icon = Icons.Rounded.GridView,
       selected = selectedCategory == null,
       testTag = "category_chip_all",
       onClick = { onSelectCategory(null) },
     )
-    CategoryChipPill(
-      label = strings.catMedication,
-      icon = Icons.Rounded.Medication,
-      selected = selectedCategory == TaskCategory.MEDICATION,
-      testTag = "category_chip_medication",
-      onClick = {
-        onSelectCategory(
-          if (selectedCategory == TaskCategory.MEDICATION) null else TaskCategory.MEDICATION
-        )
-      },
-    )
-    CategoryChipPill(
-      label = strings.catYoga,
-      icon = Icons.Rounded.SelfImprovement,
-      selected = selectedCategory == TaskCategory.YOGA,
-      testTag = "category_chip_yoga",
-      onClick = {
-        onSelectCategory(
-          if (selectedCategory == TaskCategory.YOGA) null else TaskCategory.YOGA
-        )
-      },
-    )
-    CategoryChipPill(
-      label = strings.catStudy,
-      icon = Icons.AutoMirrored.Rounded.MenuBook,
-      selected = selectedCategory == TaskCategory.STUDY,
-      testTag = "category_chip_study",
-      onClick = {
-        onSelectCategory(if (selectedCategory == TaskCategory.STUDY) null else TaskCategory.STUDY)
-      },
-    )
-    CategoryChipPill(
-      label = strings.catMeeting,
-      icon = Icons.Rounded.Groups,
-      selected = selectedCategory == TaskCategory.MEETING,
-      testTag = "category_chip_meeting",
-      onClick = {
-        onSelectCategory(
-          if (selectedCategory == TaskCategory.MEETING) null else TaskCategory.MEETING
-        )
-      },
-    )
-    CategoryChipPill(
-      label = strings.catBirthday,
-      icon = Icons.Rounded.Cake,
-      selected = selectedCategory == TaskCategory.BIRTHDAY,
-      testTag = "category_chip_birthday",
-      onClick = {
-        onSelectCategory(
-          if (selectedCategory == TaskCategory.BIRTHDAY) null else TaskCategory.BIRTHDAY
-        )
-      },
-    )
-    CategoryChipPill(
-      label = strings.catGeneral,
-      icon = Icons.Rounded.NotificationsActive,
-      selected = selectedCategory == TaskCategory.GENERAL,
-      testTag = "category_chip_general",
-      onClick = {
-        onSelectCategory(
-          if (selectedCategory == TaskCategory.GENERAL) null else TaskCategory.GENERAL
-        )
-      },
-    )
+    if (TaskCategory.MEDICATION in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catMedication,
+        icon = Icons.Rounded.Medication,
+        selected = selectedCategory == TaskCategory.MEDICATION,
+        testTag = "category_chip_medication",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.MEDICATION) null else TaskCategory.MEDICATION
+          )
+        },
+      )
+    }
+    if (TaskCategory.YOGA in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catYoga,
+        icon = Icons.Rounded.SelfImprovement,
+        selected = selectedCategory == TaskCategory.YOGA,
+        testTag = "category_chip_yoga",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.YOGA) null else TaskCategory.YOGA
+          )
+        },
+      )
+    }
+    if (TaskCategory.STUDY in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catStudy,
+        icon = Icons.AutoMirrored.Rounded.MenuBook,
+        selected = selectedCategory == TaskCategory.STUDY,
+        testTag = "category_chip_study",
+        onClick = {
+          onSelectCategory(if (selectedCategory == TaskCategory.STUDY) null else TaskCategory.STUDY)
+        },
+      )
+    }
+    if (TaskCategory.MEETING in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catMeeting,
+        icon = Icons.Rounded.Groups,
+        selected = selectedCategory == TaskCategory.MEETING,
+        testTag = "category_chip_meeting",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.MEETING) null else TaskCategory.MEETING
+          )
+        },
+      )
+    }
+    if (TaskCategory.BIRTHDAY in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catBirthday,
+        icon = Icons.Rounded.Cake,
+        selected = selectedCategory == TaskCategory.BIRTHDAY,
+        testTag = "category_chip_birthday",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.BIRTHDAY) null else TaskCategory.BIRTHDAY
+          )
+        },
+      )
+    }
+    if (TaskCategory.MONEY in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catMoney,
+        icon = Icons.Rounded.CurrencyRupee,
+        selected = selectedCategory == TaskCategory.MONEY,
+        testTag = "category_chip_money",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.MONEY) null else TaskCategory.MONEY
+          )
+        },
+      )
+    }
+    if (TaskCategory.GENERAL in preferredCategories) {
+      CategoryChipPill(
+        label = strings.catGeneral,
+        icon = Icons.Rounded.NotificationsActive,
+        selected = selectedCategory == TaskCategory.GENERAL,
+        testTag = "category_chip_general",
+        onClick = {
+          onSelectCategory(
+            if (selectedCategory == TaskCategory.GENERAL) null else TaskCategory.GENERAL
+          )
+        },
+      )
+    }
   }
 }
 
@@ -972,6 +1058,12 @@ fun ScreenshotReminderCard(
           AmberAccent,
           if (isDark) AmberAccent.copy(alpha = 0.22f) else Color(0xFFFFF5DC),
         )
+      TaskCategory.MONEY ->
+        Triple(
+          Icons.Rounded.CurrencyRupee,
+          MaterialTheme.colorScheme.primary,
+          if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else Color(0xFFE8F5E9),
+        )
       TaskCategory.GENERAL ->
         Triple(
           Icons.Rounded.NotificationsActive,
@@ -1152,14 +1244,13 @@ fun ScreenshotReminderCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          val doneGradient = Brush.horizontalGradient(listOf(TakenCrimson, Color(0xFFEB2850)))
           Surface(
             shape = RoundedCornerShape(999.dp),
             color = Color.Transparent,
             shadowElevation = 3.dp,
             modifier =
               Modifier.clip(RoundedCornerShape(999.dp))
-                .background(doneGradient)
+                .background(DonePillBrush)
                 .clickable(onClick = onMarkDone)
                 .minimumInteractiveComponentSize()
                 .testTag("toggle_task_${task.id}"),
@@ -1341,11 +1432,7 @@ private fun BirthdayWishBannerCard(
     modifier =
       Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(22.dp))
-        .background(
-          Brush.linearGradient(
-            listOf(TakenCrimson, CoralAccentStart, AmberAccent)
-          )
-        )
+        .background(BirthdayBannerBrush)
         .testTag("birthday_wish_banner_card"),
   ) {
     Column(

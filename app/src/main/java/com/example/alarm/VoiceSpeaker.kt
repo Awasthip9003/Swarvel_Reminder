@@ -16,13 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class TtsVoiceOption(
-  val name: String,
-  val localeTag: String,
-  val isNetworkRequired: Boolean,
-  val displayLabel: String,
-)
-
 object AnnouncementFormatter {
   fun formatForLanguage(
     context: Context,
@@ -117,12 +110,10 @@ object VoiceSelector {
       "gbd",
     )
 
+  private val LOCALE_EN_IN = Locale.forLanguageTag("en-IN")
+
   fun targetLocaleForLanguage(language: AppLanguage): Locale =
-    when (language) {
-      AppLanguage.MARATHI -> Locale("mr", "IN")
-      AppLanguage.HINDI -> Locale("hi", "IN")
-      AppLanguage.ENGLISH -> Locale("en", "IN")
-    }
+    if (language == AppLanguage.ENGLISH) LOCALE_EN_IN else language.toLocale()
 
   fun isFemaleVoiceHint(voiceName: String, features: Set<String> = emptySet()): Boolean {
     val combined = buildCombinedText(voiceName, features)
@@ -222,8 +213,6 @@ object VoiceSelector {
     }
   }
 
-  fun listAvailableVoices(engine: TextToSpeech): List<TtsVoiceOption> = emptyList()
-
   private fun findVoiceByGender(voices: List<Voice>, gender: VoiceGender): Voice? =
     voices.firstOrNull { voice ->
       val features = voice.features.orEmpty()
@@ -295,10 +284,6 @@ class VoiceSpeaker(context: Context) {
           }
         }
       }
-  }
-
-  fun fetchInstalledVoices(onResult: (List<TtsVoiceOption>) -> Unit) {
-    onResult(emptyList())
   }
 
   fun speakTask(

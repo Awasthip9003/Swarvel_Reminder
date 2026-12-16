@@ -27,6 +27,7 @@ class AppContainer(context: Application) {
     TaskRepository(
       context = context,
       taskDao = database.taskDao(),
+      moneyLoanDao = database.moneyLoanDao(),
       settingsPreferences = settingsPreferences,
       googleSheetApi = googleSheetApi,
       alarmScheduler = alarmScheduler,

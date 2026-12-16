@@ -51,9 +51,15 @@ data class BackgroundSyncState(
   val isPeriodicScheduled: Boolean = false,
 )
 
+data class MoneyLoanSaveOutcome(
+  val loan: MoneyLoanEntity,
+  val scheduleResult: ScheduleResult?,
+)
+
 class TaskRepository(
   private val context: Context,
   private val taskDao: TaskDao,
+  private val moneyLoanDao: MoneyLoanDao,
   private val settingsPreferences: SettingsPreferences,
   private val googleSheetApi: GoogleSheetApi,
   private val alarmScheduler: AlarmScheduler,
@@ -64,6 +70,8 @@ class TaskRepository(
   private val syncMutex = Mutex()
 
   val tasksFlow: Flow<List<TaskEntity>> = taskDao.observeActiveTasks()
+  val moneyLoansFlow: Flow<List<MoneyLoanEntity>> = moneyLoanDao.observeAllLoans()
+  val moneyTransactionsFlow: Flow<List<MoneyTransactionEntity>> = moneyLoanDao.observeAllTransactions()
   val settingsFlow: Flow<SyncSettings> = settingsPreferences.settingsFlow
   val pendingSyncCountFlow: Flow<Int> = taskDao.observePendingSyncCount()
 
@@ -184,8 +192,26 @@ class TaskRepository(
       } else {
         alarmScheduler.schedule(updated)
       }
+    syncLinkedMoneyLoanForTask(updated, isReturned = updated.isCompleted, now = now)
     enqueueImmediateSyncIfConfigured()
     return scheduleResult
+  }
+
+  private suspend fun syncLinkedMoneyLoanForTask(
+    task: TaskEntity,
+    isReturned: Boolean,
+    now: Long,
+  ) {
+    val linkedLoan = moneyLoanDao.getLoanByLinkedTaskId(task.id) ?: return
+    if (linkedLoan.isReturned != isReturned) {
+      moneyLoanDao.upsert(
+        linkedLoan.copy(
+          isReturned = isReturned,
+          returnedAtMillis = if (isReturned) now else 0L,
+          updatedAtMillis = now,
+        )
+      )
+    }
   }
 
   suspend fun snoozeTask(task: TaskEntity, snoozeMinutes: Int = 10): ScheduleResult {
@@ -249,21 +275,33 @@ class TaskRepository(
   }
 
   suspend fun restoreTask(task: TaskEntity): ScheduleResult {
+    val now = System.currentTimeMillis()
     val updated =
       task.copy(
         isCompleted = false,
         isSkipped = false,
         isSynced = false,
-        updatedAtMillis = System.currentTimeMillis(),
+        updatedAtMillis = now,
       )
     taskDao.upsert(updated)
     val result = alarmScheduler.schedule(updated)
+    syncLinkedMoneyLoanForTask(updated, isReturned = false, now = now)
     enqueueImmediateSyncIfConfigured()
     return result
   }
 
   suspend fun deleteTask(task: TaskEntity) {
     alarmScheduler.cancel(task.id, task.alarmRequestCode)
+    val linkedLoan = moneyLoanDao.getLoanByLinkedTaskId(task.id)
+    if (linkedLoan != null) {
+      moneyLoanDao.upsert(
+        linkedLoan.copy(
+          reminderEnabled = false,
+          linkedTaskId = "",
+          updatedAtMillis = System.currentTimeMillis(),
+        )
+      )
+    }
     val settings = settingsPreferences.getCurrentSettings()
     if (settings.sheetWebAppUrl.isNotBlank() && task.isSynced) {
       taskDao.upsert(
@@ -279,13 +317,431 @@ class TaskRepository(
     }
   }
 
+  suspend fun saveMoneyLoan(
+    existingId: String? = null,
+    personName: String,
+    phoneNumber: String,
+    amountRupees: Double,
+    notes: String,
+    givenAtMillis: Long,
+    dueAtMillis: Long,
+    reminderEnabled: Boolean,
+  ): MoneyLoanSaveOutcome {
+    val cleanName = personName.trim()
+    val cleanPhone = MoneyLoanSmsHelper.sanitizePhone(phoneNumber)
+    val cleanNotes = notes.trim()
+    val now = System.currentTimeMillis()
+    val id = existingId ?: UUID.randomUUID().toString()
+    val existing = existingId?.let { moneyLoanDao.getLoanById(it) }
+    val isReturned = existing?.isReturned ?: false
+    val settings = settingsPreferences.getCurrentSettings()
+
+    var linkedTaskId = existing?.linkedTaskId.orEmpty()
+    var scheduleResult: ScheduleResult? = null
+
+    if (reminderEnabled && !isReturned) {
+      if (linkedTaskId.isBlank()) {
+        linkedTaskId = "money_task_$id"
+      }
+      val taskTitle =
+        MoneyLoanSmsHelper.buildReminderTaskTitle(
+          personName = cleanName,
+          amountRupees = amountRupees,
+          language = settings.language,
+        )
+      val taskNotes =
+        buildString {
+          if (cleanPhone.isNotBlank()) append(cleanPhone)
+          if (cleanPhone.isNotBlank() && cleanNotes.isNotBlank()) append(" • ")
+          if (cleanNotes.isNotBlank()) append(cleanNotes)
+        }
+      scheduleResult =
+        saveTask(
+          existingId = linkedTaskId,
+          title = taskTitle,
+          notes = taskNotes,
+          triggerAtMillis = dueAtMillis,
+          category = TaskCategory.MONEY,
+          isDailyRepeat = false,
+        )
+    } else if (linkedTaskId.isNotBlank()) {
+      val prevTask = taskDao.getTaskById(linkedTaskId)
+      if (prevTask != null) {
+        alarmScheduler.cancel(prevTask.id, prevTask.alarmRequestCode)
+        if (settings.sheetWebAppUrl.isNotBlank() && prevTask.isSynced) {
+          taskDao.upsert(prevTask.copy(pendingDelete = true, isSynced = false, updatedAtMillis = now))
+          enqueueImmediateSyncIfConfigured()
+        } else {
+          taskDao.hardDeleteById(prevTask.id)
+        }
+      }
+      linkedTaskId = ""
+    }
+
+    val entity =
+      MoneyLoanEntity(
+        id = id,
+        personName = cleanName,
+        phoneNumber = cleanPhone,
+        amountRupees = amountRupees,
+        notes = cleanNotes,
+        givenAtMillis = givenAtMillis,
+        dueAtMillis = dueAtMillis,
+        reminderEnabled = reminderEnabled,
+        linkedTaskId = linkedTaskId,
+        isReturned = isReturned,
+        returnedAtMillis = existing?.returnedAtMillis ?: 0L,
+        updatedAtMillis = now,
+      )
+    moneyLoanDao.upsert(entity)
+
+    if (existing == null) {
+      moneyLoanDao.upsertTransaction(
+        MoneyTransactionEntity(
+          id = "init_$id",
+          loanId = id,
+          type = MoneyTransactionType.GIVEN.name,
+          amountRupees = amountRupees,
+          note = cleanNotes,
+          timestampMillis = givenAtMillis,
+        )
+      )
+    } else {
+      val existingTxns = moneyLoanDao.getTransactionsForLoan(id)
+      if (existingTxns.isEmpty()) {
+        moneyLoanDao.upsertTransaction(
+          MoneyTransactionEntity(
+            id = "init_$id",
+            loanId = id,
+            type = MoneyTransactionType.GIVEN.name,
+            amountRupees = amountRupees,
+            note = cleanNotes,
+            timestampMillis = givenAtMillis,
+          )
+        )
+      } else if (existing.dueAtMillis != dueAtMillis && dueAtMillis > existing.dueAtMillis) {
+        moneyLoanDao.upsertTransaction(
+          MoneyTransactionEntity(
+            id = UUID.randomUUID().toString(),
+            loanId = id,
+            type = MoneyTransactionType.DUE_EXTENDED.name,
+            amountRupees = 0.0,
+            note = cleanNotes,
+            timestampMillis = now,
+            previousDueAtMillis = existing.dueAtMillis,
+            newDueAtMillis = dueAtMillis,
+          )
+        )
+      }
+    }
+    return MoneyLoanSaveOutcome(loan = entity, scheduleResult = scheduleResult)
+  }
+
+  suspend fun recordMoneyTransaction(
+    loanId: String,
+    type: MoneyTransactionType,
+    amountRupees: Double,
+    note: String,
+    timestampMillis: Long = System.currentTimeMillis(),
+  ): MoneyLoanSaveOutcome? {
+    val existing = moneyLoanDao.getLoanById(loanId) ?: return null
+    if (type == MoneyTransactionType.DUE_EXTENDED || amountRupees <= 0.0) return null
+
+    val cleanNote = note.trim()
+    val now = System.currentTimeMillis()
+    val existingTxns = moneyLoanDao.getTransactionsForLoan(loanId)
+    if (existingTxns.isEmpty()) {
+      moneyLoanDao.upsertTransaction(
+        MoneyTransactionEntity(
+          id = "init_${existing.id}",
+          loanId = existing.id,
+          type = MoneyTransactionType.GIVEN.name,
+          amountRupees = existing.amountRupees,
+          note = existing.notes,
+          timestampMillis = existing.givenAtMillis,
+        )
+      )
+    }
+
+    moneyLoanDao.upsertTransaction(
+      MoneyTransactionEntity(
+        id = UUID.randomUUID().toString(),
+        loanId = existing.id,
+        type = type.name,
+        amountRupees = amountRupees,
+        note = cleanNote,
+        timestampMillis = timestampMillis,
+      )
+    )
+
+    val allTxns = moneyLoanDao.getTransactionsForLoan(loanId)
+    val totalGiven =
+      allTxns.filter { it.transactionType == MoneyTransactionType.GIVEN }.sumOf { it.amountRupees }
+    val totalReceived =
+      allTxns.filter { it.transactionType == MoneyTransactionType.RECEIVED }.sumOf { it.amountRupees }
+    val remaining = (totalGiven - totalReceived).coerceAtLeast(0.0)
+    val nowSettled = remaining <= 0.005
+    val settings = settingsPreferences.getCurrentSettings()
+
+    var linkedTaskId = existing.linkedTaskId
+    var scheduleResult: ScheduleResult? = null
+
+    if (nowSettled) {
+      if (linkedTaskId.isNotBlank()) {
+        val linkedTask = taskDao.getTaskById(linkedTaskId)
+        if (linkedTask != null) {
+          val taskUpdated =
+            linkedTask.copy(
+              isCompleted = true,
+              isSkipped = false,
+              isSynced = false,
+              updatedAtMillis = now,
+            )
+          taskDao.upsert(taskUpdated)
+          alarmScheduler.cancel(taskUpdated.id, taskUpdated.alarmRequestCode)
+          enqueueImmediateSyncIfConfigured()
+        }
+      }
+    } else if (existing.reminderEnabled) {
+      if (linkedTaskId.isBlank()) {
+        linkedTaskId = "money_task_${existing.id}"
+      }
+      val taskTitle =
+        MoneyLoanSmsHelper.buildReminderTaskTitle(
+          personName = existing.personName,
+          amountRupees = remaining,
+          language = settings.language,
+        )
+      val taskNotes =
+        buildString {
+          if (existing.phoneNumber.isNotBlank()) append(existing.phoneNumber)
+          if (existing.phoneNumber.isNotBlank() && existing.notes.isNotBlank()) append(" • ")
+          if (existing.notes.isNotBlank()) append(existing.notes)
+        }
+      scheduleResult =
+        saveTask(
+          existingId = linkedTaskId,
+          title = taskTitle,
+          notes = taskNotes,
+          triggerAtMillis = existing.dueAtMillis,
+          category = TaskCategory.MONEY,
+          isDailyRepeat = false,
+        )
+    }
+
+    val updatedLoan =
+      existing.copy(
+        amountRupees = if (nowSettled) totalGiven.coerceAtLeast(existing.amountRupees) else remaining,
+        isReturned = nowSettled,
+        returnedAtMillis = if (nowSettled) timestampMillis else 0L,
+        linkedTaskId = linkedTaskId,
+        updatedAtMillis = now,
+      )
+    moneyLoanDao.upsert(updatedLoan)
+    return MoneyLoanSaveOutcome(loan = updatedLoan, scheduleResult = scheduleResult)
+  }
+
+  suspend fun extendMoneyLoanDueDate(
+    loanId: String,
+    newDueAtMillis: Long,
+    note: String = "",
+    enableReminder: Boolean = true,
+  ): MoneyLoanSaveOutcome? {
+    val existing = moneyLoanDao.getLoanById(loanId) ?: return null
+    val now = System.currentTimeMillis()
+    val cleanNote = note.trim()
+
+    if (moneyLoanDao.getTransactionsForLoan(loanId).isEmpty()) {
+      moneyLoanDao.upsertTransaction(
+        MoneyTransactionEntity(
+          id = "init_${existing.id}",
+          loanId = existing.id,
+          type = MoneyTransactionType.GIVEN.name,
+          amountRupees = existing.amountRupees,
+          note = existing.notes,
+          timestampMillis = existing.givenAtMillis,
+        )
+      )
+    }
+
+    moneyLoanDao.upsertTransaction(
+      MoneyTransactionEntity(
+        id = UUID.randomUUID().toString(),
+        loanId = existing.id,
+        type = MoneyTransactionType.DUE_EXTENDED.name,
+        amountRupees = 0.0,
+        note = cleanNote,
+        timestampMillis = now,
+        previousDueAtMillis = existing.dueAtMillis,
+        newDueAtMillis = newDueAtMillis,
+      )
+    )
+
+    val allTxns = moneyLoanDao.getTransactionsForLoan(loanId)
+    val totals = MoneyLoanSmsHelper.computeAccountTotals(existing.copy(isReturned = false), allTxns)
+    val activeAmount =
+      if (totals.pendingBalance > 0.005) totals.pendingBalance else existing.amountRupees
+
+    val shouldRemind = existing.reminderEnabled || enableReminder
+    val settings = settingsPreferences.getCurrentSettings()
+    var linkedTaskId = existing.linkedTaskId
+    var scheduleResult: ScheduleResult? = null
+
+    if (shouldRemind) {
+      if (linkedTaskId.isBlank()) {
+        linkedTaskId = "money_task_${existing.id}"
+      }
+      val taskTitle =
+        MoneyLoanSmsHelper.buildReminderTaskTitle(
+          personName = existing.personName,
+          amountRupees = activeAmount,
+          language = settings.language,
+        )
+      val taskNotes =
+        buildString {
+          if (existing.phoneNumber.isNotBlank()) append(existing.phoneNumber)
+          if (existing.phoneNumber.isNotBlank() && existing.notes.isNotBlank()) append(" • ")
+          if (existing.notes.isNotBlank()) append(existing.notes)
+        }
+      scheduleResult =
+        saveTask(
+          existingId = linkedTaskId,
+          title = taskTitle,
+          notes = taskNotes,
+          triggerAtMillis = newDueAtMillis,
+          category = TaskCategory.MONEY,
+          isDailyRepeat = false,
+        )
+    }
+
+    val updatedLoan =
+      existing.copy(
+        amountRupees = activeAmount,
+        dueAtMillis = newDueAtMillis,
+        reminderEnabled = shouldRemind,
+        linkedTaskId = linkedTaskId,
+        isReturned = false,
+        returnedAtMillis = 0L,
+        updatedAtMillis = now,
+      )
+    moneyLoanDao.upsert(updatedLoan)
+    return MoneyLoanSaveOutcome(loan = updatedLoan, scheduleResult = scheduleResult)
+  }
+
+  suspend fun toggleMoneyLoanReturned(loan: MoneyLoanEntity): MoneyLoanEntity {
+    val now = System.currentTimeMillis()
+    val markReturned = !loan.isReturned
+    val existingTxns = moneyLoanDao.getTransactionsForLoan(loan.id)
+    if (existingTxns.isEmpty()) {
+      moneyLoanDao.upsertTransaction(
+        MoneyTransactionEntity(
+          id = "init_${loan.id}",
+          loanId = loan.id,
+          type = MoneyTransactionType.GIVEN.name,
+          amountRupees = loan.amountRupees,
+          note = loan.notes,
+          timestampMillis = loan.givenAtMillis,
+        )
+      )
+    }
+
+    val refreshedTxns = moneyLoanDao.getTransactionsForLoan(loan.id)
+    val totalGiven =
+      refreshedTxns.filter { it.transactionType == MoneyTransactionType.GIVEN }.sumOf { it.amountRupees }
+    val totalReceived =
+      refreshedTxns.filter { it.transactionType == MoneyTransactionType.RECEIVED }.sumOf { it.amountRupees }
+    val currentRemaining = (totalGiven - totalReceived).coerceAtLeast(0.0)
+
+    var newAmountForLoan = loan.amountRupees
+    if (markReturned) {
+      if (currentRemaining > 0.005) {
+        moneyLoanDao.upsertTransaction(
+          MoneyTransactionEntity(
+            id = "settle_${loan.id}_$now",
+            loanId = loan.id,
+            type = MoneyTransactionType.RECEIVED.name,
+            amountRupees = currentRemaining,
+            note = "",
+            timestampMillis = now,
+          )
+        )
+      }
+      newAmountForLoan = totalGiven.coerceAtLeast(loan.amountRupees)
+    } else {
+      val lastReceived =
+        refreshedTxns.lastOrNull { it.transactionType == MoneyTransactionType.RECEIVED }
+      if (lastReceived != null) {
+        moneyLoanDao.deleteTransactionById(lastReceived.id)
+        val afterDeleteReceived = totalReceived - lastReceived.amountRupees
+        newAmountForLoan = (totalGiven - afterDeleteReceived).coerceAtLeast(0.0)
+      } else {
+        newAmountForLoan = totalGiven.coerceAtLeast(loan.amountRupees)
+      }
+    }
+
+    val updated =
+      loan.copy(
+        amountRupees = newAmountForLoan,
+        isReturned = markReturned,
+        returnedAtMillis = if (markReturned) now else 0L,
+        updatedAtMillis = now,
+      )
+    moneyLoanDao.upsert(updated)
+    if (updated.linkedTaskId.isNotBlank()) {
+      val linkedTask = taskDao.getTaskById(updated.linkedTaskId)
+      if (linkedTask != null) {
+        val taskUpdated =
+          linkedTask.copy(
+            title =
+              MoneyLoanSmsHelper.buildReminderTaskTitle(
+                personName = updated.personName,
+                amountRupees = updated.amountRupees,
+                language = settingsPreferences.getCurrentSettings().language,
+              ),
+            isCompleted = markReturned,
+            isSkipped = false,
+            isSynced = false,
+            updatedAtMillis = now,
+          )
+        taskDao.upsert(taskUpdated)
+        if (markReturned) {
+          alarmScheduler.cancel(taskUpdated.id, taskUpdated.alarmRequestCode)
+        } else if (updated.reminderEnabled) {
+          alarmScheduler.schedule(taskUpdated)
+        }
+        enqueueImmediateSyncIfConfigured()
+      }
+    }
+    return updated
+  }
+
+  suspend fun deleteMoneyLoan(loan: MoneyLoanEntity) {
+    if (loan.linkedTaskId.isNotBlank()) {
+      val linkedTask = taskDao.getTaskById(loan.linkedTaskId)
+      if (linkedTask != null) {
+        alarmScheduler.cancel(linkedTask.id, linkedTask.alarmRequestCode)
+        val settings = settingsPreferences.getCurrentSettings()
+        if (settings.sheetWebAppUrl.isNotBlank() && linkedTask.isSynced) {
+          taskDao.upsert(
+            linkedTask.copy(
+              pendingDelete = true,
+              isSynced = false,
+              updatedAtMillis = System.currentTimeMillis(),
+            )
+          )
+          enqueueImmediateSyncIfConfigured()
+        } else {
+          taskDao.hardDeleteById(linkedTask.id)
+        }
+      }
+    }
+    moneyLoanDao.deleteTransactionsForLoan(loan.id)
+    moneyLoanDao.deleteById(loan.id)
+  }
+
   suspend fun rescheduleAllUpcoming(): Int {
     val upcoming = taskDao.getUpcomingAlarms(System.currentTimeMillis())
     return alarmScheduler.rescheduleAll(upcoming)
-  }
-
-  suspend fun saveUserName(name: String) {
-    settingsPreferences.saveUserName(name)
   }
 
   suspend fun saveUserProfile(
@@ -364,6 +820,22 @@ class TaskRepository(
 
   suspend fun setSelectedRashiIndex(index: Int) {
     settingsPreferences.setSelectedRashiIndex(index)
+  }
+
+  suspend fun saveHomePreferences(
+    preferredCategories: Set<TaskCategory>,
+    showSuvicharCard: Boolean,
+    showSummaryMetrics: Boolean,
+    showPanchangCard: Boolean,
+    showRashifalCard: Boolean,
+  ) {
+    settingsPreferences.saveHomePreferences(
+      preferredCategories = preferredCategories,
+      showSuvicharCard = showSuvicharCard,
+      showSummaryMetrics = showSummaryMetrics,
+      showPanchangCard = showPanchangCard,
+      showRashifalCard = showRashifalCard,
+    )
   }
 
   suspend fun ensureMorningPanchangScheduled() {

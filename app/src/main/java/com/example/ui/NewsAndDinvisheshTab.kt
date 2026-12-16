@@ -120,6 +120,12 @@ fun NewsAndDinvisheshTab(
 ) {
   var onThisDayFilter by rememberSaveable { mutableStateOf(OnThisDayFilter.ALL) }
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val heroBrush =
+    remember(isDark) {
+      Brush.linearGradient(
+        if (isDark) listOf(HeroStartDark, HeroMidDark) else listOf(HeroStartLight, HeroMidLight)
+      )
+    }
   val feed = newsUiState.onThisDayFeed
   val visibleOnThisDayItems =
     remember(feed, onThisDayFilter) {
@@ -192,12 +198,7 @@ fun NewsAndDinvisheshTab(
             modifier =
               Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(
-                  Brush.linearGradient(
-                    if (isDark) listOf(HeroStartDark, HeroMidDark)
-                    else listOf(HeroStartLight, HeroMidLight)
-                  )
-                ),
+                .background(heroBrush),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -364,7 +365,6 @@ fun NewsAndDinvisheshTab(
           )
         }
 
-        val feed = newsUiState.onThisDayFeed
         item(key = "onthisday_filter_chips") {
           OnThisDayFilterRow(
             selected = onThisDayFilter,
@@ -434,159 +434,6 @@ fun NewsAndDinvisheshTab(
                 )
               }
             }
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-fun TodayNewsAndHistoryPreviewCard(
-  newsUiState: NewsUiState,
-  strings: UiStrings,
-  currentTimeMillis: Long = System.currentTimeMillis(),
-  onOpenDailyNews: () -> Unit,
-  onOpenBirthsDeaths: () -> Unit,
-) {
-  val latestHeadlines = newsUiState.articles.take(2)
-  val feed = newsUiState.onThisDayFeed
-  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-    shadowElevation = 2.dp,
-    modifier =
-      Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(20.dp))
-        .clickable(onClick = onOpenDailyNews)
-        .testTag("today_news_preview_card"),
-  ) {
-    Column(
-      modifier =
-        Modifier.fillMaxWidth()
-          .background(
-            Brush.horizontalGradient(
-              listOf(
-                RubyPrimary.copy(alpha = if (isDark) 0.16f else 0.06f),
-                AmberAccent.copy(alpha = if (isDark) 0.12f else 0.05f),
-              )
-            )
-          )
-          .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          modifier = Modifier.weight(1f),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Newspaper,
-            contentDescription = strings.todayNewsCardTitle,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-          )
-          Text(
-            text = strings.todayNewsCardTitle,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-        Surface(
-          shape = RoundedCornerShape(999.dp),
-          color = MaterialTheme.colorScheme.primaryContainer,
-          modifier =
-            Modifier.clip(RoundedCornerShape(999.dp))
-              .clickable(onClick = onOpenDailyNews)
-              .minimumInteractiveComponentSize()
-              .testTag("today_open_news_cta"),
-        ) {
-          Text(
-            text = strings.todayNewsCardCta,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          )
-        }
-      }
-
-      latestHeadlines.forEach { headline ->
-        val relTime =
-          if (headline.publishedAtMillis > 0L) {
-            DateUtils.getRelativeTimeSpanString(
-              headline.publishedAtMillis,
-              currentTimeMillis,
-              DateUtils.MINUTE_IN_MILLIS,
-            ).toString()
-          } else {
-            ""
-          }
-        val suffix =
-          if (relTime.isNotBlank()) "${headline.source} • $relTime" else headline.source
-        Text(
-          text = "• ${headline.title} ($suffix)",
-          style = MaterialTheme.typography.bodySmall,
-          fontWeight = FontWeight.Medium,
-          color = MaterialTheme.colorScheme.onSurface,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-
-      if (feed != null) {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-          modifier =
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .clickable(onClick = onOpenBirthsDeaths)
-              .minimumInteractiveComponentSize()
-              .testTag("today_open_births_deaths_chip"),
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              modifier = Modifier.weight(1f),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Cake,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(16.dp),
-              )
-              Text(
-                text = strings.todayNewsBirthsDeathsSummary(feed.births.size, feed.deaths.size),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            Icon(
-              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.onTertiaryContainer,
-              modifier = Modifier.size(18.dp),
-            )
           }
         }
       }
@@ -877,19 +724,13 @@ private fun OnThisDayDateHeaderCard(
 ) {
   val dateLabel =
     remember(month, day, language) {
-      val locale =
-        when (language) {
-          AppLanguage.MARATHI -> Locale("mr", "IN")
-          AppLanguage.HINDI -> Locale("hi", "IN")
-          AppLanguage.ENGLISH -> Locale.ENGLISH
-        }
       val cal =
         Calendar.getInstance().apply {
           set(Calendar.YEAR, 2024)
           set(Calendar.MONTH, (month - 1).coerceIn(0, 11))
           set(Calendar.DAY_OF_MONTH, day.coerceIn(1, getActualMaximum(Calendar.DAY_OF_MONTH)))
         }
-      SimpleDateFormat("d MMMM", locale).format(Date(cal.timeInMillis))
+      SimpleDateFormat("d MMMM", language.toLocale()).format(Date(cal.timeInMillis))
     }
 
   Surface(

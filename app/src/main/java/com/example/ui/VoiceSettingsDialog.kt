@@ -48,16 +48,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.alarm.TtsVoiceOption
 import com.example.data.SyncSettings
 import com.example.data.VoiceGender
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
 
+private val VoiceHeaderBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+
 @Composable
 fun VoiceSettingsDialog(
   settings: SyncSettings,
-  installedVoices: List<TtsVoiceOption> = emptyList(),
   isSpeaking: Boolean = false,
   statusMessage: String? = null,
   onDismiss: () -> Unit,
@@ -92,7 +92,7 @@ fun VoiceSettingsDialog(
             modifier =
               Modifier.size(44.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))),
+                .background(VoiceHeaderBrush),
             contentAlignment = Alignment.Center,
           ) {
             Icon(

@@ -50,7 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -94,9 +94,11 @@ import com.example.panchang.RashiBhavishyaEngine
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 import androidx.compose.runtime.mutableIntStateOf
+
+private val OnboardingCoralBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+private val ProfileDialogIconBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,11 +118,13 @@ fun UserNameOnboardingScreen(
   var logoStyle by remember { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
 
   val heroBrush =
-    Brush.verticalGradient(
-      colors =
-        if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-        else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-    )
+    remember(isDark) {
+      Brush.verticalGradient(
+        colors =
+          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
+          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
+      )
+    }
 
   Box(
     modifier =
@@ -138,23 +142,23 @@ fun UserNameOnboardingScreen(
             brush = heroBrush,
             shape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp),
           )
-          .drawBehind {
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(PeachSpark.copy(alpha = 0.26f), Color.Transparent),
-                  center = Offset(size.width * 0.85f, size.height * 0.2f),
-                  radius = 120.dp.toPx(),
-                )
-            )
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(CoralAccentStart.copy(alpha = 0.22f), Color.Transparent),
-                  center = Offset(size.width * 0.12f, size.height * 0.85f),
-                  radius = 110.dp.toPx(),
-                )
-            )
+          .drawWithCache {
+            val topSpot =
+              Brush.radialGradient(
+                colors = listOf(PeachSpark.copy(alpha = 0.26f), Color.Transparent),
+                center = Offset(size.width * 0.85f, size.height * 0.2f),
+                radius = 120.dp.toPx(),
+              )
+            val bottomSpot =
+              Brush.radialGradient(
+                colors = listOf(CoralAccentStart.copy(alpha = 0.22f), Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * 0.85f),
+                radius = 110.dp.toPx(),
+              )
+            onDrawBehind {
+              drawCircle(brush = topSpot)
+              drawCircle(brush = bottomSpot)
+            }
           }
     )
 
@@ -224,9 +228,7 @@ fun UserNameOnboardingScreen(
             modifier =
               Modifier.size(72.dp)
                 .clip(CircleShape)
-                .background(
-                  Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-                ),
+                .background(OnboardingCoralBrush),
           ) {
             Icon(
               imageVector = Icons.Rounded.RecordVoiceOver,
@@ -418,6 +420,11 @@ fun UserNameOnboardingScreen(
           }
 
           val ctaEnabled = nameInput.isNotBlank()
+          val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+          val disabledCtaBrush =
+            remember(surfaceVariant) {
+              Brush.linearGradient(listOf(surfaceVariant, surfaceVariant))
+            }
           Surface(
             shape = RoundedCornerShape(18.dp),
             shadowElevation = if (ctaEnabled) 6.dp else 0.dp,
@@ -426,19 +433,7 @@ fun UserNameOnboardingScreen(
               Modifier.fillMaxWidth()
                 .height(54.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(
-                  brush =
-                    if (ctaEnabled) {
-                      Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-                    } else {
-                      Brush.linearGradient(
-                        listOf(
-                          MaterialTheme.colorScheme.surfaceVariant,
-                          MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                      )
-                    }
-                )
+                .background(brush = if (ctaEnabled) OnboardingCoralBrush else disabledCtaBrush)
                 .clickable(enabled = ctaEnabled) {
                   onSaveProfile(nameInput.trim(), birthDay, birthMonth, birthYear)
                 }
@@ -548,7 +543,7 @@ fun UserProfileDialog(
         modifier =
           Modifier.size(50.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))),
+            .background(ProfileDialogIconBrush),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
@@ -726,12 +721,6 @@ private fun BirthDateSelectorCard(
   val formattedDate =
     remember(birthDay, birthMonth, birthYear, language) {
       if (birthDay in 1..31 && birthMonth in 1..12) {
-        val locale =
-          when (language) {
-            AppLanguage.MARATHI -> Locale("mr", "IN")
-            AppLanguage.HINDI -> Locale("hi", "IN")
-            AppLanguage.ENGLISH -> Locale.ENGLISH
-          }
         val cal =
           Calendar.getInstance().apply {
             set(Calendar.YEAR, if (birthYear >= 1900) birthYear else 2000)
@@ -739,7 +728,7 @@ private fun BirthDateSelectorCard(
             set(Calendar.DAY_OF_MONTH, birthDay.coerceAtMost(getActualMaximum(Calendar.DAY_OF_MONTH)))
           }
         val pattern = if (birthYear >= 1900) "dd MMM yyyy" else "dd MMM"
-        SimpleDateFormat(pattern, locale).format(Date(cal.timeInMillis))
+        SimpleDateFormat(pattern, language.toLocale()).format(Date(cal.timeInMillis))
       } else {
         null
       }

@@ -59,6 +59,8 @@ import com.example.ui.theme.GoldGlow
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
 
+private val SheetSyncIconBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
+
 @Composable
 fun SheetSyncDialog(
   settings: SyncSettings,
@@ -99,7 +101,7 @@ fun SheetSyncDialog(
             modifier =
               Modifier.size(44.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))),
+                .background(SheetSyncIconBrush),
             contentAlignment = Alignment.Center,
           ) {
             Icon(

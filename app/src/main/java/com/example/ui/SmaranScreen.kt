@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
@@ -53,7 +54,6 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Today
@@ -108,6 +108,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.MoneyLoanEntity
+import com.example.data.MoneyTransactionEntity
+import com.example.data.MoneyTransactionType
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.panchang.DailyRashiBhavishya
@@ -122,6 +125,9 @@ import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
 import java.util.Calendar
 import kotlinx.coroutines.launch
+
+private val AvatarRingBrush = Brush.linearGradient(listOf(CoralAccentStart, GoldGlow))
+private val CoralPillBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
 
 private enum class DashboardTab {
   TODAY,
@@ -176,14 +182,37 @@ fun SmaranScreen(
   onStopSpeaking: () -> Unit = {},
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
   onEnsureOnlineContentLoaded: () -> Unit = {},
+  onAddMoneyLoan: () -> Unit = {},
+  onEditMoneyLoan: (MoneyLoanEntity) -> Unit = {},
+  onSendMoneySms: (MoneyLoanEntity) -> Unit = {},
+  onToggleMoneyReturned: (MoneyLoanEntity) -> Unit = {},
+  onDeleteMoneyLoan: (MoneyLoanEntity) -> Unit = {},
+  onListenMoneyLoan: (MoneyLoanEntity) -> Unit = {},
+  onCallMoneyPerson: (String) -> Unit = {},
+  onRecordMoneyTransaction: (
+    MoneyLoanEntity,
+    MoneyTransactionType,
+    Double,
+    String,
+    Long,
+    Boolean,
+  ) -> Unit = { _, _, _, _, _, _ -> },
+  onExtendMoneyLoan: (MoneyLoanEntity, Long, String, Boolean) -> Unit = { _, _, _, _ -> },
+  onSaveAllMoneyPdf: (List<MoneyLoanEntity>, Map<String, List<MoneyTransactionEntity>>) -> Unit = { _, _ -> },
+  onSendAllMoneyPdf: (List<MoneyLoanEntity>, Map<String, List<MoneyTransactionEntity>>) -> Unit = { _, _ -> },
+  onSavePersonMoneyPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit = { _, _ -> },
+  onSendPersonMoneyPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit = { _, _ -> },
+  onOpenHomePreferences: () -> Unit = {},
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val strings = AppStrings.forLanguage(uiState.syncSettings.language)
   var activeTab by rememberSaveable { mutableStateOf(DashboardTab.TODAY) }
+  var showMoneyLedger by rememberSaveable { mutableStateOf(false) }
   var newsSection by rememberSaveable { mutableStateOf(NewsSection.DAILY_NEWS) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf<TaskCategory?>(null) }
   var taskPendingDeletion by remember { mutableStateOf<TaskEntity?>(null) }
+  var extendingLoanFromToday by remember { mutableStateOf<MoneyLoanEntity?>(null) }
   var showLanguageDialog by remember { mutableStateOf(false) }
   var logoColorStyle by rememberSaveable { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
   val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -192,6 +221,7 @@ fun SmaranScreen(
   BackHandler {
     when {
       drawerState.isOpen -> drawerScope.launch { drawerState.close() }
+      showMoneyLedger -> showMoneyLedger = false
       activeTab != DashboardTab.TODAY -> activeTab = DashboardTab.TODAY
       else -> onRequestExitApp()
     }
@@ -210,6 +240,13 @@ fun SmaranScreen(
     }
   }
 
+  LaunchedEffect(uiState.syncSettings.preferredCategories) {
+    val current = selectedCategory
+    if (current != null && current !in uiState.syncSettings.preferredCategories) {
+      selectedCategory = null
+    }
+  }
+
   val isDarkScreen = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val bgColor = MaterialTheme.colorScheme.background
 
@@ -225,14 +262,6 @@ fun SmaranScreen(
         else -> strings.greetingEvening
       }
     }
-
-  val sampleVoiceTitle =
-    uiState.nextUpcomingTask?.title
-      ?: when (uiState.syncSettings.language) {
-        AppLanguage.MARATHI -> "औषध घेणे"
-        AppLanguage.HINDI -> "दवा लेना"
-        AppLanguage.ENGLISH -> "Take Dolo 500"
-      }
 
   ModalNavigationDrawer(
     drawerState = drawerState,
@@ -286,14 +315,10 @@ fun SmaranScreen(
           MoreTabContent(
             uiState = uiState,
             strings = strings,
-            isDarkScreen = isDarkScreen,
-            onSelectThemeMode = onSelectThemeMode,
-            onSelectLanguage = onSelectLanguage,
             onOpenVoiceSettings = {
               drawerScope.launch { drawerState.close() }
               onOpenVoiceSettings()
             },
-            onTestVoice = { onSpeakPreview(sampleVoiceTitle) },
             onEditUserName = {
               drawerScope.launch { drawerState.close() }
               onEditUserName()
@@ -301,10 +326,6 @@ fun SmaranScreen(
             onOpenSheetSettings = {
               drawerScope.launch { drawerState.close() }
               onOpenSheetSettings()
-            },
-            onOpenContact = {
-              drawerScope.launch { drawerState.close() }
-              onOpenContact()
             },
             onToggleMorningPanchang = onToggleMorningPanchang,
             onPickMorningPanchangTime = {
@@ -320,7 +341,14 @@ fun SmaranScreen(
               onListenPanchang(todayInfo)
             },
             onToggleInternetAutoSync = onToggleInternetAutoSync,
-            onListenSuvichar = onSpeakPreview,
+            onOpenMoneyLedger = {
+              drawerScope.launch { drawerState.close() }
+              showMoneyLedger = true
+            },
+            onOpenHomePreferences = {
+              drawerScope.launch { drawerState.close() }
+              onOpenHomePreferences()
+            },
           )
         }
       }
@@ -331,7 +359,7 @@ fun SmaranScreen(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-          if (activeTab != DashboardTab.TIMELINE) {
+          if (showMoneyLedger || activeTab != DashboardTab.TIMELINE) {
             TopAppBar(
               colors =
                 TopAppBarDefaults.topAppBarColors(
@@ -339,20 +367,43 @@ fun SmaranScreen(
                   titleContentColor = MaterialTheme.colorScheme.onBackground,
                 ),
               navigationIcon = {
-                IconButton(
-                  onClick = { drawerScope.launch { drawerState.open() } },
-                  modifier =
-                    Modifier.minimumInteractiveComponentSize().testTag("drawer_menu_button"),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.Menu,
-                    contentDescription = strings.navMore,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                  )
+                if (showMoneyLedger) {
+                  IconButton(
+                    onClick = { showMoneyLedger = false },
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize().testTag("money_ledger_back_btn"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                      contentDescription = strings.closeBtn,
+                      tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                  }
+                } else {
+                  IconButton(
+                    onClick = { drawerScope.launch { drawerState.open() } },
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize().testTag("drawer_menu_button"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Menu,
+                      contentDescription = strings.navMore,
+                      tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                  }
                 }
               },
               title = {
-                if (activeTab == DashboardTab.TODAY) {
+                if (showMoneyLedger) {
+                  Text(
+                    text = strings.moneySectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                } else if (activeTab == DashboardTab.TODAY) {
                   Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     val displayName = uiState.syncSettings.userName.ifBlank { strings.appTitle }
                     SwarVelBrandBadge(
@@ -451,7 +502,7 @@ fun SmaranScreen(
                     modifier =
                       Modifier.size(32.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(CoralAccentStart, GoldGlow)))
+                        .background(AvatarRingBrush)
                         .padding(1.8.dp)
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center,
@@ -489,9 +540,10 @@ fun SmaranScreen(
         },
       floatingActionButton = {
         if (
-          activeTab == DashboardTab.TODAY ||
-            activeTab == DashboardTab.CALENDAR ||
-            activeTab == DashboardTab.TIMELINE
+          !showMoneyLedger &&
+            (activeTab == DashboardTab.TODAY ||
+              activeTab == DashboardTab.CALENDAR ||
+              activeTab == DashboardTab.TIMELINE)
         ) {
           Column(
             horizontalAlignment = Alignment.End,
@@ -505,7 +557,7 @@ fun SmaranScreen(
               modifier =
                 Modifier.size(46.dp)
                   .clip(CircleShape)
-                  .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd)))
+                  .background(CoralPillBrush)
                   .clickable(onClick = onVoiceCreateClick)
                   .minimumInteractiveComponentSize()
                   .testTag("voice_add_fab"),
@@ -522,10 +574,12 @@ fun SmaranScreen(
 
             // Primary Extended "+ Create Reminder" FAB matching screenshot
             val fabBrush =
-              Brush.linearGradient(
-                if (isDarkScreen) listOf(HeroMidDark, HeroEndDark)
-                else listOf(HeroStartLight, HeroMidLight)
-              )
+              remember(isDarkScreen) {
+                Brush.linearGradient(
+                  if (isDarkScreen) listOf(HeroMidDark, HeroEndDark)
+                  else listOf(HeroStartLight, HeroMidLight)
+                )
+              }
             Surface(
               shape = RoundedCornerShape(16.dp),
               color = Color.Transparent,
@@ -576,7 +630,10 @@ fun SmaranScreen(
           SmaranFourTabBottomBar(
             activeTab = activeTab,
             strings = strings,
-            onSelectTab = { activeTab = it },
+            onSelectTab = { tab ->
+              showMoneyLedger = false
+              activeTab = tab
+            },
           )
         }
       },
@@ -586,7 +643,11 @@ fun SmaranScreen(
           modifier =
             Modifier.fillMaxWidth()
               .then(
-                if (activeTab == DashboardTab.TIMELINE) Modifier.statusBarsPadding() else Modifier
+                if (!showMoneyLedger && activeTab == DashboardTab.TIMELINE) {
+                  Modifier.statusBarsPadding()
+                } else {
+                  Modifier
+                }
               )
               .padding(horizontal = 16.dp, vertical = 4.dp),
           contentAlignment = Alignment.Center,
@@ -598,51 +659,71 @@ fun SmaranScreen(
           )
         }
 
-        AnimatedContent(
-          targetState = activeTab,
-          transitionSpec = {
-            (fadeIn(animationSpec = tween(220, easing = LinearOutSlowInEasing)) +
-                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = LinearOutSlowInEasing)))
-              .togetherWith(fadeOut(animationSpec = tween(160, easing = FastOutLinearInEasing)))
-          },
-          label = "FiveTabTransition",
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) { tab ->
-          when (tab) {
-            DashboardTab.TODAY -> {
-              TodayDashboardTab(
-                uiState = uiState,
-                newsUiState = newsUiState,
-                strings = strings,
-                searchQuery = searchQuery,
-                onSearchQueryChange = { searchQuery = it },
-                selectedCategory = selectedCategory,
-                onSelectCategory = { selectedCategory = it },
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                onRequestExactAlarmPermission = onRequestExactAlarmPermission,
-                onMarkDone = onToggleComplete,
-                onSnooze = onSnoozeTask,
-                onSkip = onSkipTask,
-                onEditTask = onEditTask,
-                onSpeakPreview = onSpeakPreview,
-                onListenPanchang = onListenPanchang,
-                onClickMorningPanchangTime = onPickMorningPanchangTime,
-                onAddFestivalReminder = onAddFestivalReminder,
-                onSelectRashi = onSelectRashi,
-                onListenRashi = onListenRashi,
-                onListenBirthdayWish = onListenBirthdayWish,
-                onOpenDailyNews = {
-                  newsSection = NewsSection.DAILY_NEWS
-                  activeTab = DashboardTab.NEWS
-                },
-                onOpenBirthsDeaths = {
-                  newsSection = NewsSection.ON_THIS_DAY
-                  activeTab = DashboardTab.NEWS
-                },
-                onRestoreTask = onRestoreTask,
-                onDeleteTask = { taskPendingDeletion = it },
-              )
-            }
+        if (showMoneyLedger) {
+          Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            MoneyLedgerContent(
+              loans = uiState.moneyLoans,
+              transactions = uiState.moneyTransactions,
+              nowMillis = uiState.currentTimeMillis,
+              language = uiState.syncSettings.language,
+              strings = strings,
+              onAddMoney = onAddMoneyLoan,
+              onEditMoney = onEditMoneyLoan,
+              onCallPerson = onCallMoneyPerson,
+              onSendSms = onSendMoneySms,
+              onToggleReturned = onToggleMoneyReturned,
+              onDeleteMoney = onDeleteMoneyLoan,
+              onListenMoney = onListenMoneyLoan,
+              onRecordTransaction = onRecordMoneyTransaction,
+              onExtendDueDate = onExtendMoneyLoan,
+              onSaveAllPdf = onSaveAllMoneyPdf,
+              onSendAllPdf = onSendAllMoneyPdf,
+              onSavePersonPdf = onSavePersonMoneyPdf,
+              onSendPersonPdf = onSendPersonMoneyPdf,
+            )
+          }
+        } else {
+          AnimatedContent(
+            targetState = activeTab,
+            transitionSpec = {
+              (fadeIn(animationSpec = tween(220, easing = LinearOutSlowInEasing)) +
+                  scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = LinearOutSlowInEasing)))
+                .togetherWith(fadeOut(animationSpec = tween(160, easing = FastOutLinearInEasing)))
+            },
+            label = "FiveTabTransition",
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+          ) { tab ->
+            when (tab) {
+              DashboardTab.TODAY -> {
+                TodayDashboardTab(
+                  uiState = uiState,
+                  strings = strings,
+                  searchQuery = searchQuery,
+                  onSearchQueryChange = { searchQuery = it },
+                  selectedCategory = selectedCategory,
+                  onSelectCategory = { selectedCategory = it },
+                  onRequestNotificationPermission = onRequestNotificationPermission,
+                  onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                  onMarkDone = onToggleComplete,
+                  onSnooze = onSnoozeTask,
+                  onSkip = onSkipTask,
+                  onEditTask = onEditTask,
+                  onSpeakPreview = onSpeakPreview,
+                  onListenPanchang = onListenPanchang,
+                  onAddFestivalReminder = onAddFestivalReminder,
+                  onSelectRashi = onSelectRashi,
+                  onListenRashi = onListenRashi,
+                  onListenBirthdayWish = onListenBirthdayWish,
+                  onRestoreTask = onRestoreTask,
+                  onDeleteTask = { taskPendingDeletion = it },
+                  onOpenMoneyLedger = { showMoneyLedger = true },
+                  onAddMoneyLoan = onAddMoneyLoan,
+                  onSendMoneySms = onSendMoneySms,
+                  onToggleMoneyReturned = onToggleMoneyReturned,
+                  onExtendMoneyLoan = { extendingLoanFromToday = it },
+                  onOpenHomePreferences = onOpenHomePreferences,
+                )
+              }
 
             DashboardTab.NEWS -> {
               NewsAndDinvisheshTab(
@@ -688,11 +769,7 @@ fun SmaranScreen(
                 onEditTask = onEditTask,
                 onSpeakPreview = onSpeakPreview,
                 onListenPanchang = onListenPanchang,
-                onClickMorningPanchangTime = onPickMorningPanchangTime,
                 onAddFestivalReminder = onAddFestivalReminder,
-                onSelectRashi = onSelectRashi,
-                onListenRashi = onListenRashi,
-                onOpenSheetSettings = onOpenSheetSettings,
                 onDeleteTask = { taskPendingDeletion = it },
               )
             }
@@ -708,6 +785,7 @@ fun SmaranScreen(
               )
             }
           }
+        }
         }
       }
     }
@@ -753,6 +831,19 @@ fun SmaranScreen(
     )
   }
 
+  extendingLoanFromToday?.let { loan ->
+    ExtendDueDateDialog(
+      loan = loan,
+      language = uiState.syncSettings.language,
+      strings = strings,
+      onDismiss = { extendingLoanFromToday = null },
+      onConfirmExtend = { newDue, note, sendSms ->
+        onExtendMoneyLoan(loan, newDue, note, sendSms)
+        extendingLoanFromToday = null
+      },
+    )
+  }
+
   if (showLanguageDialog) {
     LanguagePickerDialog(
       currentLanguage = uiState.syncSettings.language,
@@ -788,7 +879,7 @@ private fun VoicePlaybackControlBar(
         modifier =
           Modifier.size(38.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))),
+            .background(CoralPillBrush),
         contentAlignment = Alignment.Center,
       ) {
         Icon(

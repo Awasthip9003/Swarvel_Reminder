@@ -52,7 +52,8 @@ import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroStartDark
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
+
+private val SuvicharBadgeBrush = Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))
 
 data class SuvicharData(
   val quote: String,
@@ -299,32 +300,29 @@ fun DailySuvicharCard(
 
   val formattedDate =
     remember(dateMillis, language) {
-      val locale =
-        when (language) {
-          AppLanguage.MARATHI -> Locale("mr", "IN")
-          AppLanguage.HINDI -> Locale("hi", "IN")
-          AppLanguage.ENGLISH -> Locale.ENGLISH
-        }
-      SimpleDateFormat("d MMMM yyyy", locale).format(Date(dateMillis))
+      SimpleDateFormat("d MMMM yyyy", language.toLocale()).format(Date(dateMillis))
     }
 
+  val surfaceColor = MaterialTheme.colorScheme.surface
   val cardBackgroundBrush =
-    Brush.verticalGradient(
-      colors =
-        if (isDark) {
-          listOf(
-            HeroStartDark.copy(alpha = 0.55f),
-            HeroMidDark.copy(alpha = 0.35f),
-            MaterialTheme.colorScheme.surface,
-          )
-        } else {
-          listOf(
-            Color(0xFFFFFDF8),
-            Color(0xFFFFF5EB),
-            MaterialTheme.colorScheme.surface,
-          )
-        }
-    )
+    remember(isDark, surfaceColor) {
+      Brush.verticalGradient(
+        colors =
+          if (isDark) {
+            listOf(
+              HeroStartDark.copy(alpha = 0.55f),
+              HeroMidDark.copy(alpha = 0.35f),
+              surfaceColor,
+            )
+          } else {
+            listOf(
+              Color(0xFFFFFDF8),
+              Color(0xFFFFF5EB),
+              surfaceColor,
+            )
+          }
+      )
+    }
 
   Surface(
     shape = RoundedCornerShape(22.dp),
@@ -352,7 +350,7 @@ fun DailySuvicharCard(
             modifier =
               Modifier.size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))),
+                .background(SuvicharBadgeBrush),
             contentAlignment = Alignment.Center,
           ) {
             Icon(

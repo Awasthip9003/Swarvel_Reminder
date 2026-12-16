@@ -13,9 +13,6 @@ interface TaskDao {
   )
   fun observeActiveTasks(): Flow<List<TaskEntity>>
 
-  @Query("SELECT * FROM tasks WHERE pendingDelete = 0")
-  suspend fun getAllActiveTasks(): List<TaskEntity>
-
   @Query("SELECT * FROM tasks WHERE isSynced = 0 OR pendingDelete = 1")
   suspend fun getPendingSyncTasks(): List<TaskEntity>
 

@@ -71,9 +71,18 @@ import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.RubyPrimary
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+private val FocusPillBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+private val TodayBarBrush = Brush.verticalGradient(listOf(CoralAccentStart, CoralAccentEnd))
+private val ActiveBarBrush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.92f)))
+private val EmptyBarBrush =
+  Brush.verticalGradient(
+    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.18f))
+  )
+private val RingSweepBrush =
+  Brush.sweepGradient(listOf(CoralAccentStart, CoralAccentEnd, CoralAccentStart))
 
 @Composable
 fun ProgressDashboardTab(
@@ -87,8 +96,14 @@ fun ProgressDashboardTab(
   var weekOffset by remember { mutableIntStateOf(0) }
 
   val tasks = uiState.tasks
-  val completedCount = tasks.count { it.isCompleted }
-  val upcomingCount = tasks.count { !it.isCompleted }
+  val (completedCount, upcomingCount) =
+    remember(tasks) {
+      var done = 0
+      for (t in tasks) {
+        if (t.isCompleted) done++
+      }
+      done to (tasks.size - done)
+    }
   val completionRatio =
     if (tasks.isEmpty()) 0f else (completedCount.toFloat() / tasks.size.toFloat()).coerceIn(0f, 1f)
   val animatedRatio by
@@ -100,11 +115,13 @@ fun ProgressDashboardTab(
   val percentText = "${(completionRatio * 100f).roundToInt()}%"
 
   val heroBrush =
-    Brush.verticalGradient(
-      colors =
-        if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-        else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-    )
+    remember(isDark) {
+      Brush.verticalGradient(
+        colors =
+          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
+          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
+      )
+    }
 
   val weeklyBars =
     remember(tasks, weekOffset, uiState.syncSettings.language) {
@@ -206,7 +223,7 @@ fun ProgressDashboardTab(
           shadowElevation = 6.dp,
           modifier =
             Modifier.clip(RoundedCornerShape(999.dp))
-              .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))),
+              .background(FocusPillBrush),
         ) {
           Text(
             text = strings.reminderFocusPill,
@@ -309,19 +326,9 @@ fun ProgressDashboardTab(
                           .background(
                             brush =
                               when {
-                                bar.isToday ->
-                                  Brush.verticalGradient(listOf(CoralAccentStart, CoralAccentEnd))
-                                bar.count > 0 ->
-                                  Brush.verticalGradient(
-                                    listOf(Color.White, Color.White.copy(alpha = 0.92f))
-                                  )
-                                else ->
-                                  Brush.verticalGradient(
-                                    listOf(
-                                      Color.White.copy(alpha = 0.24f),
-                                      Color.White.copy(alpha = 0.18f),
-                                    )
-                                  )
+                                bar.isToday -> TodayBarBrush
+                                bar.count > 0 -> ActiveBarBrush
+                                else -> EmptyBarBrush
                               }
                           )
                     )
@@ -387,10 +394,7 @@ private fun ConcentricProgressRing(
           )
 
           drawArc(
-            brush =
-              Brush.sweepGradient(
-                listOf(CoralAccentStart, CoralAccentEnd, CoralAccentStart)
-              ),
+            brush = RingSweepBrush,
             startAngle = -90f,
             sweepAngle = (360f * progress).coerceAtLeast(if (progress > 0f) 10f else 0f),
             useCenter = false,
@@ -455,7 +459,7 @@ private fun FocusModeTile(
           .clip(RoundedCornerShape(18.dp))
           .then(
             if (highlighted) {
-              Modifier.background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd)))
+              Modifier.background(FocusPillBrush)
             } else {
               Modifier
             }
@@ -496,46 +500,52 @@ private fun computeWeeklyBarData(
   weekOffset: Int,
   language: AppLanguage,
 ): List<WeeklyBarItem> {
-  val locale =
-    when (language) {
-      AppLanguage.MARATHI -> Locale("mr", "IN")
-      AppLanguage.HINDI -> Locale("hi", "IN")
-      AppLanguage.ENGLISH -> Locale.ENGLISH
-    }
-  val dayFormatter = SimpleDateFormat("EEE", locale)
+  val dayFormatter = SimpleDateFormat("EEE", language.toLocale())
 
-  val todayCal =
+  val cal =
     Calendar.getInstance().apply {
       set(Calendar.HOUR_OF_DAY, 0)
       set(Calendar.MINUTE, 0)
       set(Calendar.SECOND, 0)
       set(Calendar.MILLISECOND, 0)
     }
-  val todayYear = todayCal.get(Calendar.YEAR)
-  val todayDayOfYear = todayCal.get(Calendar.DAY_OF_YEAR)
+  val todayStartMillis = cal.timeInMillis
 
-  val weekStart =
-    (todayCal.clone() as Calendar).apply {
-      add(Calendar.WEEK_OF_YEAR, weekOffset)
-      val dow = get(Calendar.DAY_OF_WEEK)
-      val daysFromMonday = (dow - Calendar.MONDAY + 7) % 7
-      add(Calendar.DAY_OF_MONTH, -daysFromMonday)
-    }
+  cal.add(Calendar.WEEK_OF_YEAR, weekOffset)
+  val daysFromMonday = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+  cal.add(Calendar.DAY_OF_MONTH, -daysFromMonday)
 
-  return (0 until 7).map { offset ->
-    val dayCal = (weekStart.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, offset) }
-    val year = dayCal.get(Calendar.YEAR)
-    val dayOfYear = dayCal.get(Calendar.DAY_OF_YEAR)
-    val count =
-      tasks.count { task ->
-        val tCal = Calendar.getInstance().apply { timeInMillis = task.triggerAtMillis }
-        tCal.get(Calendar.YEAR) == year && tCal.get(Calendar.DAY_OF_YEAR) == dayOfYear
+  val dayStarts = LongArray(8)
+  val dayLabels = Array(7) { "" }
+  val isTodayFlags = BooleanArray(7)
+  for (i in 0 until 7) {
+    val startMs = cal.timeInMillis
+    dayStarts[i] = startMs
+    dayLabels[i] = dayFormatter.format(cal.time).take(3)
+    isTodayFlags[i] = startMs == todayStartMillis
+    cal.add(Calendar.DAY_OF_MONTH, 1)
+  }
+  dayStarts[7] = cal.timeInMillis
+
+  val counts = IntArray(7)
+  val weekEndMillis = dayStarts[7]
+  val weekStartMillis = dayStarts[0]
+  for (task in tasks) {
+    val trigger = task.triggerAtMillis
+    if (trigger < weekStartMillis || trigger >= weekEndMillis) continue
+    for (i in 0 until 7) {
+      if (trigger >= dayStarts[i] && trigger < dayStarts[i + 1]) {
+        counts[i]++
+        break
       }
-    val isToday = year == todayYear && dayOfYear == todayDayOfYear
+    }
+  }
+
+  return List(7) { i ->
     WeeklyBarItem(
-      dayLabel = dayFormatter.format(dayCal.time).take(3),
-      count = count,
-      isToday = isToday,
+      dayLabel = dayLabels[i],
+      count = counts[i],
+      isToday = isTodayFlags[i],
     )
   }
 }

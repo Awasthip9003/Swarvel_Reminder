@@ -64,7 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -104,6 +104,22 @@ private const val DEV_GITHUB_URL = "https://github.com/Awasthip9003"
 private const val DEV_INSTAGRAM_HANDLE = "Awasthip1567"
 private const val DEV_INSTAGRAM_URL = "https://www.instagram.com/Awasthip1567"
 
+private val DevAvatarRingBrush =
+  Brush.sweepGradient(
+    colors =
+      listOf(
+        CoralAccentStart,
+        GoldGlow,
+        PeachSpark,
+        RubyPrimary,
+        AmberAccent,
+        CoralAccentEnd,
+        CoralAccentStart,
+      )
+  )
+private val DevVerifiedBadgeBrush = Brush.linearGradient(listOf(AmberAccent, RubyPrimary))
+private val DevSectionAccentBrush = Brush.verticalGradient(listOf(CoralAccentStart, RubyPrimary))
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeveloperContactScreen(
@@ -123,35 +139,13 @@ fun DeveloperContactScreen(
   LaunchedEffect(Unit) { cardVisible = true }
 
   val heroBrush =
-    Brush.linearGradient(
-      colors =
-        if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-        else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-    )
-
-  val coverBannerBrush =
-    Brush.linearGradient(
-      colors =
-        if (isDark) {
-          listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-        } else {
-          listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-        }
-    )
-
-  val avatarRingBrush =
-    Brush.sweepGradient(
-      colors =
-        listOf(
-          CoralAccentStart,
-          GoldGlow,
-          PeachSpark,
-          RubyPrimary,
-          AmberAccent,
-          CoralAccentEnd,
-          CoralAccentStart,
-        )
-    )
+    remember(isDark) {
+      Brush.linearGradient(
+        colors =
+          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
+          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
+      )
+    }
 
   fun copyAndNotify(value: String) {
     clipboardManager.setText(AnnotatedString(value))
@@ -185,23 +179,23 @@ fun DeveloperContactScreen(
     modifier =
       Modifier.fillMaxSize()
         .background(MaterialTheme.colorScheme.background)
-        .drawBehind {
-          drawCircle(
-            brush =
-              Brush.radialGradient(
-                colors = listOf(bgTopGlow, Color.Transparent),
-                center = Offset(size.width * 0.85f, size.height * 0.42f),
-                radius = 220.dp.toPx(),
-              )
-          )
-          drawCircle(
-            brush =
-              Brush.radialGradient(
-                colors = listOf(bgBottomGlow, Color.Transparent),
-                center = Offset(size.width * 0.12f, size.height * 0.88f),
-                radius = 200.dp.toPx(),
-              )
-          )
+        .drawWithCache {
+          val topGlowBrush =
+            Brush.radialGradient(
+              colors = listOf(bgTopGlow, Color.Transparent),
+              center = Offset(size.width * 0.85f, size.height * 0.42f),
+              radius = 220.dp.toPx(),
+            )
+          val bottomGlowBrush =
+            Brush.radialGradient(
+              colors = listOf(bgBottomGlow, Color.Transparent),
+              center = Offset(size.width * 0.12f, size.height * 0.88f),
+              radius = 200.dp.toPx(),
+            )
+          onDrawBehind {
+            drawCircle(brush = topGlowBrush)
+            drawCircle(brush = bottomGlowBrush)
+          }
         }
   ) {
     // Top Aurora backdrop banner
@@ -213,23 +207,23 @@ fun DeveloperContactScreen(
             brush = heroBrush,
             shape = RoundedCornerShape(bottomStart = 42.dp, bottomEnd = 42.dp),
           )
-          .drawBehind {
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(GoldGlow.copy(alpha = 0.28f), Color.Transparent),
-                  center = Offset(size.width * 0.88f, size.height * 0.20f),
-                  radius = 136.dp.toPx(),
-                )
-            )
-            drawCircle(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(CoralAccentStart.copy(alpha = 0.26f), Color.Transparent),
-                  center = Offset(size.width * 0.10f, size.height * 0.82f),
-                  radius = 118.dp.toPx(),
-                )
-            )
+          .drawWithCache {
+            val goldSpot =
+              Brush.radialGradient(
+                colors = listOf(GoldGlow.copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(size.width * 0.88f, size.height * 0.20f),
+                radius = 136.dp.toPx(),
+              )
+            val coralSpot =
+              Brush.radialGradient(
+                colors = listOf(CoralAccentStart.copy(alpha = 0.26f), Color.Transparent),
+                center = Offset(size.width * 0.10f, size.height * 0.82f),
+                radius = 118.dp.toPx(),
+              )
+            onDrawBehind {
+              drawCircle(brush = goldSpot)
+              drawCircle(brush = coralSpot)
+            }
           }
     )
 
@@ -311,24 +305,24 @@ fun DeveloperContactScreen(
                     modifier =
                       Modifier.fillMaxWidth()
                         .height(106.dp)
-                        .background(coverBannerBrush)
-                        .drawBehind {
-                          drawCircle(
-                            brush =
-                              Brush.radialGradient(
-                                colors = listOf(GoldGlow.copy(alpha = 0.30f), Color.Transparent),
-                                center = Offset(size.width * 0.16f, size.height * 0.25f),
-                                radius = 92.dp.toPx(),
-                              )
-                          )
-                          drawCircle(
-                            brush =
-                              Brush.radialGradient(
-                                colors = listOf(PeachSpark.copy(alpha = 0.26f), Color.Transparent),
-                                center = Offset(size.width * 0.86f, size.height * 0.35f),
-                                radius = 96.dp.toPx(),
-                              )
-                          )
+                        .background(heroBrush)
+                        .drawWithCache {
+                          val leftSpot =
+                            Brush.radialGradient(
+                              colors = listOf(GoldGlow.copy(alpha = 0.30f), Color.Transparent),
+                              center = Offset(size.width * 0.16f, size.height * 0.25f),
+                              radius = 92.dp.toPx(),
+                            )
+                          val rightSpot =
+                            Brush.radialGradient(
+                              colors = listOf(PeachSpark.copy(alpha = 0.26f), Color.Transparent),
+                              center = Offset(size.width * 0.86f, size.height * 0.35f),
+                              radius = 96.dp.toPx(),
+                            )
+                          onDrawBehind {
+                            drawCircle(brush = leftSpot)
+                            drawCircle(brush = rightSpot)
+                          }
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                   ) {
@@ -384,7 +378,7 @@ fun DeveloperContactScreen(
                         Modifier.fillMaxSize()
                           .shadow(elevation = 14.dp, shape = CircleShape)
                           .clip(CircleShape)
-                          .background(avatarRingBrush)
+                          .background(DevAvatarRingBrush)
                           .padding(3.5.dp)
                           .clip(CircleShape)
                           .background(MaterialTheme.colorScheme.surface)
@@ -415,11 +409,7 @@ fun DeveloperContactScreen(
                           Modifier.fillMaxSize()
                             .padding(2.dp)
                             .clip(CircleShape)
-                            .background(
-                              Brush.linearGradient(
-                                listOf(AmberAccent, RubyPrimary)
-                              )
-                            ),
+                            .background(DevVerifiedBadgeBrush),
                         contentAlignment = Alignment.Center,
                       ) {
                         Icon(
@@ -525,7 +515,7 @@ fun DeveloperContactScreen(
                 Modifier.width(4.dp)
                   .height(18.dp)
                   .clip(RoundedCornerShape(999.dp))
-                  .background(Brush.verticalGradient(listOf(CoralAccentStart, RubyPrimary)))
+                  .background(DevSectionAccentBrush)
             )
             Text(
               text = strings.contactSectionTitle,
@@ -643,6 +633,18 @@ private fun ContactChannelCard(
   val cardContainer =
     if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh
     else MaterialTheme.colorScheme.surface
+  val rowBgBrush =
+    remember(isDark, accentColor) {
+      Brush.horizontalGradient(
+        colors =
+          listOf(
+            accentColor.copy(alpha = if (isDark) 0.10f else 0.06f),
+            Color.Transparent,
+          )
+      )
+    }
+  val verticalBadgeBrush = remember(badgeColors) { Brush.verticalGradient(badgeColors) }
+  val iconBadgeBrush = remember(badgeColors) { Brush.linearGradient(badgeColors) }
 
   Surface(
     shape = RoundedCornerShape(22.dp),
@@ -659,15 +661,7 @@ private fun ContactChannelCard(
     Row(
       modifier =
         Modifier.fillMaxWidth()
-          .background(
-            Brush.horizontalGradient(
-              colors =
-                listOf(
-                  accentColor.copy(alpha = if (isDark) 0.10f else 0.06f),
-                  Color.Transparent,
-                )
-            )
-          )
+          .background(rowBgBrush)
           .padding(PaddingValues(start = 12.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -677,7 +671,7 @@ private fun ContactChannelCard(
           Modifier.width(4.dp)
             .height(34.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(Brush.verticalGradient(badgeColors))
+            .background(verticalBadgeBrush)
       )
 
       Box(
@@ -685,7 +679,7 @@ private fun ContactChannelCard(
         modifier =
           Modifier.size(46.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(badgeColors)),
+            .background(iconBadgeBrush),
       ) {
         Icon(
           imageVector = icon,

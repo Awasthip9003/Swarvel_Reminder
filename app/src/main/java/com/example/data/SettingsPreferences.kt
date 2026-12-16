@@ -8,16 +8,26 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "smaran_prefs")
+private val LOCALE_MR_IN = Locale.forLanguageTag("mr-IN")
+private val LOCALE_HI_IN = Locale.forLanguageTag("hi-IN")
 
 enum class AppLanguage(val code: String) {
   MARATHI("mr"),
   HINDI("hi"),
   ENGLISH("en");
+
+  fun toLocale(): Locale =
+    when (this) {
+      MARATHI -> LOCALE_MR_IN
+      HINDI -> LOCALE_HI_IN
+      ENGLISH -> Locale.ENGLISH
+    }
 
   companion object {
     fun fromCode(code: String?): AppLanguage =
@@ -66,7 +76,26 @@ data class SyncSettings(
   val internetAutoSyncAllowed: Boolean = true,
   val internetConsentAsked: Boolean = false,
   val lastMorningSyncMillis: Long = 0L,
+  val preferredCategories: Set<TaskCategory> = TaskCategory.entries.toSet(),
+  val showSuvicharCard: Boolean = true,
+  val showSummaryMetrics: Boolean = true,
+  val showPanchangCard: Boolean = true,
+  val showRashifalCard: Boolean = true,
 ) {
+  fun isSuvicharVisibleAt(nowMillis: Long = System.currentTimeMillis()): Boolean =
+    showSuvicharCard && isBeforeSuvicharCutoff(nowMillis)
+
+  companion object {
+    const val SUVICHAR_CUTOFF_HOUR = 11
+    const val SUVICHAR_CUTOFF_MINUTE = 50
+
+    fun isBeforeSuvicharCutoff(nowMillis: Long = System.currentTimeMillis()): Boolean {
+      val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+      val minutesOfDay =
+        cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+      return minutesOfDay <= (SUVICHAR_CUTOFF_HOUR * 60 + SUVICHAR_CUTOFF_MINUTE)
+    }
+  }
   val hasBirthDate: Boolean
     get() = birthDay in 1..31 && birthMonth in 1..12
 
@@ -160,10 +189,28 @@ class SettingsPreferences(private val context: Context) {
     val INTERNET_AUTO_SYNC_ALLOWED = booleanPreferencesKey("internet_auto_sync_allowed")
     val INTERNET_CONSENT_ASKED = booleanPreferencesKey("internet_consent_asked")
     val LAST_MORNING_SYNC_MILLIS = longPreferencesKey("last_morning_sync_millis")
+    val PREFERRED_TASK_CATEGORIES = stringPreferencesKey("preferred_task_categories")
+    val SHOW_SUVICHAR_CARD = booleanPreferencesKey("show_suvichar_card")
+    val SHOW_SUMMARY_METRICS = booleanPreferencesKey("show_summary_metrics")
+    val SHOW_PANCHANG_CARD = booleanPreferencesKey("show_panchang_card")
+    val SHOW_RASHIFAL_CARD = booleanPreferencesKey("show_rashifal_card")
   }
 
   val settingsFlow: Flow<SyncSettings> =
     context.dataStore.data.map { prefs ->
+      val rawCategories = prefs[Keys.PREFERRED_TASK_CATEGORIES]
+      val parsedCategories =
+        when {
+          rawCategories == null -> TaskCategory.entries.toSet()
+          rawCategories == "NONE" -> emptySet()
+          else ->
+            rawCategories
+              .split(',')
+              .mapNotNull { token ->
+                TaskCategory.entries.firstOrNull { it.name == token.trim() }
+              }
+              .toSet()
+        }
       SyncSettings(
         userName = prefs[Keys.USER_NAME] ?: "",
         birthDay = (prefs[Keys.BIRTH_DAY] ?: 0).coerceIn(0, 31),
@@ -184,14 +231,15 @@ class SettingsPreferences(private val context: Context) {
         internetAutoSyncAllowed = prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] ?: true,
         internetConsentAsked = prefs[Keys.INTERNET_CONSENT_ASKED] ?: false,
         lastMorningSyncMillis = prefs[Keys.LAST_MORNING_SYNC_MILLIS] ?: 0L,
+        preferredCategories = parsedCategories,
+        showSuvicharCard = prefs[Keys.SHOW_SUVICHAR_CARD] ?: true,
+        showSummaryMetrics = prefs[Keys.SHOW_SUMMARY_METRICS] ?: true,
+        showPanchangCard = prefs[Keys.SHOW_PANCHANG_CARD] ?: true,
+        showRashifalCard = prefs[Keys.SHOW_RASHIFAL_CARD] ?: true,
       )
     }
 
   suspend fun getCurrentSettings(): SyncSettings = settingsFlow.first()
-
-  suspend fun saveUserName(name: String) {
-    context.dataStore.edit { prefs -> prefs[Keys.USER_NAME] = name.trim() }
-  }
 
   suspend fun saveUserProfile(
     name: String,
@@ -270,6 +318,24 @@ class SettingsPreferences(private val context: Context) {
   suspend fun saveMorningSyncMillis(timestampMillis: Long) {
     context.dataStore.edit { prefs ->
       prefs[Keys.LAST_MORNING_SYNC_MILLIS] = timestampMillis
+    }
+  }
+
+  suspend fun saveHomePreferences(
+    preferredCategories: Set<TaskCategory>,
+    showSuvicharCard: Boolean,
+    showSummaryMetrics: Boolean,
+    showPanchangCard: Boolean,
+    showRashifalCard: Boolean,
+  ) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.PREFERRED_TASK_CATEGORIES] =
+        if (preferredCategories.isEmpty()) "NONE"
+        else preferredCategories.joinToString(",") { it.name }
+      prefs[Keys.SHOW_SUVICHAR_CARD] = showSuvicharCard
+      prefs[Keys.SHOW_SUMMARY_METRICS] = showSummaryMetrics
+      prefs[Keys.SHOW_PANCHANG_CARD] = showPanchangCard
+      prefs[Keys.SHOW_RASHIFAL_CARD] = showRashifalCard
     }
   }
 }

@@ -4,23 +4,10 @@ internal object EnglishUiStrings : UiStrings {
   override val appTitle = "SwarVel"
   override val appSubtitle = "Hindi, Marathi & English Voice Reminders"
   override val syncNowDesc = "Sync with Google Sheets"
-  override val settingsDesc = "Google Sheets Sync Settings"
-  override val newReminder = "New Reminder"
-  override val exactAlarmsActive = "Exact Alarms Active"
-  override val alarmPermissionNeeded = "Alarm Permission Needed"
   override val sheetLinked = "Sheet Linked"
   override val linkSheet = "Link Sheet"
-  override val allClearTitle = "All Clear Today"
-  override val activeRemindersTitle: (Int) -> String = { count ->
-    "$count Active ${if (count == 1) "Reminder" else "Reminders"}"
-  }
-  override val nextReminderPrefix = "Next"
-  override val heroEmptySubtitle = "Tap + New Reminder to schedule a loud voice alert in your selected language."
-  override val localModeStatus = "Local mode • Link a Google Sheet in settings"
-  override val testVoice = "Test Voice"
   override val statUpcoming = "Upcoming"
   override val statCompleted = "Done"
-  override val statSynced = "Synced"
   override val notifPermTitle = "Allow Notifications"
   override val notifPermDesc = "Required to show reminder cards and alert controls when alarms fire."
   override val grantLabel = "Grant"
@@ -28,18 +15,12 @@ internal object EnglishUiStrings : UiStrings {
   override val exactAlarmPermDesc =
     "Required so voice reminders announce on time even when the phone is locked."
   override val openSettingsLabel = "Settings"
-  override val filterAll: (Int) -> String = { count -> "All ($count)" }
-  override val filterUpcoming: (Int) -> String = { count -> "Upcoming ($count)" }
-  override val filterDone: (Int) -> String = { count -> "Done ($count)" }
   override val announceNow = "Announce Now"
-  override val syncedLabel = "Synced"
-  override val localLabel = "Local"
   override val emptyFilterTitle = "No reminders in this filter"
   override val emptyFilterDesc = "Switch filters above or schedule a new reminder."
   override val emptyNoTasksTitle = "No Voice Reminders Yet"
   override val emptyNoTasksDesc =
     "Add a task and SwarVel will announce it loudly in your selected language at the exact minute."
-  override val addVoiceReminderBtn = "Add Voice Reminder"
   override val sheetTitleNew = "Schedule Voice Reminder"
   override val sheetTitleEdit = "Edit Reminder"
   override val taskNameLabel = "Task Name (Hindi, Marathi or English)"
@@ -80,20 +61,14 @@ internal object EnglishUiStrings : UiStrings {
   override val userNameFieldLabel = "Your Name"
   override val userNameFieldPlaceholder = "e.g., Ganesh or Rahul"
   override val continueBtn = "Continue"
-  override val editNameTitle = "Edit Your Name"
   override val saveBtn = "Save"
-  override val greetingPrefix = "Hello"
   override val voiceSettingsTitle = "Reminder Voice"
   override val voiceSettingsDesc = "Choose only the best Female or Male voice in your selected language."
   override val femaleVoiceTitle = "Female Voice"
   override val femaleVoiceSubtitle = "Clear & warm (Offline)"
   override val maleVoiceTitle = "Male Voice"
   override val maleVoiceSubtitle = "Deep & steady (Offline)"
-  override val autoVoiceLabel = "Auto (Best Match)"
-  override val installedVoicesHeader = "Available Voices"
   override val previewVoiceBtn = "Preview Voice"
-  override val voiceGoogleTip =
-    "Automatically picks the clearest offline voice in your selected language."
   override val voicePillFemale = "Female"
   override val voicePillMale = "Male"
   override val chooseLanguageTitle = "Choose App & Voice Language"
@@ -113,23 +88,12 @@ internal object EnglishUiStrings : UiStrings {
   override val instagramLabel = "Instagram"
   override val contactFooterDesc = "Reach out directly for feedback, suggestions, or collaboration."
   override val copiedLabel: (String) -> String = { item -> "Copied $item!" }
-  override val contactCardHint = "Developer Info & Contact"
-  override val preferencesTitle = "App Preferences"
-  override val themeSectionTitle = "Appearance & Theme"
-  override val themeSystem = "System"
-  override val themeLight = "Light"
-  override val themeDark = "Dark"
   override val themeToggleDesc = "Switch Light or Dark Theme"
-  override val navHome = "Home"
-  override val navProgress = "Progress"
-  override val navContact = "Contact"
-  override val navPreferences = "Settings"
   override val currentProgressTitle = "Current Progress"
   override val completeLabel = "Complete"
   override val reminderFocusPill = "Reminder Type"
   override val weeklyActivityTitle = "Weekly Activity"
   override val allDaysLabel = "All"
-  override val todaySpotlightLabel = "Today's Tasks"
   override val enterAppBtn = "Get Started"
   override val closeBtn = "Close"
   override val greetingMorning = "Good Morning"
@@ -142,6 +106,7 @@ internal object EnglishUiStrings : UiStrings {
   override val catMeeting = "Meeting"
   override val catBirthday = "Birthday"
   override val catYoga = "Yoga / Meditate"
+  override val catMoney = "Money Given"
   override val catGeneral = "General"
   override val categoryFieldLabel = "Reminder Category"
   override val dailyRepeatLabel = "Repeat Daily (Keep Active)"
@@ -151,7 +116,6 @@ internal object EnglishUiStrings : UiStrings {
   override val yogaPresetTitle = "Yoga & Meditation"
   override val dailyRolledOverMsg: (String) -> String = { title -> "\"$title\" kept active for tomorrow!" }
   override val profileTitle = "My Profile"
-  override val profileSubtitle = "Name, Birth Date & Rashi"
   override val birthDateLabel = "Birth Date (Optional)"
   override val birthDatePlaceholder = "Pick birth date (for birthday wishes)"
   override val yourRashiLabel = "Your Rashi (Moon Sign)"
@@ -214,18 +178,11 @@ internal object EnglishUiStrings : UiStrings {
   override val onThisDayReadWikiBtn = "Read More"
   override val onThisDayEmptyMsg = "No notable records found for this date."
   override val onThisDayErrorMsg = "Couldn't load births & deaths updates."
-  override val todayNewsCardTitle = "Today's Top News & Births/Deaths"
-  override val todayNewsCardCta = "Read"
-  override val todayNewsBirthsDeathsSummary: (Int, Int) -> String = { births, deaths ->
-    "$births births & $deaths deaths recorded today"
-  }
   override val snoozedBanner: (String, Int) -> String = { title, mins -> "Snoozed \"$title\" by $mins min" }
   override val skippedBanner: (String) -> String = { title -> "Skipped \"$title\"" }
   override val historyEmptyTitle = "No stored tasks yet"
   override val historyEmptyDesc = "All added tasks—both pending and completed—stay saved here."
-  override val timelineTitle = "Reminder Timeline"
   override val moreTitle = "Settings & More"
-  override val testVoiceBtn = "Test Voice"
   override val backupWorkerActiveLabel = "WorkManager backup active (every 15 min)"
   override val backupWorkerPausedLabel = "Background backup paused"
   override val pendingBackupLabel: (Int) -> String = { count ->
@@ -280,22 +237,6 @@ internal object EnglishUiStrings : UiStrings {
   override val rashiRemedyLabel = "Today's Remedy"
   override val rashiCareerLabel = "Work & Career"
   override val rashiHealthLabel = "Health & Mind"
-  override val hintsTitle = "Quick App Hints & Guide"
-  override val hintsSubtitle = "How to get the most out of SwarVel"
-  override val hintsButtonDesc = "Show app hints"
-  override val hintVoiceTitle = "1. Create by Speaking"
-  override val hintVoiceDesc =
-    "Tap the Mic button and say e.g. 'Take medicine in 10 mins' — title and time fill automatically."
-  override val hintPanchangTitle = "2. Hindu Panchang, Amavasya & Festivals"
-  override val hintPanchangDesc =
-    "Today's Vaar, Tithi, Amavasya & festivals appear on Today & Calendar tabs with daily morning voice alerts."
-  override val hintActionsTitle = "3. Done, Snooze & Skip"
-  override val hintActionsDesc = "Tap TAKEN/DONE to complete, Snooze to delay by 10 min, or Skip from any reminder card."
-  override val hintThemeTitle = "4. Light / Dark & Language Toggle"
-  override val hintThemeDesc =
-    "Use the Sun/Moon light button at the top bar to switch Light or Dark mode, or tap the language pill."
-  override val hintBackupTitle = "5. Google Sheets Backup"
-  override val hintBackupDesc = "Tap Sync or open settings to back up reminders automatically via WorkManager."
   override val msgEnterTaskName = "Please enter a task name."
   override val msgAlarmScheduled: (String) -> String = { title -> "Exact voice alarm scheduled for \"$title\"" }
   override val msgExactAlarmPermNeeded = "Task saved. Grant Exact Alarm permission to trigger voice alerts on time."
@@ -306,7 +247,6 @@ internal object EnglishUiStrings : UiStrings {
   override val msgSyncedTasks: (Int, Int) -> String = { fetched, uploaded ->
     "Synced $fetched tasks ($uploaded uploaded)"
   }
-  override val msgAddSheetUrl = "Add your Google Apps Script URL to sync with Sheets"
   override val msgQueuedWorkManager: (String) -> String = { msg -> "Queued in WorkManager: $msg" }
   override val msgInvalidSheetUrl: (String) -> String = { msg -> "Invalid Sheet URL: $msg" }
   override val msgNotifGranted = "Notification permission granted"
@@ -340,4 +280,119 @@ internal object EnglishUiStrings : UiStrings {
   override val searchHistoryMatches = "Matches from History"
   override val historyTabDesc = "All tasks you added—both pending and completed—stay stored here. You can complete, restore, edit, or delete them anytime."
   override val timelineTabDesc = "Track your weekly progress, adherence percentage, and day-wise reminder completion statistics."
+  override val moneySectionTitle = "Money Given & Reminders"
+  override val moneySummaryTitle = "Money Given (To Collect)"
+  override val moneyPendingTotalLabel: (String, Int) -> String = { total, people ->
+    "$total pending • $people people"
+  }
+  override val moneyAddBtn = "Add Money Entry"
+  override val moneyViewAllBtn = "View All"
+  override val moneySheetTitleNew = "Record Money Given"
+  override val moneySheetTitleEdit = "Edit Money Entry"
+  override val moneyPersonNameLabel = "Person Name"
+  override val moneyPersonNamePlaceholder = "e.g. Rahul Patil"
+  override val moneyPhoneLabel = "Mobile Number (for SMS)"
+  override val moneyPhonePlaceholder = "e.g. 98XXXXXXXX"
+  override val moneyPickContactDesc = "Pick from Contacts"
+  override val moneyAmountLabel = "Amount Given (₹)"
+  override val moneyAmountPlaceholder = "e.g. 5000"
+  override val moneyGivenDateLabel = "Given Date"
+  override val moneyDueDateLabel = "Return Date"
+  override val moneyDueTimeLabel = "Reminder Time"
+  override val moneyQuick1Day = "+1 Day"
+  override val moneyQuick3Days = "+3 Days"
+  override val moneyQuick7Days = "+7 Days"
+  override val moneyQuick1Month = "+1 Month"
+  override val moneyNotesLabel = "Note / Reason (Optional)"
+  override val moneyNotesPlaceholder = "e.g. Emergency help"
+  override val moneyVoiceReminderToggle = "Set Voice Reminder & Alarm"
+  override val moneyVoiceReminderDesc = "SwarVel will announce a voice reminder on the return date and time"
+  override val moneySendSmsOnSaveToggle = "Send Text Message (SMS) on Save"
+  override val moneySendSmsOnSaveDesc = "Opens SMS composer with a ready message for this person"
+  override val moneySmsPreviewLabel = "Text Message (SMS) Preview:"
+  override val moneySendSmsBtn = "Send SMS"
+  override val moneyMarkReturnedBtn = "Mark Returned"
+  override val moneyReopenBtn = "Reopen"
+  override val moneyPendingBadge = "Pending"
+  override val moneyReturnedBadge = "Returned"
+  override val moneyOverdueBadge = "Overdue"
+  override val moneyFilterAll: (Int) -> String = { count -> "All ($count)" }
+  override val moneyFilterPending: (Int) -> String = { count -> "Pending ($count)" }
+  override val moneyFilterReturned: (Int) -> String = { count -> "Returned ($count)" }
+  override val moneyEmptyTitle = "No money entries yet"
+  override val moneyEmptyDesc = "Record amounts given to friends or family, set return reminders, and send SMS directly."
+  override val moneySavedMsg: (String, String) -> String = { amount, person ->
+    "Saved $amount given to $person with reminder!"
+  }
+  override val moneyReturnedMsg: (String) -> String = { person ->
+    "Marked $person's amount as returned!"
+  }
+  override val moneyReopenedMsg: (String) -> String = { person ->
+    "Reopened entry for $person."
+  }
+  override val moneyDeletedMsg: (String) -> String = { person ->
+    "Deleted money entry for $person."
+  }
+  override val moneySmsCopiedFallback = "No SMS app found — message copied to clipboard."
+  override val moneyValidationMsg = "Please enter the person's name and a valid amount."
+  override val moneyDeleteConfirmMsg: (String, String) -> String = { person, amount ->
+    "Delete the entry for $person ($amount) and its linked reminder?"
+  }
+  override val moneyDrawerSubtitle: (String, Int) -> String = { total, count ->
+    if (count > 0) "$total pending • $count entries" else "Track lent money, reminders & SMS"
+  }
+  override val prefCustomizeBtn = "Preferences"
+  override val prefDialogTitle = "Customize Tasks & Home"
+  override val prefTaskCategoriesTitle = "Tasks to Show on Main Screen"
+  override val prefTaskCategoriesDesc = "Only tasks from your selected categories appear on the main screen."
+  override val prefSelectAllBtn = "Select All"
+  override val prefDailyCardsTitle = "Daily Cards & Suvichar"
+  override val prefSuvicharUntil1150 = "Daily Suvichar (Until 11:50 AM)"
+  override val prefSuvicharUntil1150Desc = "Automatically hides after 11:50 AM every day"
+  override val prefSummaryMetrics = "Progress Summary Metrics"
+  override val prefPanchangCard = "Today's Hindu Panchang"
+  override val prefRashifalCard = "Daily Rashifal"
+  override val prefSavedMsg = "Home preferences saved!"
+  override val prefDrawerSubtitle: (Int) -> String = { count ->
+    "$count task categories selected"
+  }
+  override val khataSearchHint = "Search person or mobile number..."
+  override val khataFilterOverdue: (Int) -> String = { count -> "Overdue ($count)" }
+  override val khataTotalGivenStat = "Total Given"
+  override val khataTotalGotStat = "Total Got"
+  override val khataYouGaveBtn = "You Gave +"
+  override val khataYouGotBtn = "You Got -"
+  override val khataPassbookBtn = "Passbook"
+  override val khataExtendTimeBtn = "Extend Time"
+  override val khataExtendTitle = "Extend Return Date"
+  override val khataCurrentDueLabel = "Current Due Date"
+  override val khataNewDueLabel = "New Extended Date"
+  override val khataQuick15Days = "+15 Days"
+  override val khataQuick3Months = "+3 Months"
+  override val khataExtendNoteHint = "Reason (e.g. Requested 1 more week)"
+  override val khataExtendSmsToggle = "Send SMS with extended date"
+  override val khataSavePdfBtn = "Save PDF"
+  override val khataSendPdfBtn = "Send PDF"
+  override val khataAllPdfLabel = "All Transactions PDF"
+  override val khataPersonPdfLabel = "Account Statement PDF"
+  override val khataPdfSavedMsg = "PDF saved successfully!"
+  override val khataPdfErrorMsg = "Could not generate PDF file."
+  override val khataGaveDialogTitle = "Record Money Given (+)"
+  override val khataGotDialogTitle = "Record Money Received (-)"
+  override val khataFullRemainingChip: (String) -> String = { amt -> "Full Due: $amt" }
+  override val khataTxDateLabel = "Transaction Date"
+  override val khataSendTxSmsToggle = "Send SMS confirmation after saving"
+  override val khataPassbookEmpty = "No transactions recorded yet."
+  override val khataGaveAddedMsg: (String, String) -> String = { amt, person ->
+    "Added $amt (Given) to $person's Khata!"
+  }
+  override val khataGotRecordedMsg: (String, String) -> String = { amt, person ->
+    "Recorded $amt received from $person!"
+  }
+  override val khataExtendedMsg: (String) -> String = { person ->
+    "Extended due date and updated reminder for $person!"
+  }
+  override val khataExtendedEntryTitle = "Due Date Extended"
+  override val khataCallBtn = "Call"
+  override val khataRemainingLabel = "Balance Due"
 }

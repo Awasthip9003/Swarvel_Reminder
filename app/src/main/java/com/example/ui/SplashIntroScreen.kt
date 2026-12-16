@@ -63,6 +63,8 @@ import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.RubyPrimary
 import kotlinx.coroutines.delay
 
+private val SplashCtaBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+
 @Composable
 fun SplashIntroScreen(
   language: AppLanguage = AppLanguage.MARATHI,
@@ -80,6 +82,14 @@ fun SplashIntroScreen(
 
   var showContent by remember { mutableStateOf(false) }
   var logoStyle by remember { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
+  var finished by remember { mutableStateOf(false) }
+
+  fun finishOnce() {
+    if (!finished) {
+      finished = true
+      onFinished()
+    }
+  }
 
   LaunchedEffect(Unit) {
     delay(160L)
@@ -89,22 +99,24 @@ fun SplashIntroScreen(
       logoStyle = logoStyle.next()
     }
     delay(450L)
-    onFinished()
+    finishOnce()
   }
 
   LaunchedEffect(composition, progress) {
     if (composition != null && progress >= 0.99f) {
       delay(420L)
-      onFinished()
+      finishOnce()
     }
   }
 
   val splashBrush =
-    Brush.verticalGradient(
-      colors =
-        if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-        else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-    )
+    remember(isDark) {
+      Brush.verticalGradient(
+        colors =
+          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
+          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
+      )
+    }
 
   Box(
     modifier =
@@ -114,7 +126,7 @@ fun SplashIntroScreen(
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
-          onClick = onFinished,
+          onClick = ::finishOnce,
         )
         .testTag("lottie_splash_screen"),
   ) {
@@ -124,7 +136,7 @@ fun SplashIntroScreen(
       horizontalArrangement = Arrangement.End,
     ) {
       IconButton(
-        onClick = onFinished,
+        onClick = ::finishOnce,
         modifier = Modifier.minimumInteractiveComponentSize(),
       ) {
         Icon(
@@ -207,8 +219,8 @@ fun SplashIntroScreen(
               Modifier.width(210.dp)
                 .height(46.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd)))
-                .clickable(onClick = onFinished)
+                .background(SplashCtaBrush)
+                .clickable(onClick = ::finishOnce)
                 .minimumInteractiveComponentSize()
                 .testTag("splash_enter_button"),
           ) {
@@ -232,7 +244,7 @@ fun SplashIntroScreen(
               Modifier.width(210.dp)
                 .height(46.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = onFinished),
+                .clickable(onClick = ::finishOnce),
           ) {
             Box(contentAlignment = Alignment.Center) {
               Text(

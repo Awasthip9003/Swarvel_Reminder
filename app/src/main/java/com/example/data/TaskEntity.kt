@@ -10,6 +10,7 @@ enum class TaskCategory {
   MEETING,
   BIRTHDAY,
   YOGA,
+  MONEY,
   GENERAL;
 
   companion object {
@@ -45,6 +46,25 @@ enum class TaskCategory {
             "शुभेच्छा",
           )
           .any { lower.contains(it) } -> BIRTHDAY
+        listOf(
+            "money",
+            "rupee",
+            "loan",
+            "lend",
+            "udhar",
+            "udhari",
+            "paise",
+            "₹",
+            "पैसे",
+            "रक्कम",
+            "उधार",
+            "उधारी",
+            "रुपये",
+            "परत घेणे",
+            "वापस लेना",
+            "रकम",
+          )
+          .any { lower.contains(it) } -> MONEY
         listOf(
             "med",
             "pill",

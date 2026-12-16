@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
@@ -104,6 +105,9 @@ private enum class VoiceFieldTarget {
   TITLE,
   NOTES,
 }
+
+private val SpeakMicBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+private val SaveEnabledBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -309,7 +313,7 @@ fun AddTaskSheet(
             modifier =
               Modifier.size(44.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))),
+                .background(SpeakMicBrush),
           ) {
             Icon(
               imageVector = Icons.Rounded.Mic,
@@ -487,6 +491,7 @@ fun AddTaskSheet(
             Triple(TaskCategory.STUDY, strings.catStudy, Icons.AutoMirrored.Rounded.MenuBook),
             Triple(TaskCategory.MEETING, strings.catMeeting, Icons.Rounded.Groups),
             Triple(TaskCategory.BIRTHDAY, strings.catBirthday, Icons.Rounded.Cake),
+            Triple(TaskCategory.MONEY, strings.catMoney, Icons.Rounded.CurrencyRupee),
             Triple(TaskCategory.GENERAL, strings.catGeneral, Icons.Rounded.NotificationsActive),
           )
           .forEach { (cat, label, icon) ->
@@ -711,6 +716,9 @@ fun AddTaskSheet(
         }
 
         val canSave = title.isNotBlank()
+        val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+        val disabledSaveBrush =
+          remember(surfaceVariant) { Brush.linearGradient(listOf(surfaceVariant, surfaceVariant)) }
         Surface(
           shape = RoundedCornerShape(14.dp),
           color = Color.Transparent,
@@ -719,16 +727,7 @@ fun AddTaskSheet(
             Modifier.weight(2f)
               .height(50.dp)
               .clip(RoundedCornerShape(14.dp))
-              .background(
-                brush =
-                  if (canSave) Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
-                  else Brush.linearGradient(
-                    listOf(
-                      MaterialTheme.colorScheme.surfaceVariant,
-                      MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                  )
-              )
+              .background(brush = if (canSave) SaveEnabledBrush else disabledSaveBrush)
               .clickable(enabled = canSave) {
                 onSave(
                   editingTask?.id,

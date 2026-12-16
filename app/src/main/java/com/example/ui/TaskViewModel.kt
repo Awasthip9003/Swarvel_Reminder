@@ -16,6 +16,10 @@ import com.example.alarm.ScheduleResult
 import com.example.data.AppLanguage
 import com.example.data.BackgroundSyncState
 import com.example.data.BackgroundSyncStatus
+import com.example.data.MoneyLoanEntity
+import com.example.data.MoneyLoanSmsHelper
+import com.example.data.MoneyTransactionEntity
+import com.example.data.MoneyTransactionType
 import com.example.data.SyncOutcome
 import com.example.data.SyncSettings
 import com.example.data.TaskCategory
@@ -57,6 +61,8 @@ data class PermissionState(
 
 data class TaskUiState(
   val tasks: List<TaskEntity> = emptyList(),
+  val moneyLoans: List<MoneyLoanEntity> = emptyList(),
+  val moneyTransactions: List<MoneyTransactionEntity> = emptyList(),
   val syncSettings: SyncSettings = SyncSettings(),
   val isSettingsLoaded: Boolean = false,
   val permissions: PermissionState = PermissionState(),
@@ -79,6 +85,12 @@ data class TaskUiState(
 
   val nextUpcomingTask: TaskEntity?
     get() = tasks.firstOrNull { !it.isCompleted && !it.isSkipped && it.triggerAtMillis > currentTimeMillis }
+
+  val pendingMoneyLoans: List<MoneyLoanEntity>
+    get() = moneyLoans.filter { !it.isReturned }
+
+  val totalMoneyGivenPending: Double
+    get() = moneyLoans.filter { !it.isReturned }.sumOf { it.amountRupees }
 }
 
 data class NewsUiState(
@@ -270,12 +282,16 @@ class TaskViewModel(
         currentTimeMillisFlow,
         isOnlineFlow,
         lastFullSyncMillisFlow,
+        repository.moneyLoansFlow,
+        repository.moneyTransactionsFlow,
       ) { values ->
         @Suppress("UNCHECKED_CAST")
         val manualSyncing = values[4] as Boolean
         val bgState = values[6] as BackgroundSyncState
         TaskUiState(
           tasks = values[0] as List<TaskEntity>,
+          moneyLoans = values[11] as List<MoneyLoanEntity>,
+          moneyTransactions = values[12] as List<MoneyTransactionEntity>,
           syncSettings = values[1] as SyncSettings,
           isSettingsLoaded = true,
           permissions = values[2] as PermissionState,
@@ -459,10 +475,116 @@ class TaskViewModel(
     }
   }
 
-  fun saveUserName(name: String) {
-    val clean = name.trim()
-    if (clean.isBlank()) return
-    viewModelScope.launch { repository.saveUserName(clean) }
+  fun saveMoneyLoan(
+    existingId: String?,
+    personName: String,
+    phoneNumber: String,
+    amountRupees: Double,
+    notes: String,
+    givenAtMillis: Long,
+    dueAtMillis: Long,
+    reminderEnabled: Boolean,
+    onSaved: (MoneyLoanEntity) -> Unit = {},
+  ) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    if (personName.isBlank() || amountRupees <= 0.0) {
+      bannerMessageFlow.value = strings.moneyValidationMsg
+      return
+    }
+    viewModelScope.launch {
+      val outcome =
+        repository.saveMoneyLoan(
+          existingId = existingId,
+          personName = personName,
+          phoneNumber = phoneNumber,
+          amountRupees = amountRupees,
+          notes = notes,
+          givenAtMillis = givenAtMillis,
+          dueAtMillis = dueAtMillis,
+          reminderEnabled = reminderEnabled,
+        )
+      val formattedAmt = MoneyLoanSmsHelper.formatRupees(outcome.loan.amountRupees)
+      bannerMessageFlow.value =
+        if (outcome.scheduleResult == ScheduleResult.ExactAlarmPermissionRequired) {
+          strings.msgExactAlarmPermNeeded
+        } else {
+          strings.moneySavedMsg(formattedAmt, outcome.loan.personName)
+        }
+      onSaved(outcome.loan)
+    }
+  }
+
+  fun toggleMoneyLoanReturned(loan: MoneyLoanEntity) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    viewModelScope.launch {
+      val updated = repository.toggleMoneyLoanReturned(loan)
+      bannerMessageFlow.value =
+        if (updated.isReturned) strings.moneyReturnedMsg(updated.personName)
+        else strings.moneyReopenedMsg(updated.personName)
+    }
+  }
+
+  fun deleteMoneyLoan(loan: MoneyLoanEntity) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    viewModelScope.launch {
+      repository.deleteMoneyLoan(loan)
+      bannerMessageFlow.value = strings.moneyDeletedMsg(loan.personName)
+    }
+  }
+
+  fun recordMoneyTransaction(
+    loan: MoneyLoanEntity,
+    type: MoneyTransactionType,
+    amountRupees: Double,
+    note: String,
+    timestampMillis: Long = System.currentTimeMillis(),
+    onCompleted: (MoneyLoanEntity) -> Unit = {},
+  ) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    if (amountRupees <= 0.0) {
+      bannerMessageFlow.value = strings.moneyValidationMsg
+      return
+    }
+    viewModelScope.launch {
+      val outcome =
+        repository.recordMoneyTransaction(
+          loanId = loan.id,
+          type = type,
+          amountRupees = amountRupees,
+          note = note,
+          timestampMillis = timestampMillis,
+        ) ?: return@launch
+      val fmtAmt = MoneyLoanSmsHelper.formatRupees(amountRupees)
+      bannerMessageFlow.value =
+        if (type == MoneyTransactionType.GIVEN) {
+          strings.khataGaveAddedMsg(fmtAmt, outcome.loan.personName)
+        } else {
+          if (outcome.loan.isReturned) strings.moneyReturnedMsg(outcome.loan.personName)
+          else strings.khataGotRecordedMsg(fmtAmt, outcome.loan.personName)
+        }
+      onCompleted(outcome.loan)
+    }
+  }
+
+  fun extendMoneyLoanDueDate(
+    loan: MoneyLoanEntity,
+    newDueAtMillis: Long,
+    note: String,
+    enableReminder: Boolean = true,
+    onCompleted: (MoneyLoanEntity) -> Unit = {},
+  ) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    viewModelScope.launch {
+      val outcome =
+        repository.extendMoneyLoanDueDate(
+          loanId = loan.id,
+          newDueAtMillis = newDueAtMillis,
+          note = note,
+          enableReminder = enableReminder,
+        ) ?: return@launch
+      bannerMessageFlow.value = strings.khataExtendedMsg(outcome.loan.personName)
+      onCompleted(outcome.loan)
+    }
   }
 
   fun saveUserProfile(
@@ -502,16 +624,6 @@ class TaskViewModel(
     viewModelScope.launch { repository.setLanguage(language) }
   }
 
-  fun toggleLanguage() {
-    val next =
-      when (uiState.value.syncSettings.language) {
-        AppLanguage.MARATHI -> AppLanguage.HINDI
-        AppLanguage.HINDI -> AppLanguage.ENGLISH
-        AppLanguage.ENGLISH -> AppLanguage.MARATHI
-      }
-    viewModelScope.launch { repository.setLanguage(next) }
-  }
-
   fun setVoicePreference(
     gender: com.example.data.VoiceGender,
     preferredVoiceName: String = "",
@@ -521,13 +633,6 @@ class TaskViewModel(
 
   fun setThemeMode(themeMode: com.example.data.AppThemeMode) {
     viewModelScope.launch { repository.setThemeMode(themeMode) }
-  }
-
-  fun toggleThemeMode(isCurrentlyDark: Boolean) {
-    val nextMode =
-      if (isCurrentlyDark) com.example.data.AppThemeMode.LIGHT
-      else com.example.data.AppThemeMode.DARK
-    viewModelScope.launch { repository.setThemeMode(nextMode) }
   }
 
   fun setMorningPanchangPreference(enabled: Boolean, hour: Int, minute: Int) {
@@ -546,6 +651,26 @@ class TaskViewModel(
 
   fun setSelectedRashiIndex(index: Int) {
     viewModelScope.launch { repository.setSelectedRashiIndex(index) }
+  }
+
+  fun saveHomePreferences(
+    preferredCategories: Set<TaskCategory>,
+    showSuvicharCard: Boolean,
+    showSummaryMetrics: Boolean,
+    showPanchangCard: Boolean,
+    showRashifalCard: Boolean,
+  ) {
+    val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+    viewModelScope.launch {
+      repository.saveHomePreferences(
+        preferredCategories = preferredCategories,
+        showSuvicharCard = showSuvicharCard,
+        showSummaryMetrics = showSummaryMetrics,
+        showPanchangCard = showPanchangCard,
+        showRashifalCard = showRashifalCard,
+      )
+      bannerMessageFlow.value = strings.prefSavedMsg
+    }
   }
 
   fun setInternetAutoSync(allowed: Boolean, asked: Boolean = true) {

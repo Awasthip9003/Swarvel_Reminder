@@ -95,11 +95,6 @@ class GoogleSheetApi {
       .build()
       .create(GoogleSheetService::class.java)
 
-  fun isValidWebAppUrl(url: String): Boolean {
-    val trimmed = url.trim()
-    return trimmed.startsWith("https://") && trimmed.contains("script.google.com")
-  }
-
   suspend fun fetchTasks(webAppUrl: String): Result<List<SheetTaskDto>> {
     val url = webAppUrl.trim()
     if (!url.startsWith("https://")) {

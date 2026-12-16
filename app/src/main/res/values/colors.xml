@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="jade_primary">#FFB8291E</color>
-    <color name="jade_dark">#FF7F1616</color>
-    <color name="saffron_accent">#FFFF852B</color>
-    <color name="amber_gold">#FFF59E0B</color>
-    <color name="warm_ivory">#FFFFFBF9</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

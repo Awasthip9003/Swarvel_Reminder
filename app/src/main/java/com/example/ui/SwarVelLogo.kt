@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private val WAVE_BAR_FRACTIONS = floatArrayOf(0.45f, 0.78f, 1.0f, 0.72f, 0.48f)
 
 enum class SwarVelColorStyle(
   val lightPalette: List<Color>,
@@ -188,20 +190,26 @@ fun SwarVelWaveEmblem(
     contentAlignment = Alignment.Center,
   ) {
     Canvas(modifier = Modifier.size(size * 0.68f)) {
-      val barColors = listOf(c0, c1, c2, c3, c4)
-      val barFractions = listOf(0.45f, 0.78f, 1.0f, 0.72f, 0.48f)
-      val count = barColors.size
+      val count = WAVE_BAR_FRACTIONS.size
       val spacing = this.size.width * 0.1f
       val totalSpacing = spacing * (count - 1)
       val barWidth = (this.size.width - totalSpacing) / count
       val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
 
       for (i in 0 until count) {
-        val barHeight = this.size.height * barFractions[i]
+        val barColor =
+          when (i) {
+            0 -> c0
+            1 -> c1
+            2 -> c2
+            3 -> c3
+            else -> c4
+          }
+        val barHeight = this.size.height * WAVE_BAR_FRACTIONS[i]
         val left = i * (barWidth + spacing)
         val top = (this.size.height - barHeight) / 2f
         drawRoundRect(
-          color = barColors[i],
+          color = barColor,
           topLeft = Offset(left, top),
           size = Size(barWidth, barHeight),
           cornerRadius = radius,
@@ -341,7 +349,12 @@ fun SwarVelColorPaletteSelector(
   ) {
     SwarVelColorStyle.entries.forEach { style ->
       val selected = style == selectedStyle
-      val palette = if (onDarkOrHeroBackground) style.darkOrHeroPalette else style.lightPalette
+      val swatchBrush =
+        remember(style, onDarkOrHeroBackground) {
+          val palette =
+            if (onDarkOrHeroBackground) style.darkOrHeroPalette else style.lightPalette
+          Brush.linearGradient(listOf(palette[0], palette[2], palette[4], palette[6]))
+        }
       Box(
         modifier =
           Modifier.minimumInteractiveComponentSize()
@@ -366,62 +379,7 @@ fun SwarVelColorPaletteSelector(
             ),
           modifier = Modifier.size(if (selected) 28.dp else 22.dp),
         ) {
-          Box(
-            modifier =
-              Modifier.clip(CircleShape)
-                .background(Brush.linearGradient(listOf(palette[0], palette[2], palette[4], palette[6])))
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-fun SwarVelMultiColorShowcaseRow(
-  onDarkOrHeroBackground: Boolean = false,
-  selectedStyle: SwarVelColorStyle,
-  onSelectStyle: (SwarVelColorStyle) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  Column(
-    modifier = modifier,
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      SwarVelColorStyle.entries.take(3).forEach { style ->
-        val selected = style == selectedStyle
-        Surface(
-          shape = RoundedCornerShape(999.dp),
-          color =
-            if (onDarkOrHeroBackground) {
-              if (selected) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.2f)
-            } else {
-              if (selected) MaterialTheme.colorScheme.primaryContainer
-              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-            },
-          border =
-            BorderStroke(
-              width = if (selected) 1.5.dp else 1.dp,
-              color =
-                if (onDarkOrHeroBackground) Color.White.copy(alpha = if (selected) 0.75f else 0.25f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-            ),
-          modifier =
-            Modifier.clip(RoundedCornerShape(999.dp))
-              .clickable { onSelectStyle(style) }
-              .testTag("swarvel_showcase_${style.name.lowercase()}"),
-        ) {
-          SwarVelMultiColorText(
-            colorStyle = style,
-            onDarkOrHeroBackground = onDarkOrHeroBackground,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-          )
+          Box(modifier = Modifier.clip(CircleShape).background(swatchBrush))
         }
       }
     }

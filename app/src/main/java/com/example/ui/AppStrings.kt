@@ -8,38 +8,21 @@ interface UiStrings {
   val appTitle: String
   val appSubtitle: String
   val syncNowDesc: String
-  val settingsDesc: String
-  val newReminder: String
-  val exactAlarmsActive: String
-  val alarmPermissionNeeded: String
   val sheetLinked: String
   val linkSheet: String
-  val allClearTitle: String
-  val activeRemindersTitle: (Int) -> String
-  val nextReminderPrefix: String
-  val heroEmptySubtitle: String
-  val localModeStatus: String
-  val testVoice: String
   val statUpcoming: String
   val statCompleted: String
-  val statSynced: String
   val notifPermTitle: String
   val notifPermDesc: String
   val grantLabel: String
   val exactAlarmPermTitle: String
   val exactAlarmPermDesc: String
   val openSettingsLabel: String
-  val filterAll: (Int) -> String
-  val filterUpcoming: (Int) -> String
-  val filterDone: (Int) -> String
   val announceNow: String
-  val syncedLabel: String
-  val localLabel: String
   val emptyFilterTitle: String
   val emptyFilterDesc: String
   val emptyNoTasksTitle: String
   val emptyNoTasksDesc: String
-  val addVoiceReminderBtn: String
   val sheetTitleNew: String
   val sheetTitleEdit: String
   val taskNameLabel: String
@@ -77,19 +60,14 @@ interface UiStrings {
   val userNameFieldLabel: String
   val userNameFieldPlaceholder: String
   val continueBtn: String
-  val editNameTitle: String
   val saveBtn: String
-  val greetingPrefix: String
   val voiceSettingsTitle: String
   val voiceSettingsDesc: String
   val femaleVoiceTitle: String
   val femaleVoiceSubtitle: String
   val maleVoiceTitle: String
   val maleVoiceSubtitle: String
-  val autoVoiceLabel: String
-  val installedVoicesHeader: String
   val previewVoiceBtn: String
-  val voiceGoogleTip: String
   val voicePillFemale: String
   val voicePillMale: String
   val chooseLanguageTitle: String
@@ -109,23 +87,12 @@ interface UiStrings {
   val instagramLabel: String
   val contactFooterDesc: String
   val copiedLabel: (String) -> String
-  val contactCardHint: String
-  val preferencesTitle: String
-  val themeSectionTitle: String
-  val themeSystem: String
-  val themeLight: String
-  val themeDark: String
   val themeToggleDesc: String
-  val navHome: String
-  val navProgress: String
-  val navContact: String
-  val navPreferences: String
   val currentProgressTitle: String
   val completeLabel: String
   val reminderFocusPill: String
   val weeklyActivityTitle: String
   val allDaysLabel: String
-  val todaySpotlightLabel: String
   val enterAppBtn: String
   val closeBtn: String
   val greetingMorning: String
@@ -138,6 +105,7 @@ interface UiStrings {
   val catMeeting: String
   val catBirthday: String
   val catYoga: String
+  val catMoney: String
   val catGeneral: String
   val categoryFieldLabel: String
   val dailyRepeatLabel: String
@@ -147,7 +115,6 @@ interface UiStrings {
   val yogaPresetTitle: String
   val dailyRolledOverMsg: (String) -> String
   val profileTitle: String
-  val profileSubtitle: String
   val birthDateLabel: String
   val birthDatePlaceholder: String
   val yourRashiLabel: String
@@ -204,16 +171,11 @@ interface UiStrings {
   val onThisDayReadWikiBtn: String
   val onThisDayEmptyMsg: String
   val onThisDayErrorMsg: String
-  val todayNewsCardTitle: String
-  val todayNewsCardCta: String
-  val todayNewsBirthsDeathsSummary: (Int, Int) -> String
   val snoozedBanner: (String, Int) -> String
   val skippedBanner: (String) -> String
   val historyEmptyTitle: String
   val historyEmptyDesc: String
-  val timelineTitle: String
   val moreTitle: String
-  val testVoiceBtn: String
   val backupWorkerActiveLabel: String
   val backupWorkerPausedLabel: String
   val pendingBackupLabel: (Int) -> String
@@ -263,19 +225,6 @@ interface UiStrings {
   val rashiRemedyLabel: String
   val rashiCareerLabel: String
   val rashiHealthLabel: String
-  val hintsTitle: String
-  val hintsSubtitle: String
-  val hintsButtonDesc: String
-  val hintVoiceTitle: String
-  val hintVoiceDesc: String
-  val hintPanchangTitle: String
-  val hintPanchangDesc: String
-  val hintActionsTitle: String
-  val hintActionsDesc: String
-  val hintThemeTitle: String
-  val hintThemeDesc: String
-  val hintBackupTitle: String
-  val hintBackupDesc: String
   val msgEnterTaskName: String
   val msgAlarmScheduled: (String) -> String
   val msgExactAlarmPermNeeded: String
@@ -284,7 +233,6 @@ interface UiStrings {
   val msgTaskRemoved: (String) -> String
   val msgSheetCleared: String
   val msgSyncedTasks: (Int, Int) -> String
-  val msgAddSheetUrl: String
   val msgQueuedWorkManager: (String) -> String
   val msgInvalidSheetUrl: (String) -> String
   val msgNotifGranted: String
@@ -313,6 +261,99 @@ interface UiStrings {
   val searchHistoryMatches: String
   val historyTabDesc: String
   val timelineTabDesc: String
+  val moneySectionTitle: String
+  val moneySummaryTitle: String
+  val moneyPendingTotalLabel: (String, Int) -> String
+  val moneyAddBtn: String
+  val moneyViewAllBtn: String
+  val moneySheetTitleNew: String
+  val moneySheetTitleEdit: String
+  val moneyPersonNameLabel: String
+  val moneyPersonNamePlaceholder: String
+  val moneyPhoneLabel: String
+  val moneyPhonePlaceholder: String
+  val moneyPickContactDesc: String
+  val moneyAmountLabel: String
+  val moneyAmountPlaceholder: String
+  val moneyGivenDateLabel: String
+  val moneyDueDateLabel: String
+  val moneyDueTimeLabel: String
+  val moneyQuick1Day: String
+  val moneyQuick3Days: String
+  val moneyQuick7Days: String
+  val moneyQuick1Month: String
+  val moneyNotesLabel: String
+  val moneyNotesPlaceholder: String
+  val moneyVoiceReminderToggle: String
+  val moneyVoiceReminderDesc: String
+  val moneySendSmsOnSaveToggle: String
+  val moneySendSmsOnSaveDesc: String
+  val moneySmsPreviewLabel: String
+  val moneySendSmsBtn: String
+  val moneyMarkReturnedBtn: String
+  val moneyReopenBtn: String
+  val moneyPendingBadge: String
+  val moneyReturnedBadge: String
+  val moneyOverdueBadge: String
+  val moneyFilterAll: (Int) -> String
+  val moneyFilterPending: (Int) -> String
+  val moneyFilterReturned: (Int) -> String
+  val moneyEmptyTitle: String
+  val moneyEmptyDesc: String
+  val moneySavedMsg: (String, String) -> String
+  val moneyReturnedMsg: (String) -> String
+  val moneyReopenedMsg: (String) -> String
+  val moneyDeletedMsg: (String) -> String
+  val moneySmsCopiedFallback: String
+  val moneyValidationMsg: String
+  val moneyDeleteConfirmMsg: (String, String) -> String
+  val moneyDrawerSubtitle: (String, Int) -> String
+  val prefCustomizeBtn: String
+  val prefDialogTitle: String
+  val prefTaskCategoriesTitle: String
+  val prefTaskCategoriesDesc: String
+  val prefSelectAllBtn: String
+  val prefDailyCardsTitle: String
+  val prefSuvicharUntil1150: String
+  val prefSuvicharUntil1150Desc: String
+  val prefSummaryMetrics: String
+  val prefPanchangCard: String
+  val prefRashifalCard: String
+  val prefSavedMsg: String
+  val prefDrawerSubtitle: (Int) -> String
+  val khataSearchHint: String
+  val khataFilterOverdue: (Int) -> String
+  val khataTotalGivenStat: String
+  val khataTotalGotStat: String
+  val khataYouGaveBtn: String
+  val khataYouGotBtn: String
+  val khataPassbookBtn: String
+  val khataExtendTimeBtn: String
+  val khataExtendTitle: String
+  val khataCurrentDueLabel: String
+  val khataNewDueLabel: String
+  val khataQuick15Days: String
+  val khataQuick3Months: String
+  val khataExtendNoteHint: String
+  val khataExtendSmsToggle: String
+  val khataSavePdfBtn: String
+  val khataSendPdfBtn: String
+  val khataAllPdfLabel: String
+  val khataPersonPdfLabel: String
+  val khataPdfSavedMsg: String
+  val khataPdfErrorMsg: String
+  val khataGaveDialogTitle: String
+  val khataGotDialogTitle: String
+  val khataFullRemainingChip: (String) -> String
+  val khataTxDateLabel: String
+  val khataSendTxSmsToggle: String
+  val khataPassbookEmpty: String
+  val khataGaveAddedMsg: (String, String) -> String
+  val khataGotRecordedMsg: (String, String) -> String
+  val khataExtendedMsg: (String) -> String
+  val khataExtendedEntryTitle: String
+  val khataCallBtn: String
+  val khataRemainingLabel: String
 }
 
 object AppStrings {

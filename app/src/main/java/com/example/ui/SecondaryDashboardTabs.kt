@@ -1,7 +1,6 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,13 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,27 +21,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
-import com.example.panchang.RashiBhavishyaEngine
-import java.util.Calendar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,37 +56,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
-import com.example.data.AppLanguage
-import com.example.data.AppThemeMode
+import com.example.data.MoneyLoanSmsHelper
 import com.example.data.TaskEntity
 import com.example.data.VoiceGender
-import com.example.panchang.DailyRashiBhavishya
-import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.HinduPanchangInfo
+import com.example.panchang.RashiBhavishyaEngine
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.GoldGlow
-import com.example.ui.theme.HeroEndDark
-import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
-import com.example.ui.theme.PeachSpark
-import com.example.ui.theme.RubyPrimary
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private val ProfileAvatarBrush = Brush.linearGradient(listOf(HeroStartLight, CoralAccentStart))
 
 @Composable
 fun CalendarTabContent(
@@ -106,21 +90,16 @@ fun CalendarTabContent(
   onEditTask: (TaskEntity) -> Unit,
   onSpeakPreview: (String) -> Unit,
   onListenPanchang: (HinduPanchangInfo) -> Unit,
-  onClickMorningPanchangTime: () -> Unit,
   onAddFestivalReminder: (String, Long) -> Unit,
-  onSelectRashi: (Int) -> Unit,
-  onListenRashi: (DailyRashiBhavishya) -> Unit,
-  onOpenSheetSettings: () -> Unit,
   onDeleteTask: (TaskEntity) -> Unit = {},
 ) {
   var selectedDayKey by rememberSaveable { mutableStateOf<Long?>(null) }
+  val activeAllTasks =
+    remember(uiState.tasks) { uiState.tasks.filter { !it.isCompleted && !it.isSkipped } }
   val activeTasks =
-    remember(uiState.tasks, selectedDayKey) {
-      uiState.tasks.filter { task ->
-        !task.isCompleted &&
-          !task.isSkipped &&
-          (selectedDayKey == null || startOfDayMillis(task.triggerAtMillis) == selectedDayKey)
-      }
+    remember(activeAllTasks, selectedDayKey) {
+      if (selectedDayKey == null) activeAllTasks
+      else activeAllTasks.filter { startOfDayMillis(it.triggerAtMillis) == selectedDayKey }
     }
   val now = uiState.currentTimeMillis
   val tomorrowStart = startOfDayMillis(now) + 24 * 60 * 60_000L
@@ -133,7 +112,7 @@ fun CalendarTabContent(
     ) {
       item(key = "calendar_week_strip") {
         WeekCalendarStrip(
-          tasks = uiState.tasks.filter { !it.isCompleted && !it.isSkipped },
+          tasks = activeAllTasks,
           selectedDayKey = selectedDayKey,
           language = uiState.syncSettings.language,
           strings = strings,
@@ -231,10 +210,20 @@ fun HistoryTabContent(
     remember(uiState.tasks) {
       uiState.tasks.sortedByDescending { it.updatedAtMillis }
     }
-  val pendingCount =
-    remember(allStoredTasks) { allStoredTasks.count { !it.isCompleted && !it.isSkipped } }
-  val completedHistoryCount = remember(allStoredTasks) { allStoredTasks.count { it.isCompleted } }
-  val skippedHistoryCount = remember(allStoredTasks) { allStoredTasks.count { it.isSkipped } }
+  val (pendingCount, completedHistoryCount, skippedHistoryCount) =
+    remember(allStoredTasks) {
+      var pending = 0
+      var completed = 0
+      var skipped = 0
+      for (task in allStoredTasks) {
+        when {
+          task.isCompleted -> completed++
+          task.isSkipped -> skipped++
+          else -> pending++
+        }
+      }
+      Triple(pending, completed, skipped)
+    }
   val completedOrSkippedCount = completedHistoryCount + skippedHistoryCount
   val displayedTasks =
     remember(allStoredTasks, selectedFilter) {
@@ -574,19 +563,15 @@ fun HistoryTabContent(
 fun MoreTabContent(
   uiState: TaskUiState,
   strings: UiStrings,
-  isDarkScreen: Boolean,
-  onSelectThemeMode: (AppThemeMode) -> Unit,
-  onSelectLanguage: (AppLanguage) -> Unit,
   onOpenVoiceSettings: () -> Unit,
-  onTestVoice: () -> Unit,
   onEditUserName: () -> Unit,
   onOpenSheetSettings: () -> Unit,
-  onOpenContact: () -> Unit,
   onToggleMorningPanchang: (Boolean) -> Unit,
   onPickMorningPanchangTime: () -> Unit,
   onPreviewMorningPanchang: () -> Unit,
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
-  onListenSuvichar: (String) -> Unit = {},
+  onOpenMoneyLedger: () -> Unit = {},
+  onOpenHomePreferences: () -> Unit = {},
 ) {
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -604,12 +589,6 @@ fun MoreTabContent(
         val birthDateText =
           remember(settings.birthDay, settings.birthMonth, settings.birthYear, settings.language) {
             if (settings.hasBirthDate) {
-              val locale =
-                when (settings.language) {
-                  AppLanguage.MARATHI -> Locale("mr", "IN")
-                  AppLanguage.HINDI -> Locale("hi", "IN")
-                  AppLanguage.ENGLISH -> Locale.ENGLISH
-                }
               val cal =
                 Calendar.getInstance().apply {
                   set(Calendar.YEAR, if (settings.birthYear >= 1900) settings.birthYear else 2000)
@@ -620,7 +599,7 @@ fun MoreTabContent(
                   )
                 }
               val pattern = if (settings.birthYear >= 1900) "dd MMM yyyy" else "dd MMM"
-              SimpleDateFormat(pattern, locale).format(Date(cal.timeInMillis))
+              SimpleDateFormat(pattern, settings.language.toLocale()).format(Date(cal.timeInMillis))
             } else {
               null
             }
@@ -651,7 +630,7 @@ fun MoreTabContent(
               modifier =
                 Modifier.size(48.dp)
                   .clip(CircleShape)
-                  .background(Brush.linearGradient(listOf(HeroStartLight, CoralAccentStart))),
+                  .background(ProfileAvatarBrush),
               contentAlignment = Alignment.Center,
             ) {
               Icon(
@@ -750,16 +729,18 @@ fun MoreTabContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
+            val internetBadgeBrush =
+              remember(uiState.isOnline) {
+                Brush.linearGradient(
+                  if (uiState.isOnline) listOf(AmberAccent, CoralAccentStart)
+                  else listOf(HeroStartLight, HeroMidLight)
+                )
+              }
             Box(
               modifier =
                 Modifier.size(40.dp)
                   .clip(RoundedCornerShape(12.dp))
-                  .background(
-                    Brush.linearGradient(
-                      if (uiState.isOnline) listOf(AmberAccent, CoralAccentStart)
-                      else listOf(HeroStartLight, HeroMidLight)
-                    )
-                  ),
+                  .background(internetBadgeBrush),
               contentAlignment = Alignment.Center,
             ) {
               Icon(
@@ -799,9 +780,28 @@ fun MoreTabContent(
         }
       }
 
-      // Action List Items: Voice Settings, Google Sheets Sync, Developer Contact
+      // Action List Items: Money Given, Voice Settings, Google Sheets Sync
       item(key = "more_action_rows") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          MoreActionTile(
+            title = strings.prefDialogTitle,
+            subtitle = strings.prefDrawerSubtitle(uiState.syncSettings.preferredCategories.size),
+            icon = Icons.Rounded.Tune,
+            badgeColors = listOf(HeroStartLight, AmberAccent),
+            onClick = onOpenHomePreferences,
+          )
+          val pendingLoans = uiState.pendingMoneyLoans
+          MoreActionTile(
+            title = strings.moneySectionTitle,
+            subtitle =
+              strings.moneyDrawerSubtitle(
+                MoneyLoanSmsHelper.formatRupees(uiState.totalMoneyGivenPending),
+                pendingLoans.size,
+              ),
+            icon = Icons.Rounded.CurrencyRupee,
+            badgeColors = listOf(AmberAccent, CoralAccentStart),
+            onClick = onOpenMoneyLedger,
+          )
           MoreActionTile(
             title = strings.voiceSettingsTitle,
             subtitle =
@@ -844,6 +844,7 @@ private fun MoreActionTile(
   badgeColors: List<Color>,
   onClick: () -> Unit,
 ) {
+  val badgeBrush = remember(badgeColors) { Brush.linearGradient(badgeColors) }
   Surface(
     shape = RoundedCornerShape(18.dp),
     color = MaterialTheme.colorScheme.surface,
@@ -863,7 +864,7 @@ private fun MoreActionTile(
         modifier =
           Modifier.size(40.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Brush.linearGradient(badgeColors)),
+            .background(badgeBrush),
         contentAlignment = Alignment.Center,
       ) {
         Icon(

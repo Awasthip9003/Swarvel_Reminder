@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
@@ -57,10 +56,7 @@ import com.example.panchang.UpcomingFestivalItem
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.GoldGlow
-import com.example.ui.theme.HeroEndDark
 import com.example.ui.theme.HeroMidDark
-import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.RubyPrimary
@@ -68,6 +64,12 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private val PanchangIconBrush = Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))
+private val MorningPanchangIconBrush = Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))
+private val AmavasyaBadgeBrush = Brush.linearGradient(listOf(HeroStartLight, RubyPrimary))
+private val PurnimaBadgeBrush = Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))
+private val DefaultFestivalBadgeBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
 
 enum class PanchangListFilter {
   ALL,
@@ -78,12 +80,11 @@ enum class PanchangListFilter {
 @Composable
 fun HinduPanchangTodayCard(
   info: HinduPanchangInfo,
-  morningEnabled: Boolean,
+  language: AppLanguage,
   morningHour: Int,
   morningMinute: Int,
   strings: UiStrings,
   onListenPanchang: (HinduPanchangInfo) -> Unit,
-  onClickMorningTime: () -> Unit,
   onAddReminderForSpecialDay: ((String, Long) -> Unit)? = null,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -96,22 +97,24 @@ fun HinduPanchangTodayCard(
     }
 
   val headerBrush =
-    Brush.horizontalGradient(
-      colors =
-        if (isDark) {
-          listOf(
-            HeroStartDark.copy(alpha = 0.75f),
-            HeroMidDark.copy(alpha = 0.55f),
-            AmberAccent.copy(alpha = 0.14f),
-          )
-        } else {
-          listOf(
-            Color(0xFFFFF4EA),
-            Color(0xFFFFEAE2),
-            Color(0xFFFEF3C7).copy(alpha = 0.72f),
-          )
-        }
-    )
+    remember(isDark) {
+      Brush.horizontalGradient(
+        colors =
+          if (isDark) {
+            listOf(
+              HeroStartDark.copy(alpha = 0.75f),
+              HeroMidDark.copy(alpha = 0.55f),
+              AmberAccent.copy(alpha = 0.14f),
+            )
+          } else {
+            listOf(
+              Color(0xFFFFF4EA),
+              Color(0xFFFFEAE2),
+              Color(0xFFFEF3C7).copy(alpha = 0.72f),
+            )
+          }
+      )
+    }
 
   Surface(
     shape = RoundedCornerShape(20.dp),
@@ -138,7 +141,7 @@ fun HinduPanchangTodayCard(
             modifier =
               Modifier.size(34.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))),
+                .background(PanchangIconBrush),
             contentAlignment = Alignment.Center,
           ) {
             Icon(
@@ -151,14 +154,8 @@ fun HinduPanchangTodayCard(
           }
           Column {
             val panchangDateLabel =
-              remember(info.dateMillis, strings) {
-                val locale =
-                  when (strings.navToday) {
-                    MarathiUiStrings.navToday -> Locale("mr", "IN")
-                    HindiUiStrings.navToday -> Locale("hi", "IN")
-                    else -> Locale.ENGLISH
-                  }
-                SimpleDateFormat("d MMMM yyyy", locale).format(Date(info.dateMillis))
+              remember(info.dateMillis, language) {
+                SimpleDateFormat("d MMMM yyyy", language.toLocale()).format(Date(info.dateMillis))
               }
             Text(
               text = "${strings.panchangTodayTitle} • $panchangDateLabel",
@@ -549,14 +546,11 @@ private fun UpcomingFestivalCard(
   onListen: () -> Unit,
   onAddReminder: (String, Long) -> Unit,
 ) {
-  val locale =
-    when (language) {
-      AppLanguage.MARATHI -> Locale("mr", "IN")
-      AppLanguage.HINDI -> Locale("hi", "IN")
-      AppLanguage.ENGLISH -> Locale.ENGLISH
-    }
   val dayNum = remember(item.dateMillis) { SimpleDateFormat("d", Locale.getDefault()).format(Date(item.dateMillis)) }
-  val monthShort = remember(item.dateMillis, locale) { SimpleDateFormat("MMM", locale).format(Date(item.dateMillis)) }
+  val monthShort =
+    remember(item.dateMillis, language) {
+      SimpleDateFormat("MMM", language.toLocale()).format(Date(item.dateMillis))
+    }
 
   val title =
     if (item.info.festivals.isNotEmpty()) item.info.festivals.joinToString(" • ")
@@ -571,9 +565,9 @@ private fun UpcomingFestivalCard(
 
   val badgeBrush =
     when {
-      item.info.isAmavasya -> Brush.linearGradient(listOf(HeroStartLight, RubyPrimary))
-      item.info.isPurnima -> Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))
-      else -> Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+      item.info.isAmavasya -> AmavasyaBadgeBrush
+      item.info.isPurnima -> PurnimaBadgeBrush
+      else -> DefaultFestivalBadgeBrush
     }
 
   Surface(
@@ -745,7 +739,7 @@ fun MorningPanchangSettingsCard(
           modifier =
             Modifier.size(40.dp)
               .clip(RoundedCornerShape(12.dp))
-              .background(Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))),
+              .background(MorningPanchangIconBrush),
           contentAlignment = Alignment.Center,
         ) {
           Icon(

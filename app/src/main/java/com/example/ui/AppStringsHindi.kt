@@ -4,39 +4,22 @@ internal object HindiUiStrings : UiStrings {
   override val appTitle = "स्वरवेल"
   override val appSubtitle = "हिंदी, मराठी और इंग्लिश वॉइस रिमाइंडर"
   override val syncNowDesc = "Google Sheet के साथ सिंक करें"
-  override val settingsDesc = "Google Sheets सिंक सेटिंग्स"
-  override val newReminder = "नया रिमाइंडर"
-  override val exactAlarmsActive = "सटीक अलार्म सक्रिय"
-  override val alarmPermissionNeeded = "अलार्म अनुमति आवश्यक"
   override val sheetLinked = "शीट जुड़ी हुई है"
   override val linkSheet = "शीट जोड़ें"
-  override val allClearTitle = "आज के सभी काम पूरे हैं"
-  override val activeRemindersTitle: (Int) -> String = { count -> "$count सक्रिय वॉइस रिमाइंडर" }
-  override val nextReminderPrefix = "अगला अलार्म"
-  override val heroEmptySubtitle = "सही समय पर अपनी चुनी हुई भाषा में वॉइस सूचना पाने के लिए नया रिमाइंडर जोड़ें।"
-  override val localModeStatus = "लोकल मोड • Google Sheet जोड़ने के लिए सेटिंग्स खोलें"
-  override val testVoice = "आवाज़ जांचें"
   override val statUpcoming = "आगामी"
   override val statCompleted = "पूर्ण"
-  override val statSynced = "सिंक"
   override val notifPermTitle = "नोटिफिकेशन अनुमति दें"
   override val notifPermDesc = "अलार्म बजने पर स्क्रीन पर रिमाइंडर कार्ड दिखाने के लिए आवश्यक है।"
   override val grantLabel = "अनुमति दें"
   override val exactAlarmPermTitle = "सटीक अलार्म अनुमति दें"
   override val exactAlarmPermDesc = "फोन लॉक होने पर भी सही समय पर वॉइस रिमाइंडर बोलने के लिए आवश्यक है।"
   override val openSettingsLabel = "सेटिंग्स"
-  override val filterAll: (Int) -> String = { count -> "सभी ($count)" }
-  override val filterUpcoming: (Int) -> String = { count -> "आगामी ($count)" }
-  override val filterDone: (Int) -> String = { count -> "पूर्ण ($count)" }
   override val announceNow = "अभी सुनें"
-  override val syncedLabel = "सिंक"
-  override val localLabel = "लोकल"
   override val emptyFilterTitle = "इस श्रेणी में कोई रिमाइंडर नहीं"
   override val emptyFilterDesc = "ऊपर का फ़िल्टर बदलें या नया वॉइस रिमाइंडर जोड़ें।"
   override val emptyNoTasksTitle = "अभी कोई रिमाइंडर नहीं है"
   override val emptyNoTasksDesc =
     "नया काम जोड़ें और स्वरवेल तय मिनट पर आपकी चुनी हुई भाषा में तेज़ आवाज़ में याद दिलाएगा।"
-  override val addVoiceReminderBtn = "वॉइस रिमाइंडर जोड़ें"
   override val sheetTitleNew = "नया वॉइस रिमाइंडर"
   override val sheetTitleEdit = "रिमाइंडर बदलें"
   override val taskNameLabel = "काम का नाम (हिंदी, मराठी या इंग्लिश)"
@@ -77,20 +60,14 @@ internal object HindiUiStrings : UiStrings {
   override val userNameFieldLabel = "आपका नाम"
   override val userNameFieldPlaceholder = "जैसे: गणेश या Rahul"
   override val continueBtn = "आगे बढ़ें"
-  override val editNameTitle = "अपना नाम बदलें"
   override val saveBtn = "सेव करें"
-  override val greetingPrefix = "नमस्ते"
   override val voiceSettingsTitle = "रिमाइंडर आवाज़ चुनें"
   override val voiceSettingsDesc = "चुनी हुई भाषा में केवल सर्वोत्तम महिला या पुरुष आवाज़ चुनें।"
   override val femaleVoiceTitle = "महिला आवाज़"
   override val femaleVoiceSubtitle = "स्पष्ट व मधुर स्वर (ऑफलाइन)"
   override val maleVoiceTitle = "पुरुष आवाज़"
   override val maleVoiceSubtitle = "गंभीर व स्पष्ट स्वर (ऑफलाइन)"
-  override val autoVoiceLabel = "ऑटो (सर्वोत्तम आवाज़)"
-  override val installedVoicesHeader = "उपलब्ध आवाज़"
   override val previewVoiceBtn = "आवाज़ सुनें"
-  override val voiceGoogleTip =
-    "चुनी हुई भाषा में डिवाइस की सर्वोत्तम ऑफलाइन आवाज़ का उपयोग होता है।"
   override val voicePillFemale = "महिला आवाज़"
   override val voicePillMale = "पुरुष आवाज़"
   override val chooseLanguageTitle = "ऐप और वॉइस भाषा चुनें"
@@ -110,23 +87,12 @@ internal object HindiUiStrings : UiStrings {
   override val instagramLabel = "Instagram"
   override val contactFooterDesc = "सुझाव, प्रतिक्रिया या सहयोग के लिए सीधे संपर्क करें।"
   override val copiedLabel: (String) -> String = { item -> "$item कॉपी किया गया!" }
-  override val contactCardHint = "डेवलपर जानकारी और संपर्क"
-  override val preferencesTitle = "ऐप सेटिंग्स और थीम"
-  override val themeSectionTitle = "ऐप थीम चुनें"
-  override val themeSystem = "सिस्टम"
-  override val themeLight = "लाइट"
-  override val themeDark = "डार्क"
   override val themeToggleDesc = "डार्क / लाइट मोड बदलें"
-  override val navHome = "होम"
-  override val navProgress = "प्रगति"
-  override val navContact = "संपर्क"
-  override val navPreferences = "सेटिंग्स"
   override val currentProgressTitle = "वर्तमान प्रगति"
   override val completeLabel = "पूर्ण"
   override val reminderFocusPill = "रिमाइंडर प्रकार"
   override val weeklyActivityTitle = "साप्ताहिक गतिविधि"
   override val allDaysLabel = "सभी"
-  override val todaySpotlightLabel = "आज के काम"
   override val enterAppBtn = "शुरू करें"
   override val closeBtn = "बंद करें"
   override val greetingMorning = "सुप्रभात"
@@ -139,6 +105,7 @@ internal object HindiUiStrings : UiStrings {
   override val catMeeting = "मीटिंग"
   override val catBirthday = "जन्मदिन"
   override val catYoga = "योग / ध्यान"
+  override val catMoney = "दिए गए पैसे"
   override val catGeneral = "अन्य"
   override val categoryFieldLabel = "रिमाइंडर श्रेणी चुनें"
   override val dailyRepeatLabel = "रोज़ जारी रखें (Daily Repeat)"
@@ -148,7 +115,6 @@ internal object HindiUiStrings : UiStrings {
   override val yogaPresetTitle = "योग व ध्यान"
   override val dailyRolledOverMsg: (String) -> String = { title -> "\"$title\" कल के लिए जारी रखा गया!" }
   override val profileTitle = "मेरा प्रोफ़ाइल"
-  override val profileSubtitle = "नाम, जन्म तिथि और राशि"
   override val birthDateLabel = "जन्म तिथि (वैकल्पिक)"
   override val birthDatePlaceholder = "जन्म तिथि चुनें (बर्थडे शुभकामना के लिए)"
   override val yourRashiLabel = "आपकी जन्म राशि"
@@ -211,20 +177,13 @@ internal object HindiUiStrings : UiStrings {
   override val onThisDayReadWikiBtn = "विस्तार से"
   override val onThisDayEmptyMsg = "इस तिथि के लिए विवरण उपलब्ध नहीं हैं।"
   override val onThisDayErrorMsg = "जन्म और मृत्यु अपडेट लोड नहीं हो सके।"
-  override val todayNewsCardTitle = "आज की प्रमुख खबरें व दिनविशेष"
-  override val todayNewsCardCta = "पढ़ें"
-  override val todayNewsBirthsDeathsSummary: (Int, Int) -> String = { births, deaths ->
-    "आज $births जन्म व $deaths स्मृति/मृत्यु अपडेट"
-  }
   override val snoozedBanner: (String, Int) -> String = { title, mins ->
     "\"$title\" को $mins मिनट आगे बढ़ाया गया"
   }
   override val skippedBanner: (String) -> String = { title -> "\"$title\" छोड़ा गया" }
   override val historyEmptyTitle = "अभी कोई कार्य सेव नहीं है"
   override val historyEmptyDesc = "आपके द्वारा जोड़े गए पूर्ण और बाकी सभी कार्य यहाँ स्टोर रहेंगे।"
-  override val timelineTitle = "रिमाइंडर टाइमलाइन"
   override val moreTitle = "सेटिंग्स और प्रोफ़ाइल"
-  override val testVoiceBtn = "आवाज़ जांचें"
   override val backupWorkerActiveLabel = "WorkManager बैकअप सक्रिय (हर 15 मिनट)"
   override val backupWorkerPausedLabel = "बैकग्राउंड बैकअप बंद है"
   override val pendingBackupLabel: (Int) -> String = { count -> "$count रिमाइंडर बैकअप के लिए बाकी" }
@@ -278,22 +237,6 @@ internal object HindiUiStrings : UiStrings {
   override val rashiRemedyLabel = "आज का उपाय"
   override val rashiCareerLabel = "कार्य व करियर"
   override val rashiHealthLabel = "स्वास्थ्य व मन"
-  override val hintsTitle = "ऐप उपयोग हिंट्स (मदद)"
-  override val hintsSubtitle = "स्वरवेल ऐप का आसान मार्गदर्शन"
-  override val hintsButtonDesc = "ऐप हिंट्स देखें"
-  override val hintVoiceTitle = "1. बोलकर रिमाइंडर जोड़ें"
-  override val hintVoiceDesc =
-    "नीचे माइक बटन दबाकर '10 मिनट बाद दवा लेना' बोलें; काम और समय अपने आप सेट हो जाएगा।"
-  override val hintPanchangTitle = "2. हिंदू पंचांग, अमावस्या और त्योहार"
-  override val hintPanchangDesc =
-    "आज का वार, तिथि, अमावस्या और त्योहार होम और कैलेंडर टैब में दिखते हैं और रोज़ सुबह आवाज़ में सुनाए जाते हैं।"
-  override val hintActionsTitle = "3. पूर्ण, स्नूज़ और छोड़ें"
-  override val hintActionsDesc = "कार्ड पर 'पूर्ण/ली गई' दबाएं, 10 मिनट आगे बढ़ाने के लिए 'स्नूज़' या 'छोड़ें' चुनें।"
-  override val hintThemeTitle = "4. लाइट / डार्क और भाषा बटन"
-  override val hintThemeDesc =
-    "ऊपर दाईं ओर सूरज/चांद बटन से लाइट या डार्क मोड बदलें और मराठी/हिंदी/इंग्लिश भाषा चुनें।"
-  override val hintBackupTitle = "5. Google Sheets बैकअप"
-  override val hintBackupDesc = "सिंक बटन दबाकर अपने सभी रिमाइंडर Google Sheet में सुरक्षित रखें।"
   override val msgEnterTaskName = "कृपया काम का नाम लिखें।"
   override val msgAlarmScheduled: (String) -> String = { title -> "\"$title\" के लिए सटीक वॉइस अलार्म सेट हुआ!" }
   override val msgExactAlarmPermNeeded = "काम सेव हुआ। समय पर आवाज़ के लिए सटीक अलार्म अनुमति दें।"
@@ -304,7 +247,6 @@ internal object HindiUiStrings : UiStrings {
   override val msgSyncedTasks: (Int, Int) -> String = { fetched, uploaded ->
     "$fetched काम सिंक हुए ($uploaded अपलोड किए गए)"
   }
-  override val msgAddSheetUrl = "शीट से सिंक करने के लिए Google Apps Script URL जोड़ें"
   override val msgQueuedWorkManager: (String) -> String = { msg -> "WorkManager कतार में जोड़ा गया: $msg" }
   override val msgInvalidSheetUrl: (String) -> String = { msg -> "अमान्य Sheet URL: $msg" }
   override val msgNotifGranted = "नोटिफिकेशन अनुमति मिल गई!"
@@ -338,4 +280,119 @@ internal object HindiUiStrings : UiStrings {
   override val searchHistoryMatches = "इतिहास से मिले परिणाम"
   override val historyTabDesc = "आपके द्वारा जोड़े गए पूर्ण और बाकी सभी कार्य यहाँ सुरक्षित स्टोर रहते हैं। आप इन्हें यहाँ से पूर्ण, पुनः सक्रिय, एडिट या डिलीट कर सकते हैं।"
   override val timelineTabDesc = "साप्ताहिक प्रगति, रिमाइंडर पूर्ण करने की दर और दिन-प्रतिदिन के कार्यों के आँकड़े यहाँ दिखते हैं।"
+  override val moneySectionTitle = "दिए गए पैसे व उधार खाता"
+  override val moneySummaryTitle = "दी गई राशि (लेना बाकी)"
+  override val moneyPendingTotalLabel: (String, Int) -> String = { total, people ->
+    "$total लेना बाकी • $people लोग"
+  }
+  override val moneyAddBtn = "राशि जोड़ें"
+  override val moneyViewAllBtn = "सभी देखें"
+  override val moneySheetTitleNew = "दी गई राशि जोड़ें"
+  override val moneySheetTitleEdit = "राशि विवरण सुधारें"
+  override val moneyPersonNameLabel = "व्यक्ति का नाम"
+  override val moneyPersonNamePlaceholder = "उदा. राहुल शर्मा"
+  override val moneyPhoneLabel = "मोबाइल नंबर (SMS के लिए)"
+  override val moneyPhonePlaceholder = "उदा. 98XXXXXXXX"
+  override val moneyPickContactDesc = "संपर्क से चुनें"
+  override val moneyAmountLabel = "दी गई राशि (₹)"
+  override val moneyAmountPlaceholder = "उदा. 5000"
+  override val moneyGivenDateLabel = "देने की तारीख"
+  override val moneyDueDateLabel = "वापसी तारीख"
+  override val moneyDueTimeLabel = "रिमाइंडर समय"
+  override val moneyQuick1Day = "+1 दिन"
+  override val moneyQuick3Days = "+3 दिन"
+  override val moneyQuick7Days = "+7 दिन"
+  override val moneyQuick1Month = "+1 महीना"
+  override val moneyNotesLabel = "विवरण / कारण (वैकल्पिक)"
+  override val moneyNotesPlaceholder = "उदा. घरेलू ज़रूरत के लिए"
+  override val moneyVoiceReminderToggle = "वॉइस रिमाइंडर व अलार्म सेट करें"
+  override val moneyVoiceReminderDesc = "तय तारीख व समय पर SwarVel आपको बोलकर याद दिलाएगा"
+  override val moneySendSmsOnSaveToggle = "सेव करते ही टेक्स्ट मैसेज (SMS) भेजें"
+  override val moneySendSmsOnSaveDesc = "व्यक्ति के लिए तैयार मैसेज के साथ सीधे SMS ऐप खुलेगा"
+  override val moneySmsPreviewLabel = "व्यक्ति को जाने वाला मैसेज (SMS):"
+  override val moneySendSmsBtn = "मैसेज भेजें"
+  override val moneyMarkReturnedBtn = "वापस मिले"
+  override val moneyReopenBtn = "फिर से बाकी रखें"
+  override val moneyPendingBadge = "लेना बाकी"
+  override val moneyReturnedBadge = "वापस मिले"
+  override val moneyOverdueBadge = "तारीख बीत गई"
+  override val moneyFilterAll: (Int) -> String = { count -> "सभी ($count)" }
+  override val moneyFilterPending: (Int) -> String = { count -> "बाकी ($count)" }
+  override val moneyFilterReturned: (Int) -> String = { count -> "मिले ($count)" }
+  override val moneyEmptyTitle = "अभी कोई राशि दर्ज नहीं है"
+  override val moneyEmptyDesc = "किसी व्यक्ति को दिए पैसे, वापसी तारीख और वॉइस रिमाइंडर यहाँ सेव करें और सीधे SMS भेजें।"
+  override val moneySavedMsg: (String, String) -> String = { amount, person ->
+    "$person को दिए गए $amount और रिमाइंडर सेव हुए!"
+  }
+  override val moneyReturnedMsg: (String) -> String = { person ->
+    "$person की राशि वापस मिली के रूप में दर्ज की गई!"
+  }
+  override val moneyReopenedMsg: (String) -> String = { person ->
+    "$person की एंट्री फिर से बाकी में रखी गई।"
+  }
+  override val moneyDeletedMsg: (String) -> String = { person ->
+    "$person की राशि एंट्री हटाई गई।"
+  }
+  override val moneySmsCopiedFallback = "SMS ऐप नहीं मिला — मैसेज क्लिपबोर्ड पर कॉपी हो गया है।"
+  override val moneyValidationMsg = "कृपया व्यक्ति का नाम और सही राशि लिखें।"
+  override val moneyDeleteConfirmMsg: (String, String) -> String = { person, amount ->
+    "क्या आप $person ($amount) की एंट्री और उसका रिमाइंडर हमेशा के लिए हटाना चाहते हैं?"
+  }
+  override val moneyDrawerSubtitle: (String, Int) -> String = { total, count ->
+    if (count > 0) "$total लेना बाकी • $count प्रविष्टियाँ" else "उधार खाता, रिमाइंडर व SMS"
+  }
+  override val prefCustomizeBtn = "पसंद चुनें"
+  override val prefDialogTitle = "पसंद के अनुसार टास्क व कार्ड"
+  override val prefTaskCategoriesTitle = "मुख्य स्क्रीन पर कौन-से टास्क दिखें?"
+  override val prefTaskCategoriesDesc = "केवल चुनी हुई श्रेणियों के टास्क मुख्य स्क्रीन पर दिखेंगे।"
+  override val prefSelectAllBtn = "सभी चुनें"
+  override val prefDailyCardsTitle = "दैनिक कार्ड व सुविचार"
+  override val prefSuvicharUntil1150 = "आज का सुविचार (सुबह 11:50 बजे तक)"
+  override val prefSuvicharUntil1150Desc = "सुविचार कार्ड केवल सुबह 11:50 बजे तक ही दिखेगा"
+  override val prefSummaryMetrics = "प्रगति सारांश (Adherence / पूर्ण)"
+  override val prefPanchangCard = "आज का हिंदू पंचांग"
+  override val prefRashifalCard = "दैनिक राशिफल"
+  override val prefSavedMsg = "आपकी पसंद के अनुसार मुख्य स्क्रीन अपडेट हो गई!"
+  override val prefDrawerSubtitle: (Int) -> String = { count ->
+    "$count टास्क प्रकार चुने गए"
+  }
+  override val khataSearchHint = "व्यक्ति का नाम या मोबाइल खोजें..."
+  override val khataFilterOverdue: (Int) -> String = { count -> "तारीख बीत गई ($count)" }
+  override val khataTotalGivenStat = "कुल दिए"
+  override val khataTotalGotStat = "कुल मिले"
+  override val khataYouGaveBtn = "दिए +"
+  override val khataYouGotBtn = "मिले -"
+  override val khataPassbookBtn = "खाता देखें"
+  override val khataExtendTimeBtn = "समय बढ़ाएं"
+  override val khataExtendTitle = "वापसी समय बढ़ाएं (Extend)"
+  override val khataCurrentDueLabel = "वर्तमान वापसी तारीख"
+  override val khataNewDueLabel = "नई बढ़ाई गई तारीख"
+  override val khataQuick15Days = "+15 दिन"
+  override val khataQuick3Months = "+3 महीने"
+  override val khataExtendNoteHint = "कारण (उदा. व्यक्ति ने 1 सप्ताह समय माँगा)"
+  override val khataExtendSmsToggle = "बढ़ी हुई तारीख का SMS भेजें"
+  override val khataSavePdfBtn = "PDF सेव"
+  override val khataSendPdfBtn = "PDF भेजें"
+  override val khataAllPdfLabel = "सभी लेनदेन PDF"
+  override val khataPersonPdfLabel = "इस खाते की PDF"
+  override val khataPdfSavedMsg = "PDF फ़ाइल सफलतापूर्वक सेव हो गई!"
+  override val khataPdfErrorMsg = "PDF बनाने में समस्या आई।"
+  override val khataGaveDialogTitle = "अतिरिक्त राशि दी (+)"
+  override val khataGotDialogTitle = "राशि प्राप्त हुई (-)"
+  override val khataFullRemainingChip: (String) -> String = { amt -> "पूरा शेष: $amt" }
+  override val khataTxDateLabel = "लेनदेन की तारीख"
+  override val khataSendTxSmsToggle = "दर्ज होते ही व्यक्ति को SMS भेजें"
+  override val khataPassbookEmpty = "इस खाते में अभी कोई लेनदेन दर्ज नहीं है।"
+  override val khataGaveAddedMsg: (String, String) -> String = { amt, person ->
+    "$person के खाते में $amt (दिए) दर्ज किए गए!"
+  }
+  override val khataGotRecordedMsg: (String, String) -> String = { amt, person ->
+    "$person से $amt प्राप्त हुए के रूप में दर्ज!"
+  }
+  override val khataExtendedMsg: (String) -> String = { person ->
+    "$person की वापसी तारीख बढ़ाकर रिमाइंडर अपडेट किया गया!"
+  }
+  override val khataExtendedEntryTitle = "समय बढ़ाया गया"
+  override val khataCallBtn = "कॉल करें"
+  override val khataRemainingLabel = "लेना बाकी"
 }
