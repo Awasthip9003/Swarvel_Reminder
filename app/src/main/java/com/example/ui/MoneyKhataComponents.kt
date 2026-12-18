@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,9 +76,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,17 +96,35 @@ import com.example.data.MoneyLoanSmsHelper
 import com.example.data.MoneyTransactionEntity
 import com.example.data.MoneyTransactionType
 import com.example.ui.theme.AmberAccent
-import com.example.ui.theme.HeroMidLight
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
+import com.example.ui.theme.CoralAccentEnd
+import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.CoralSecondary
+import com.example.ui.theme.Emerald3DDeep
+import com.example.ui.theme.Emerald3DMid
+import com.example.ui.theme.Emerald3DTop
+import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.rememberThreeDHeroBrush
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val KhataPassbookBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
-private val KhataGaveColor = Color(0xFFC62828)
-private val KhataGotColor = Color(0xFF1B7A43)
+private val KhataGaveColor = Color(0xFFC84309)
+private val KhataGotColor = Color(0xFF047857)
+private val KhataGaveDarkColor = Color(0xFFFFA15C)
+private val KhataGotDarkColor = Color(0xFF34D399)
 
 private data class PassbookRow(
   val transaction: MoneyTransactionEntity,
@@ -156,14 +180,23 @@ fun MoneyKhataPersonDetailView(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item(key = "khata_person_header") {
+          val passbookBrush = rememberThreeDHeroBrush()
+          val headerShape = RoundedCornerShape(24.dp)
           Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = headerShape,
             color = Color.Transparent,
-            shadowElevation = 5.dp,
+            border = threeDBevelBorder(isDark = true, accentColor = CoralSecondary, width = 1.4.dp),
             modifier =
               Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(KhataPassbookBrush)
+                .shadow(
+                  elevation = 12.dp,
+                  shape = headerShape,
+                  ambientColor = HeroStartLight.copy(alpha = 0.50f),
+                  spotColor = HeroStartLight.copy(alpha = 0.65f),
+                )
+                .clip(headerShape)
+                .background(passbookBrush)
+                .threeDTopGloss(cornerRadius = 24.dp, topAlpha = 0.18f)
                 .testTag("khata_person_header_card"),
           ) {
             Column(
@@ -313,7 +346,7 @@ fun MoneyKhataPersonDetailView(
                   colors =
                     ButtonDefaults.filledTonalButtonColors(
                       containerColor = Color.White,
-                      contentColor = HeroStartLight,
+                      contentColor = Color(0xFF141110),
                     ),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                   modifier =
@@ -328,45 +361,86 @@ fun MoneyKhataPersonDetailView(
           }
         }
 
-        // Quick communication & PDF statement action card
+        // 3D Quick communication & PDF statement action card
         item(key = "khata_person_actions") {
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+          ThreeDCardSurface(
+            shape = RoundedCornerShape(18.dp),
+            accentColor = MaterialTheme.colorScheme.primary,
+            highlighted = false,
+            elevation = 6.dp,
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
               modifier = Modifier.fillMaxWidth().padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 if (loan.phoneNumber.isNotBlank()) {
-                  OutlinedButton(
+                  ThreeDSoftPill(
                     onClick = { onCallPerson(loan.phoneNumber) },
-                    modifier =
-                      Modifier.weight(1f).minimumInteractiveComponentSize().testTag("khata_call_btn"),
+                    selected = false,
+                    shape = RoundedCornerShape(12.dp),
+                    cornerRadius = 12.dp,
+                    modifier = Modifier.weight(1f).testTag("khata_call_btn"),
                   ) {
-                    Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(strings.khataCallBtn, maxLines = 1)
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.Center,
+                    ) {
+                      Icon(
+                        Icons.Rounded.Phone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp),
+                      )
+                      Spacer(Modifier.width(5.dp))
+                      Text(
+                        strings.khataCallBtn,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                      )
+                    }
                   }
                 }
-                FilledTonalButton(
+                ThreeDPushSurface(
                   onClick = { onSendSms(loan) },
-                  modifier =
-                    Modifier.weight(1f).minimumInteractiveComponentSize().testTag("khata_sms_btn"),
+                  fillWidth = true,
+                  shape = RoundedCornerShape(999.dp),
+                  cornerRadius = 999.dp,
+                  topColor = Azure3DTop,
+                  midColor = Azure3DMid,
+                  deepColor = Azure3DDeep,
+                  ledgeColor = CoralLedgeDeep,
+                  elevation = 4.dp,
+                  ledgeHeight = 2.dp,
+                  modifier = Modifier.weight(1f).testTag("khata_sms_btn"),
                 ) {
-                  Icon(
-                    Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                  )
-                  Spacer(Modifier.width(5.dp))
-                  Text(strings.moneySendSmsBtn, maxLines = 1)
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                  ) {
+                    Icon(
+                      Icons.AutoMirrored.Rounded.Send,
+                      contentDescription = null,
+                      tint = Color.White,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                      strings.moneySendSmsBtn,
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.Bold,
+                      color = Color.White,
+                      maxLines = 1,
+                    )
+                  }
                 }
               }
 
@@ -377,35 +451,85 @@ fun MoneyKhataPersonDetailView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Rounded.PictureAsPdf,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.size(18.dp),
-                )
+                ThreeDIconOrb(
+                  orbSize = 34.dp,
+                  cornerRadius = 10.dp,
+                  topColor = CoralAccentStart,
+                  bottomColor = CoralAccentEnd,
+                  ledgeColor = CoralLedgeDeep,
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.PictureAsPdf,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp),
+                  )
+                }
                 Text(
                   text = strings.khataPersonPdfLabel,
                   style = MaterialTheme.typography.labelLarge,
                   fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
                   modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(
+                ThreeDSoftPill(
                   onClick = { onSavePersonPdf(loan, sortedAsc) },
-                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("khata_save_person_pdf_btn"),
+                  selected = false,
+                  shape = RoundedCornerShape(999.dp),
+                  cornerRadius = 999.dp,
+                  modifier = Modifier.testTag("khata_save_person_pdf_btn"),
                 ) {
-                  Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp))
-                  Text(strings.khataSavePdfBtn, maxLines = 1)
+                  Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Icon(
+                      Icons.Rounded.Download,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                      strings.khataSavePdfBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                      maxLines = 1,
+                    )
+                  }
                 }
-                Button(
+                ThreeDPushSurface(
                   onClick = { onSendPersonPdf(loan, sortedAsc) },
-                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("khata_send_person_pdf_btn"),
+                  shape = RoundedCornerShape(999.dp),
+                  cornerRadius = 999.dp,
+                  topColor = Azure3DTop,
+                  midColor = Azure3DMid,
+                  deepColor = Azure3DDeep,
+                  ledgeColor = CoralLedgeDeep,
+                  elevation = 4.dp,
+                  ledgeHeight = 2.dp,
+                  modifier = Modifier.testTag("khata_send_person_pdf_btn"),
                 ) {
-                  Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp))
-                  Text(strings.khataSendPdfBtn, maxLines = 1)
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Icon(
+                      Icons.Rounded.Share,
+                      contentDescription = null,
+                      tint = Color.White,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                      strings.khataSendPdfBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = Color.White,
+                      maxLines = 1,
+                    )
+                  }
                 }
               }
             }
@@ -414,10 +538,11 @@ fun MoneyKhataPersonDetailView(
 
         if (passbookRowsDesc.isEmpty()) {
           item(key = "khata_passbook_empty") {
-            Surface(
+            ThreeDCardSurface(
               shape = RoundedCornerShape(16.dp),
-              color = MaterialTheme.colorScheme.surface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+              accentColor = MaterialTheme.colorScheme.primary,
+              highlighted = false,
+              elevation = 4.dp,
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(
@@ -434,10 +559,11 @@ fun MoneyKhataPersonDetailView(
             val accentColor =
               when (tx.transactionType) {
                 MoneyTransactionType.GIVEN ->
-                  if (isDark) Color(0xFFFF8A80) else KhataGaveColor
+                  if (isDark) KhataGaveDarkColor else KhataGaveColor
                 MoneyTransactionType.RECEIVED ->
-                  if (isDark) Color(0xFF69F0AE) else KhataGotColor
-                MoneyTransactionType.DUE_EXTENDED -> AmberAccent
+                  if (isDark) KhataGotDarkColor else KhataGotColor
+                MoneyTransactionType.DUE_EXTENDED ->
+                  if (isDark) MaterialTheme.colorScheme.tertiary else GoldTertiary
               }
             val badgeIcon =
               when (tx.transactionType) {
@@ -455,10 +581,11 @@ fun MoneyKhataPersonDetailView(
                   "${strings.khataExtendedEntryTitle}: ${dateFmt.format(Date(tx.previousDueAtMillis))} → ${dateFmt.format(Date(tx.newDueAtMillis))}"
               }
 
-            Surface(
-              shape = RoundedCornerShape(14.dp),
-              color = MaterialTheme.colorScheme.surface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            ThreeDCardSurface(
+              shape = RoundedCornerShape(16.dp),
+              accentColor = accentColor,
+              highlighted = false,
+              elevation = 4.dp,
               modifier = Modifier.fillMaxWidth().testTag("khata_tx_row_${tx.id}"),
             ) {
               Row(
@@ -466,17 +593,32 @@ fun MoneyKhataPersonDetailView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Box(
-                  modifier =
-                    Modifier.size(34.dp)
-                      .clip(CircleShape)
-                      .background(accentColor.copy(alpha = if (isDark) 0.22f else 0.12f)),
-                  contentAlignment = Alignment.Center,
+                ThreeDIconOrb(
+                  orbSize = 36.dp,
+                  cornerRadius = 999.dp,
+                  topColor =
+                    when (tx.transactionType) {
+                      MoneyTransactionType.GIVEN -> CoralAccentStart
+                      MoneyTransactionType.RECEIVED -> Emerald3DTop
+                      MoneyTransactionType.DUE_EXTENDED -> AmberAccent
+                    },
+                  bottomColor =
+                    when (tx.transactionType) {
+                      MoneyTransactionType.GIVEN -> CoralAccentEnd
+                      MoneyTransactionType.RECEIVED -> Emerald3DDeep
+                      MoneyTransactionType.DUE_EXTENDED -> GoldTertiary
+                    },
+                  ledgeColor =
+                    when (tx.transactionType) {
+                      MoneyTransactionType.GIVEN -> CoralLedgeDeep
+                      MoneyTransactionType.RECEIVED -> Emerald3DDeep
+                      MoneyTransactionType.DUE_EXTENDED -> CoralLedgeDeep
+                    },
                 ) {
                   Icon(
                     imageVector = badgeIcon,
                     contentDescription = titleText,
-                    tint = accentColor,
+                    tint = Color.White,
                     modifier = Modifier.size(18.dp),
                   )
                 }
@@ -519,11 +661,11 @@ fun MoneyKhataPersonDetailView(
         }
       }
 
-      // Sticky Khatabook dual CTA bar: YOU GAVE (+) / YOU GOT (-)
+      // Sticky 3D Khatabook dual CTA bar: YOU GAVE (+) / YOU GOT (-)
       Surface(
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        border = threeDBevelBorder(isDark = isDark, accentColor = MaterialTheme.colorScheme.primary, width = 1.dp),
+        shadowElevation = 10.dp,
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
@@ -533,36 +675,52 @@ fun MoneyKhataPersonDetailView(
               .navigationBarsPadding(),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Button(
+          ThreeDPushSurface(
             onClick = { onRequestAddTransaction(loan, MoneyTransactionType.GIVEN) },
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = KhataGaveColor,
-                contentColor = Color.White,
-              ),
-            shape = RoundedCornerShape(14.dp),
-            modifier =
-              Modifier.weight(1f).height(48.dp).testTag("khata_passbook_you_gave_btn"),
+            fillWidth = true,
+            shape = RoundedCornerShape(999.dp),
+            cornerRadius = 999.dp,
+            topColor = CoralAccentStart,
+            midColor = CoralAccentEnd,
+            deepColor = CoralAccentEnd,
+            ledgeColor = CoralLedgeDeep,
+            elevation = 6.dp,
+            ledgeHeight = 2.5.dp,
+            modifier = Modifier.weight(1f).testTag("khata_passbook_you_gave_btn"),
           ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(strings.khataYouGaveBtn, fontWeight = FontWeight.ExtraBold)
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.Center,
+            ) {
+              Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(strings.khataYouGaveBtn, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
           }
 
-          Button(
+          ThreeDPushSurface(
             onClick = { onRequestAddTransaction(loan, MoneyTransactionType.RECEIVED) },
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = KhataGotColor,
-                contentColor = Color.White,
-              ),
-            shape = RoundedCornerShape(14.dp),
-            modifier =
-              Modifier.weight(1f).height(48.dp).testTag("khata_passbook_you_got_btn"),
+            fillWidth = true,
+            shape = RoundedCornerShape(999.dp),
+            cornerRadius = 999.dp,
+            topColor = Emerald3DTop,
+            midColor = Emerald3DMid,
+            deepColor = Emerald3DDeep,
+            ledgeColor = Emerald3DDeep,
+            elevation = 6.dp,
+            ledgeHeight = 2.5.dp,
+            modifier = Modifier.weight(1f).testTag("khata_passbook_you_got_btn"),
           ) {
-            Icon(Icons.Rounded.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(strings.khataYouGotBtn, fontWeight = FontWeight.ExtraBold)
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.Center,
+            ) {
+              Icon(Icons.Rounded.Remove, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(strings.khataYouGotBtn, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
           }
         }
       }
@@ -599,10 +757,29 @@ fun ExtendDueDateDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    properties = DialogProperties(dismissOnBackPress = false),
     title = { Text(text = strings.khataExtendTitle, fontWeight = FontWeight.Bold) },
     text = {
+      val density = LocalDensity.current
+      val keyboardController = LocalSoftwareKeyboardController.current
+      val focusManager = LocalFocusManager.current
+      val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+      var isInputFocused by remember { mutableStateOf(false) }
+
+      BackHandler {
+        if (isImeVisible || isInputFocused) {
+          keyboardController?.hide()
+          focusManager.clearFocus(force = true)
+        } else {
+          onDismiss()
+        }
+      }
+
       Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier =
+          Modifier.fillMaxWidth()
+            .onFocusChanged { isInputFocused = it.hasFocus }
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
@@ -610,7 +787,7 @@ fun ExtendDueDateDialog(
             "${loan.personName} • ${MoneyLoanSmsHelper.formatRupees(loan.amountRupees)}",
           style = MaterialTheme.typography.titleSmall,
           fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text =
@@ -657,7 +834,7 @@ fun ExtendDueDateDialog(
             Text(
               text = strings.khataNewDueLabel,
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.primary,
+              color = MaterialTheme.colorScheme.secondary,
               fontWeight = FontWeight.Bold,
             )
             Row(
@@ -828,22 +1005,49 @@ fun KhataTransactionDialog(
   var sendSms by remember(loan.id, type) { mutableStateOf(false) }
   var showDatePicker by remember { mutableStateOf(false) }
 
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val dateFmt = remember(language) { SimpleDateFormat("dd MMM yyyy", language.toLocale()) }
   val parsedAmount = amountText.trim().replace(",", "").toDoubleOrNull() ?: 0.0
   val isGave = type == MoneyTransactionType.GIVEN
+  val accentTextColor =
+    when {
+      isGave && isDark -> KhataGaveDarkColor
+      isGave -> KhataGaveColor
+      isDark -> KhataGotDarkColor
+      else -> KhataGotColor
+    }
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    properties = DialogProperties(dismissOnBackPress = false),
     title = {
       Text(
         text = if (isGave) strings.khataGaveDialogTitle else strings.khataGotDialogTitle,
         fontWeight = FontWeight.Bold,
-        color = if (isGave) KhataGaveColor else KhataGotColor,
+        color = accentTextColor,
       )
     },
     text = {
+      val density = LocalDensity.current
+      val keyboardController = LocalSoftwareKeyboardController.current
+      val focusManager = LocalFocusManager.current
+      val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+      var isInputFocused by remember { mutableStateOf(false) }
+
+      BackHandler {
+        if (isImeVisible || isInputFocused) {
+          keyboardController?.hide()
+          focusManager.clearFocus(force = true)
+        } else {
+          onDismiss()
+        }
+      }
+
       Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier =
+          Modifier.fillMaxWidth()
+            .onFocusChanged { isInputFocused = it.hasFocus }
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
@@ -851,6 +1055,7 @@ fun KhataTransactionDialog(
             "${loan.personName} • ${strings.khataRemainingLabel}: ${MoneyLoanSmsHelper.formatRupees(remainingBalance)}",
           style = MaterialTheme.typography.titleSmall,
           fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
         )
 
         OutlinedTextField(
@@ -865,7 +1070,7 @@ fun KhataTransactionDialog(
             Icon(
               Icons.Rounded.CurrencyRupee,
               contentDescription = null,
-              tint = if (isGave) KhataGaveColor else KhataGotColor,
+              tint = accentTextColor,
             )
           },
           singleLine = true,

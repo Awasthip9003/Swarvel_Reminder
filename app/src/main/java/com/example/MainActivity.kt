@@ -1,14 +1,11 @@
 package com.example
 
 import android.Manifest
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,14 +34,17 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,6 +75,7 @@ import com.example.ui.TaskViewModel
 import com.example.ui.UserNameOnboardingScreen
 import com.example.ui.UserProfileDialog
 import com.example.ui.VoiceSettingsDialog
+import com.example.ui.VoiceTaskCaptureDialog
 import com.example.ui.theme.SmaranTheme
 
 private enum class EntryStage {
@@ -110,6 +111,14 @@ class MainActivity : ComponentActivity() {
           AppThemeMode.LIGHT -> false
           AppThemeMode.DARK -> true
         }
+      val view = LocalView.current
+      if (!view.isInEditMode) {
+        SideEffect {
+          val controller = WindowCompat.getInsetsController(window, view)
+          controller.isAppearanceLightStatusBars = !useDarkTheme
+          controller.isAppearanceLightNavigationBars = !useDarkTheme
+        }
+      }
 
       SmaranTheme(darkTheme = useDarkTheme) {
         val lifecycleOwner = LocalLifecycleOwner.current
@@ -125,6 +134,7 @@ class MainActivity : ComponentActivity() {
         var showSheetDialog by remember { mutableStateOf(false) }
         var showEditNameDialog by remember { mutableStateOf(false) }
         var showVoiceDialog by remember { mutableStateOf(false) }
+        var showVoiceCaptureDialog by remember { mutableStateOf(false) }
         var showHomePreferencesDialog by remember { mutableStateOf(false) }
         var showMorningPanchangTimeDialog by remember { mutableStateOf(false) }
         var showExitConfirmDialog by remember { mutableStateOf(false) }
@@ -192,32 +202,6 @@ class MainActivity : ComponentActivity() {
                   }
                   .getOrDefault(false)
               viewModel.showMessage(if (saved) strings.khataPdfSavedMsg else strings.khataPdfErrorMsg)
-            }
-          }
-
-        // Quick voice-to-text task creation launcher from Home screen.
-        val quickVoiceTaskLauncher =
-          rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.StartActivityForResult()
-          ) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-              val spoken =
-                result.data
-                  ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                  ?.firstOrNull()
-                  ?.trim()
-                  .orEmpty()
-              if (spoken.isNotEmpty()) {
-                val parsed = VoiceTaskParser.parseSpokenTask(spoken)
-                editingTask = null
-                prefilledTitle = parsed.title
-                prefilledTriggerAtMillis = parsed.triggerAtMillis
-                showAddSheet = true
-                if (parsed.triggerAtMillis != null) {
-                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
-                  viewModel.showMessage(strings.speakTimeDetectedBanner)
-                }
-              }
             }
           }
 
@@ -294,20 +278,14 @@ class MainActivity : ComponentActivity() {
                   prefilledTriggerAtMillis = null
                   showAddSheet = true
                 },
+                onAddTaskForDate = { triggerMillis ->
+                  editingTask = null
+                  prefilledTitle = ""
+                  prefilledTriggerAtMillis = triggerMillis
+                  showAddSheet = true
+                },
                 onVoiceCreateClick = {
-                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
-                  val intent =
-                    VoiceTaskParser.createSpeechIntent(
-                      language = uiState.syncSettings.language,
-                      prompt = strings.speakTitlePrompt,
-                    )
-                  try {
-                    quickVoiceTaskLauncher.launch(intent)
-                  } catch (_: ActivityNotFoundException) {
-                    viewModel.showMessage(strings.voiceNotSupportedMsg)
-                  } catch (_: SecurityException) {
-                    viewModel.showMessage(strings.voiceNotSupportedMsg)
-                  }
+                  showVoiceCaptureDialog = true
                 },
                 onEditTask = { task ->
                   editingTask = task
@@ -655,6 +633,7 @@ class MainActivity : ComponentActivity() {
                   }
                 },
                 onOpenHomePreferences = { showHomePreferencesDialog = true },
+                onUndoTaskAction = viewModel::undoLastTaskAction,
               )
 
               if (!uiState.syncSettings.internetConsentAsked) {
@@ -688,6 +667,29 @@ class MainActivity : ComponentActivity() {
                       modifier = Modifier.testTag("deny_internet_sync_button"),
                     ) {
                       Text(strings.internetDenyBtn)
+                    }
+                  },
+                )
+              }
+
+              if (showVoiceCaptureDialog) {
+                val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+                VoiceTaskCaptureDialog(
+                  title = strings.speakTaskTitle,
+                  subtitle = strings.speakTaskSubtitle,
+                  initialLanguage = uiState.syncSettings.language,
+                  strings = strings,
+                  parseSchedulePreview = true,
+                  onDismiss = { showVoiceCaptureDialog = false },
+                  onConfirmText = { spoken ->
+                    showVoiceCaptureDialog = false
+                    val parsed = VoiceTaskParser.parseSpokenTask(spoken)
+                    editingTask = null
+                    prefilledTitle = parsed.title
+                    prefilledTriggerAtMillis = parsed.triggerAtMillis
+                    showAddSheet = true
+                    if (parsed.triggerAtMillis != null) {
+                      viewModel.showMessage(strings.speakTimeDetectedBanner)
                     }
                   },
                 )

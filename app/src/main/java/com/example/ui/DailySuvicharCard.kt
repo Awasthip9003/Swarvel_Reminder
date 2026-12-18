@@ -45,15 +45,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AppLanguage
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.HeroEndDark
-import com.example.ui.theme.HeroMidDark
-import com.example.ui.theme.HeroStartDark
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.GoldTertiary
+import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Date
-
-private val SuvicharBadgeBrush = Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))
 
 data class SuvicharData(
   val quote: String,
@@ -303,39 +308,21 @@ fun DailySuvicharCard(
       SimpleDateFormat("d MMMM yyyy", language.toLocale()).format(Date(dateMillis))
     }
 
-  val surfaceColor = MaterialTheme.colorScheme.surface
-  val cardBackgroundBrush =
-    remember(isDark, surfaceColor) {
-      Brush.verticalGradient(
-        colors =
-          if (isDark) {
-            listOf(
-              HeroStartDark.copy(alpha = 0.55f),
-              HeroMidDark.copy(alpha = 0.35f),
-              surfaceColor,
-            )
-          } else {
-            listOf(
-              Color(0xFFFFFDF8),
-              Color(0xFFFFF5EB),
-              surfaceColor,
-            )
-          }
-      )
-    }
-
-  Surface(
+  ThreeDCardSurface(
     shape = RoundedCornerShape(22.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.5.dp, AmberAccent.copy(alpha = 0.6f)),
-    shadowElevation = 4.dp,
+    accentColor = GoldTertiary,
+    highlighted = true,
+    elevation = 9.dp,
     modifier = modifier.fillMaxWidth().testTag("daily_suvichar_card"),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().background(cardBackgroundBrush).padding(16.dp),
+      modifier =
+        Modifier.fillMaxWidth()
+          .threeDTopGloss(cornerRadius = 22.dp, topAlpha = 0.22f)
+          .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      // Top Row: Glowing Amber Badge, Title, Category Pill, and Action Buttons
+      // Top Row: 3D Glowing Amber Orb, Title, Category Pill, and 3D Action Buttons
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -346,40 +333,41 @@ fun DailySuvicharCard(
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Box(
-            modifier =
-              Modifier.size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SuvicharBadgeBrush),
-            contentAlignment = Alignment.Center,
+          ThreeDIconOrb(
+            orbSize = 42.dp,
+            cornerRadius = 13.dp,
+            topColor = AmberAccent,
+            bottomColor = CoralAccentEnd,
+            ledgeColor = CoralLedgeDeep,
           ) {
             Icon(
               imageVector = Icons.Rounded.AutoAwesome,
               contentDescription = strings.dailySuvicharTitle,
               tint = Color.White,
-              modifier = Modifier.size(20.dp),
+              modifier = Modifier.size(21.dp),
             )
           }
 
-          Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
               text = strings.dailySuvicharTitle,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.ExtraBold,
-              color = MaterialTheme.colorScheme.primary,
+              color = MaterialTheme.colorScheme.tertiary,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
             Surface(
               shape = RoundedCornerShape(999.dp),
-              color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+              color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+              border = BorderStroke(0.8.dp, AmberAccent.copy(alpha = 0.4f)),
             ) {
               Text(
                 text = "${suvichar.category} • $formattedDate",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -387,61 +375,60 @@ fun DailySuvicharCard(
           }
         }
 
-        // Action Buttons: Next Thought, Listen & Copy
+        // 3D Action Buttons: Next Thought, Listen & Copy
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          // Next Thought Button
-          Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+          Box(
             modifier =
-              Modifier.clip(CircleShape)
+              Modifier.minimumInteractiveComponentSize()
+                .clip(CircleShape)
                 .clickable { manualOffsetState.intValue++ }
-                .minimumInteractiveComponentSize()
                 .testTag("next_suvichar_button"),
           ) {
-            Box(
-              modifier = Modifier.size(36.dp),
-              contentAlignment = Alignment.Center,
+            ThreeDIconOrb(
+              orbSize = 36.dp,
+              cornerRadius = 999.dp,
+              topColor = AmberAccent,
+              bottomColor = CoralAccentStart,
+              ledgeColor = CoralLedgeDeep,
             ) {
               Icon(
                 imageVector = Icons.Rounded.Refresh,
                 contentDescription = strings.suvicharNextBtn,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(19.dp),
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
               )
             }
           }
 
-          // Listen Voice Button
-          Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+          Box(
             modifier =
-              Modifier.clip(CircleShape)
+              Modifier.minimumInteractiveComponentSize()
+                .clip(CircleShape)
                 .clickable {
                   val spokenText = "${strings.dailySuvicharTitle}. ${suvichar.quote}"
                   onListenSuvichar(spokenText)
                 }
-                .minimumInteractiveComponentSize()
                 .testTag("listen_suvichar_button"),
           ) {
-            Box(
-              modifier = Modifier.size(36.dp),
-              contentAlignment = Alignment.Center,
+            ThreeDIconOrb(
+              orbSize = 36.dp,
+              cornerRadius = 999.dp,
+              topColor = Azure3DTop,
+              bottomColor = Azure3DDeep,
+              ledgeColor = HeroStartLight,
             ) {
               Icon(
                 imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription = strings.suvicharListenBtn,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(19.dp),
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
               )
             }
           }
 
-          // Copy Button
           IconButton(
             onClick = {
               val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -461,18 +448,16 @@ fun DailySuvicharCard(
         }
       }
 
-      // Inspirational Quote Text in Warm Parchment Box
+      // Inspirational Quote Text in Warm Cream Box
       Surface(
-        shape = RoundedCornerShape(14.dp),
-        color =
-          if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-          else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = threeDBevelBorder(isDark = isDark, accentColor = MaterialTheme.colorScheme.outline, width = 0.8.dp),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
           modifier = Modifier.fillMaxWidth().padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Text(
             text = "“${suvichar.quote}”",
@@ -491,18 +476,19 @@ fun DailySuvicharCard(
               text = "— ${suvichar.category}",
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
-              color = AmberAccent,
+              color = MaterialTheme.colorScheme.tertiary,
             )
-            androidx.compose.material3.TextButton(
+            ThreeDSoftPill(
               onClick = { manualOffsetState.intValue++ },
-              contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-              modifier = Modifier.minimumInteractiveComponentSize(),
+              selected = false,
+              accentColor = MaterialTheme.colorScheme.tertiary,
             ) {
               Text(
                 text = "${strings.suvicharNextBtn} ➔",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
               )
             }
           }

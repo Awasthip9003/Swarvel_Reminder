@@ -218,6 +218,16 @@ internal object HindiUiStrings : UiStrings {
   override val panchangFilterAll = "सभी"
   override val panchangFilterAmavasyaTithi = "अमावस्या / तिथि"
   override val panchangFilterFestivals = "त्योहार"
+  override val calendarPrevMonthDesc = "पिछला महीना"
+  override val calendarNextMonthDesc = "अगला महीना"
+  override val calendarTodayBtn = "आज"
+  override val calendarMonthFestivalsTitle: (String) -> String = { m -> "$m के सभी त्योहार व तिथियाँ" }
+  override val calendarFilterMonthAll = "इस महीने"
+  override val calendarFilterFullYear = "पूरा वर्ष"
+  override val calendarNoFestivalsInMonth = "इस फ़िल्टर में इस महीने कोई प्रविष्टि नहीं — 'इस महीने' या 'पूरा वर्ष' देखें।"
+  override val calendarSelectedDayTasksLabel = "इस दिन के कार्य"
+  override val calendarShowAllTasksChip = "सभी कार्य देखें"
+  override val calendarPastDayBadge: (Int) -> String = { d -> "$d दिन पहले" }
   override val rashiSectionTitle = "दैनिक राशिफल (पंचांग आधारित)"
   override val rashiDailyUpdatedLabel: (String) -> String = { date -> "आज का अपडेट • $date" }
   override val dailySuvicharTitle = "आज का अनमोल सुविचार"
@@ -280,6 +290,8 @@ internal object HindiUiStrings : UiStrings {
   override val searchHistoryMatches = "इतिहास से मिले परिणाम"
   override val historyTabDesc = "आपके द्वारा जोड़े गए पूर्ण और बाकी सभी कार्य यहाँ सुरक्षित स्टोर रहते हैं। आप इन्हें यहाँ से पूर्ण, पुनः सक्रिय, एडिट या डिलीट कर सकते हैं।"
   override val timelineTabDesc = "साप्ताहिक प्रगति, रिमाइंडर पूर्ण करने की दर और दिन-प्रतिदिन के कार्यों के आँकड़े यहाँ दिखते हैं।"
+  override val timelineHistoryScreenTitle = "टाइमलाइन व इतिहास"
+  override val timelineCombinedLabel = "एक साथ"
   override val moneySectionTitle = "दिए गए पैसे व उधार खाता"
   override val moneySummaryTitle = "दी गई राशि (लेना बाकी)"
   override val moneyPendingTotalLabel: (String, Int) -> String = { total, people ->
@@ -395,4 +407,29 @@ internal object HindiUiStrings : UiStrings {
   override val khataExtendedEntryTitle = "समय बढ़ाया गया"
   override val khataCallBtn = "कॉल करें"
   override val khataRemainingLabel = "लेना बाकी"
+  override val voiceDialogListening = "मैं सुन रहा हूँ… साफ़ बोलें"
+  override val voiceDialogTapToSpeak = "बोलने के लिए माइक पर टैप करें"
+  override val voiceDialogMicPermNeeded = "बोलकर काम जोड़ने के लिए माइक अनुमति आवश्यक है।"
+  override val voiceDialogGrantMicBtn = "माइक अनुमति दें"
+  override val voiceDialogSystemMicBtn = "सिस्टम माइक उपयोग करें"
+  override val voiceDialogInputHint = "बोला गया काम यहाँ दिखेगा (या आप टाइप भी कर सकते हैं)"
+  override val voiceDialogUseTextBtn = "काम जोड़ें"
+  override val voiceDialogRetryMicBtn = "फिर से बोलें"
+  override val voiceDialogErrorHint = "आवाज़ स्पष्ट नहीं थी — फिर बोलें या नीचे टाइप करें।"
+  override val voiceDialogDetectedSchedule: (String) -> String = { timeStr ->
+    "समय पहचाना गया: $timeStr"
+  }
+  override val newsReaderBackDesc = "वापस"
+  override val newsReaderLoadingLabel = "पूरा समाचार लोड हो रहा है…"
+  override val newsReaderOpenExternalDesc = "ब्राउज़र में खोलें"
+  override val newsReaderOfflineFallbackMsg =
+    "अभी पूरा वेबपेज लोड नहीं हो सका। नीचे सारांश पढ़ें या पुनः प्रयास करें।"
+  override val undoActionBtn = "वापस लें"
+  override val clearFilterBtn = "फ़िल्टर हटाएँ"
+  override val calendarAddForDayBtn = "इस दिन का रिमाइंडर जोड़ें"
+  override val currentWeekLabel = "इस सप्ताह"
+  override val overdueMinutesAgo: (Int) -> String = { mins -> "$mins मि. देरी" }
+  override val overdueHoursAgo: (Int) -> String = { hrs -> "$hrs घं. देरी" }
+  override val overdueDaysAgo: (Int) -> String = { days -> "$days दि. देरी" }
+  override val moneyDueBeforeGivenWarning = "वापसी तारीख देने की तारीख से पहले है"
 }

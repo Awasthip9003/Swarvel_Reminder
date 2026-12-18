@@ -20,6 +20,7 @@ import com.example.panchang.ChandrabalaLevel
 import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.RashiBhavishyaEngine
 import com.example.panchang.SpecialTithiType
+import com.example.ui.InAppUrlValidator
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.util.Calendar
@@ -749,5 +750,57 @@ class ExampleUnitTest {
       }
     }
   }
-}
 
+  @Test
+  fun hinduPanchangEngine_monthDaysInfoAndSpecialDays_coversWholeMonthAndAllFestivals() {
+    val janDays = HinduPanchangEngine.monthDaysInfo(2026, Calendar.JANUARY, AppLanguage.MARATHI)
+    assertEquals(31, janDays.size)
+    assertTrue(janDays[13].festivals.any { it.contains("मकर संक्रांत") })
+    assertTrue(janDays[25].festivals.any { it.contains("प्रजासत्ताक") })
+
+    val decSpecials =
+      HinduPanchangEngine.specialDaysForMonth(
+        year = 2026,
+        monthZeroBased = Calendar.DECEMBER,
+        todayMillis = janDays[0].dateMillis,
+        language = AppLanguage.MARATHI,
+      )
+    assertTrue(decSpecials.isNotEmpty())
+    assertTrue(decSpecials.any { it.info.festivals.any { f -> f.contains("नाताळ") } })
+    assertTrue(decSpecials.any { it.info.specialType == SpecialTithiType.EKADASHI })
+    assertTrue(decSpecials.any { it.info.isPurnima || it.info.isAmavasya })
+  }
+
+  @Test
+  fun inAppUrlValidator_acceptsPublicHttpsAndBlocksUnsafeUrls() {
+    assertEquals(
+      "https://news.google.com/rss/articles/test",
+      InAppUrlValidator.sanitizeArticleUrl("https://news.google.com/rss/articles/test"),
+    )
+    assertEquals(
+      "https://feeds.bbci.co.uk/marathi/123",
+      InAppUrlValidator.sanitizeArticleUrl("http://feeds.bbci.co.uk/marathi/123"),
+    )
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("javascript:alert(1)"))
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("file:///etc/passwd"))
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("intent://foo#Intent"))
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("https://127.0.0.1/admin"))
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("https://localhost:8080/test"))
+    assertNull(InAppUrlValidator.sanitizeArticleUrl("https://192.168.1.5/news"))
+  }
+
+  @Test
+  fun appStrings_allLanguagesExposeUxPolishStrings() {
+    for (lang in listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH)) {
+      val s = com.example.ui.AppStrings.forLanguage(lang)
+      assertTrue(s.undoActionBtn.isNotBlank())
+      assertTrue(s.clearFilterBtn.isNotBlank())
+      assertTrue(s.calendarAddForDayBtn.isNotBlank())
+      assertTrue(s.currentWeekLabel.isNotBlank())
+      assertTrue(s.overdueMinutesAgo(15).contains("15"))
+      assertTrue(s.overdueHoursAgo(2).contains("2"))
+      assertTrue(s.overdueDaysAgo(1).contains("1"))
+      assertTrue(s.moneyDueBeforeGivenWarning.isNotBlank())
+    }
+  }
+}

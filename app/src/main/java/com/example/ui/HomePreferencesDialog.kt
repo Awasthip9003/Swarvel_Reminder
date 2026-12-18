@@ -26,11 +26,9 @@ import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +50,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.SyncSettings
 import com.example.data.TaskCategory
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
+import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,11 +83,11 @@ fun HomePreferencesDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
-    Surface(
-      shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-      shadowElevation = 8.dp,
+    ThreeDCardSurface(
+      shape = RoundedCornerShape(26.dp),
+      accentColor = MaterialTheme.colorScheme.primary,
+      highlighted = true,
+      elevation = 12.dp,
       modifier =
         Modifier.fillMaxWidth()
           .padding(horizontal = 18.dp, vertical = 20.dp)
@@ -95,11 +102,20 @@ fun HomePreferencesDialog(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Icon(
-            imageVector = Icons.Rounded.Tune,
-            contentDescription = strings.prefDialogTitle,
-            tint = MaterialTheme.colorScheme.primary,
-          )
+          ThreeDIconOrb(
+            orbSize = 38.dp,
+            cornerRadius = 12.dp,
+            topColor = Azure3DTop,
+            bottomColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Tune,
+              contentDescription = strings.prefDialogTitle,
+              tint = Color.White,
+              modifier = Modifier.size(20.dp),
+            )
+          }
           Text(
             text = strings.prefDialogTitle,
             style = MaterialTheme.typography.titleLarge,
@@ -117,7 +133,7 @@ fun HomePreferencesDialog(
             text = strings.prefTaskCategoriesTitle,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
           )
           TextButton(
@@ -151,26 +167,14 @@ fun HomePreferencesDialog(
             )
           categoryOptions.forEach { (cat, label, icon) ->
             val checked = cat in selectedCategories
-            Surface(
-              shape = RoundedCornerShape(999.dp),
-              color =
-                if (checked) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-              border =
-                BorderStroke(
-                  width = if (checked) 1.4.dp else 1.dp,
-                  color =
-                    if (checked) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                ),
-              modifier =
-                Modifier.clip(RoundedCornerShape(999.dp))
-                  .clickable {
-                    selectedCategories =
-                      if (checked) selectedCategories - cat else selectedCategories + cat
-                  }
-                  .minimumInteractiveComponentSize()
-                  .testTag("pref_cat_${cat.name.lowercase()}"),
+            ThreeDSoftPill(
+              selected = checked,
+              accentColor = MaterialTheme.colorScheme.primary,
+              onClick = {
+                selectedCategories =
+                  if (checked) selectedCategories - cat else selectedCategories + cat
+              },
+              modifier = Modifier.testTag("pref_cat_${cat.name.lowercase()}"),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -181,8 +185,8 @@ fun HomePreferencesDialog(
                   imageVector = if (checked) Icons.Rounded.Check else icon,
                   contentDescription = label,
                   tint =
-                    if (checked) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (checked) Color.White
+                    else MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(16.dp),
                 )
                 Text(
@@ -190,7 +194,7 @@ fun HomePreferencesDialog(
                   style = MaterialTheme.typography.labelLarge,
                   fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
                   color =
-                    if (checked) MaterialTheme.colorScheme.onPrimaryContainer
+                    if (checked) Color.White
                     else MaterialTheme.colorScheme.onSurface,
                 )
               }
@@ -204,7 +208,7 @@ fun HomePreferencesDialog(
           text = strings.prefDailyCardsTitle,
           style = MaterialTheme.typography.titleSmall,
           fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurface,
         )
 
         PreferenceToggleRow(
@@ -242,15 +246,22 @@ fun HomePreferencesDialog(
         Row(
           modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
           horizontalArrangement = Arrangement.End,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          TextButton(
+          ThreeDSoftPill(
             onClick = onDismiss,
-            modifier = Modifier.minimumInteractiveComponentSize(),
+            selected = false,
           ) {
-            Text(strings.cancel)
+            Text(
+              text = strings.cancel,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
           }
-          Spacer(Modifier.width(8.dp))
-          Button(
+          Spacer(Modifier.width(10.dp))
+          ThreeDPushSurface(
             onClick = {
               onSave(
                 selectedCategories,
@@ -260,9 +271,32 @@ fun HomePreferencesDialog(
                 showRashifal,
               )
             },
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("save_home_preferences_btn"),
+            shape = RoundedCornerShape(14.dp),
+            cornerRadius = 14.dp,
+            topColor = Azure3DTop,
+            midColor = Azure3DMid,
+            deepColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+            modifier = Modifier.testTag("save_home_preferences_btn"),
           ) {
-            Text(strings.saveBtn, fontWeight = FontWeight.Bold)
+            Row(
+              modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(Modifier.width(6.dp))
+              Text(
+                text = strings.saveBtn,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
           }
         }
       }
@@ -278,15 +312,16 @@ private fun PreferenceToggleRow(
   testTag: String,
   onCheckedChange: (Boolean) -> Unit,
 ) {
-  Surface(
-    shape = RoundedCornerShape(14.dp),
-    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(16.dp),
+    accentColor = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+    highlighted = checked,
+    elevation = if (checked) 5.dp else 3.dp,
     modifier =
       Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(14.dp))
-        .clickable { onCheckedChange(!checked) }
-        .minimumInteractiveComponentSize(),
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(16.dp))
+        .clickable { onCheckedChange(!checked) },
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

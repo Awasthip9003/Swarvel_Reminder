@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -14,9 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -48,6 +54,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -68,9 +76,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,13 +97,14 @@ import com.example.data.MoneyLoanSmsHelper
 import com.example.data.MoneySmsType
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-
-private val MoneySaveBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -205,16 +218,34 @@ fun AddMoneyLoanSheet(
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
+    properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     containerColor = MaterialTheme.colorScheme.surface,
     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
   ) {
+    val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    var isInputFocused by remember { mutableStateOf(false) }
+
+    BackHandler {
+      if (isImeVisible || isInputFocused) {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+      } else {
+        onDismiss()
+      }
+    }
+
     Column(
       modifier =
         Modifier.fillMaxWidth()
+          .onFocusChanged { isInputFocused = it.hasFocus }
           .verticalScroll(rememberScrollState())
           .padding(horizontal = 20.dp)
           .padding(bottom = 24.dp)
-          .navigationBarsPadding(),
+          .navigationBarsPadding()
+          .imePadding(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
@@ -338,8 +369,10 @@ fun AddMoneyLoanSheet(
             AssistChip(
               onClick = {
                 val baseCal = Calendar.getInstance().apply { timeInMillis = dueAtMillis }
+                val anchorMillis = maxOf(System.currentTimeMillis(), givenAtMillis)
                 val targetCal =
                   Calendar.getInstance().apply {
+                    timeInMillis = anchorMillis
                     add(Calendar.DAY_OF_MONTH, days)
                     set(Calendar.HOUR_OF_DAY, baseCal.get(Calendar.HOUR_OF_DAY))
                     set(Calendar.MINUTE, baseCal.get(Calendar.MINUTE))
@@ -378,6 +411,22 @@ fun AddMoneyLoanSheet(
           modifier = Modifier.weight(1f).testTag("money_due_date_button"),
           onClick = { showDueDatePicker = true },
         )
+      }
+
+      if (dueAtMillis < givenAtMillis) {
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = MaterialTheme.colorScheme.errorContainer,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = strings.moneyDueBeforeGivenWarning,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          )
+        }
       }
 
       MoneyPickerCard(
@@ -433,48 +482,82 @@ fun AddMoneyLoanSheet(
       Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        TextButton(
+        ThreeDSoftPill(
           onClick = onDismiss,
-          modifier = Modifier.weight(1f).height(50.dp),
+          selected = false,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.weight(1f),
         ) {
-          Text(strings.cancel)
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Close,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              strings.cancel,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+            )
+          }
         }
 
-        val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-        val disabledBrush =
-          remember(surfaceVariant) { Brush.linearGradient(listOf(surfaceVariant, surfaceVariant)) }
-        Surface(
+        ThreeDPushSurface(
+          onClick = {
+            onSave(
+              editingLoan?.id,
+              personName,
+              phoneNumber,
+              parsedAmount,
+              notes,
+              givenAtMillis,
+              dueAtMillis,
+              reminderEnabled,
+              sendSmsOnSave,
+              customSmsBody,
+            )
+          },
+          enabled = canSave,
+          fillWidth = true,
           shape = RoundedCornerShape(14.dp),
-          color = Color.Transparent,
-          shadowElevation = if (canSave) 4.dp else 0.dp,
-          modifier =
-            Modifier.weight(2f)
-              .height(50.dp)
-              .clip(RoundedCornerShape(14.dp))
-              .background(if (canSave) MoneySaveBrush else disabledBrush)
-              .clickable(enabled = canSave) {
-                onSave(
-                  editingLoan?.id,
-                  personName,
-                  phoneNumber,
-                  parsedAmount,
-                  notes,
-                  givenAtMillis,
-                  dueAtMillis,
-                  reminderEnabled,
-                  sendSmsOnSave,
-                  customSmsBody,
-                )
-              }
-              .testTag("save_money_loan_button"),
+          cornerRadius = 14.dp,
+          topColor = CoralAccentStart,
+          midColor = CoralAccentEnd,
+          deepColor = CoralAccentEnd,
+          ledgeColor = CoralLedgeDeep,
+          elevation = 8.dp,
+          ledgeHeight = 3.5.dp,
+          modifier = Modifier.weight(1.9f).testTag("save_money_loan_button"),
         ) {
-          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Row(
+            modifier = Modifier.padding(vertical = 13.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.CheckCircle,
+              contentDescription = null,
+              tint = if (canSave) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(7.dp))
             Text(
               text = strings.saveBtn,
               style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.ExtraBold,
               color = if (canSave) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
             )
           }
         }

@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -27,12 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.TaskEntity
-import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.GoldGlow
-import com.example.ui.theme.HeroEndDark
-import com.example.ui.theme.HeroMidDark
+import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDSoftPill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -100,15 +100,12 @@ fun WeekCalendarStrip(
     }
 
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  val pillBrush =
-    remember(isDark) {
-      Brush.verticalGradient(
-        if (isDark) listOf(HeroMidDark, HeroEndDark)
-        else listOf(HeroStartLight, HeroMidLight)
-      )
+  val selectedBrush =
+    remember {
+      Brush.verticalGradient(listOf(HeroStartLight, HeroMidLight, HeroEndLight))
     }
 
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -117,53 +114,68 @@ fun WeekCalendarStrip(
       dayItems.forEachIndexed { idx, item ->
         val isHighlighted =
           if (selectedDayKey != null) selectedDayKey == item.dayKey else item.isToday
+        val cellShape = RoundedCornerShape(16.dp)
 
-        Box(
+        Surface(
+          shape = cellShape,
+          color = Color.Transparent,
+          border =
+            if (isHighlighted) null
+            else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
           modifier =
             Modifier.weight(1f)
-              .padding(horizontal = 2.dp)
-              .clip(RoundedCornerShape(12.dp))
+              .padding(horizontal = 2.5.dp)
               .then(
                 if (isHighlighted) {
-                  Modifier.background(pillBrush)
+                  Modifier.shadow(
+                    elevation = 4.dp,
+                    shape = cellShape,
+                    ambientColor = HeroEndLight.copy(alpha = 0.30f),
+                    spotColor = HeroStartLight.copy(alpha = 0.35f),
+                  )
+                    .clip(cellShape)
+                    .background(selectedBrush)
                 } else {
-                  Modifier
+                  Modifier.clip(cellShape)
+                    .background(
+                      if (isDark) MaterialTheme.colorScheme.surfaceVariant
+                      else MaterialTheme.colorScheme.surfaceVariant
+                    )
                 }
               )
               .clickable {
                 onSelectDay(if (selectedDayKey == item.dayKey) null else item.dayKey)
               }
-              .padding(vertical = 8.dp)
+              .padding(vertical = 10.dp)
               .testTag("week_day_$idx"),
-          contentAlignment = Alignment.Center,
         ) {
           Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Text(
               text = item.dayShort,
               style = MaterialTheme.typography.labelSmall,
               fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
               color =
-                if (isHighlighted) Color.White.copy(alpha = 0.85f)
+                if (isHighlighted) Color.White.copy(alpha = 0.90f)
                 else MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,
             )
             Text(
               text = item.dateNumber,
               style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = if (isHighlighted) Color.White else MaterialTheme.colorScheme.onBackground,
+              fontWeight = FontWeight.ExtraBold,
+              color = if (isHighlighted) Color.White else MaterialTheme.colorScheme.onSurface,
             )
             Box(
               modifier =
-                Modifier.size(4.dp)
+                Modifier.size(5.dp)
                   .clip(CircleShape)
                   .background(
                     when {
-                      item.hasTasks && isHighlighted -> GoldGlow
-                      item.hasTasks -> CoralAccentStart
+                      item.hasTasks && isHighlighted -> Color.White
+                      item.hasTasks -> if (isDark) MaterialTheme.colorScheme.primary else HeroMidLight
                       else -> Color.Transparent
                     }
                   )
@@ -178,20 +190,17 @@ fun WeekCalendarStrip(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
       ) {
-        Surface(
-          shape = RoundedCornerShape(999.dp),
-          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-          modifier =
-            Modifier.clip(RoundedCornerShape(999.dp))
-              .clickable { onSelectDay(null) }
-              .testTag("week_day_all"),
+        ThreeDSoftPill(
+          onClick = { onSelectDay(null) },
+          selected = false,
+          modifier = Modifier.testTag("week_day_all"),
         ) {
           Text(
             text = "${strings.allDaysLabel} (${tasks.size})",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
           )
         }
       }

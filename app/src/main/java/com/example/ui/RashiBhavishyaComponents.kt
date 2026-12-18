@@ -60,14 +60,20 @@ import com.example.panchang.ChandrabalaLevel
 import com.example.panchang.DailyRashiBhavishya
 import com.example.panchang.RashiBhavishyaEngine
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
 import com.example.ui.theme.GoldGlow
-import com.example.ui.theme.HeroMidDark
-import com.example.ui.theme.HeroMidLight
-import com.example.ui.theme.HeroStartDark
+import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.VioletAccent
+import com.example.ui.theme.threeDTopGloss
 
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,8 +87,8 @@ fun DailyRashiBhavishyaCard(
   onSelectRashi: (Int) -> Unit,
   onListenRashi: (DailyRashiBhavishya) -> Unit,
 ) {
-  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   var showAllRashisSheet by remember { mutableStateOf(false) }
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val dayAnchor = remember(dateMillis) { startOfDayMillis(dateMillis) }
 
   val allRashis = remember(language) { RashiBhavishyaEngine.getAllRashis(language) }
@@ -95,73 +101,43 @@ fun DailyRashiBhavishyaCard(
       SimpleDateFormat("d MMM", language.toLocale()).format(Date(forecast.panchangInfo.dateMillis))
     }
 
-  val surfaceColor = MaterialTheme.colorScheme.surface
-  val cardBgBrush =
-    remember(isDark, surfaceColor) {
-      Brush.verticalGradient(
-        colors =
-          if (isDark) {
-            listOf(
-              HeroStartDark.copy(alpha = 0.45f),
-              surfaceColor,
-            )
-          } else {
-            listOf(
-              Color(0xFFFFF6EE),
-              Color(0xFFFFFFFF),
-            )
-          }
-      )
-    }
-  val symbolBadgeBrush =
-    remember(isDark) {
-      Brush.linearGradient(
-        if (isDark) listOf(HeroMidDark, CoralAccentStart)
-        else listOf(RubyPrimary, AmberAccent)
-      )
-    }
-  val pillBrush =
-    remember(isDark) {
-      Brush.linearGradient(
-        if (isDark) listOf(HeroMidDark, CoralAccentEnd)
-        else listOf(HeroStartLight, HeroMidLight)
-      )
-    }
-
   val badgeColors =
     when (forecast.chandrabala) {
       ChandrabalaLevel.UTTAM ->
         Triple(
           MaterialTheme.colorScheme.tertiaryContainer,
           MaterialTheme.colorScheme.onTertiaryContainer,
-          AmberAccent,
+          MaterialTheme.colorScheme.onTertiaryContainer,
         )
       ChandrabalaLevel.MADHYAM ->
         Triple(
           MaterialTheme.colorScheme.secondaryContainer,
           MaterialTheme.colorScheme.onSecondaryContainer,
-          CoralAccentStart,
+          MaterialTheme.colorScheme.onSecondaryContainer,
         )
       ChandrabalaLevel.SAVADHAN ->
         Triple(
           MaterialTheme.colorScheme.primaryContainer,
           MaterialTheme.colorScheme.onPrimaryContainer,
-          RubyPrimary,
+          MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.1.dp, AmberAccent.copy(alpha = 0.48f)),
-    shadowElevation = 3.dp,
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(22.dp),
+    accentColor = VioletAccent,
+    highlighted = true,
+    elevation = 8.dp,
     modifier = Modifier.fillMaxWidth().testTag("daily_rashi_card"),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().background(cardBgBrush).padding(14.dp),
+      modifier =
+        Modifier.fillMaxWidth()
+          .threeDTopGloss(cornerRadius = 22.dp, topAlpha = 0.22f)
+          .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      // Header row with title, Panchang Chandra/Nakshatra subtitle & Listen icon
+      // Header row with 3D Rashi Symbol Orb, Panchang Chandra/Nakshatra subtitle & 3D Listen orb
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -172,12 +148,12 @@ fun DailyRashiBhavishyaCard(
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Box(
-            modifier =
-              Modifier.size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(symbolBadgeBrush),
-            contentAlignment = Alignment.Center,
+          ThreeDIconOrb(
+            orbSize = 40.dp,
+            cornerRadius = 12.dp,
+            topColor = VioletAccent,
+            bottomColor = CoralAccentEnd,
+            ledgeColor = CoralLedgeDeep,
           ) {
             Text(
               text = forecast.rashi.symbol,
@@ -195,7 +171,7 @@ fun DailyRashiBhavishyaCard(
                 text = strings.rashiSectionTitle,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.tertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -229,54 +205,57 @@ fun DailyRashiBhavishyaCard(
           }
         }
 
-        IconButton(
-          onClick = { onListenRashi(forecast) },
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("listen_rashi_today"),
+        Box(
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable { onListenRashi(forecast) }
+              .testTag("listen_rashi_today"),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = strings.rashiListenDesc,
-            tint = MaterialTheme.colorScheme.primary,
-          )
+          ThreeDIconOrb(
+            orbSize = 36.dp,
+            cornerRadius = 999.dp,
+            topColor = Azure3DTop,
+            bottomColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = strings.rashiListenDesc,
+              tint = Color.White,
+              modifier = Modifier.size(18.dp),
+            )
+          }
         }
       }
 
-      // 12 Rashi Selector Strip
+      // 12 Rashi 3D Selector Strip
       Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
         allRashis.forEach { rashi ->
           val selected = rashi.index == forecast.rashi.index
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color =
-              if (selected) Color.Transparent
-              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-            border =
-              if (selected) null
-              else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-            modifier =
-              Modifier.clip(RoundedCornerShape(999.dp))
-                .then(if (selected) Modifier.background(pillBrush) else Modifier)
-                .clickable { onSelectRashi(rashi.index) }
-                .minimumInteractiveComponentSize()
-                .testTag("rashi_pill_${rashi.index}"),
+          ThreeDSoftPill(
+            onClick = { onSelectRashi(rashi.index) },
+            selected = selected,
+            accentColor = GoldTertiary,
+            modifier = Modifier.testTag("rashi_pill_${rashi.index}"),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Text(
                 text = rashi.symbol,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) GoldGlow else MaterialTheme.colorScheme.primary,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.tertiary,
               )
               Text(
                 text = rashi.shortName,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
               )
@@ -288,8 +267,8 @@ fun DailyRashiBhavishyaCard(
       // Selected Rashi Forecast Details
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.85f else 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.85f else 0.5f)),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
@@ -371,7 +350,7 @@ fun DailyRashiBhavishyaCard(
             Icon(
               imageVector = Icons.Rounded.FavoriteBorder,
               contentDescription = strings.rashiHealthLabel,
-              tint = CoralAccentStart,
+              tint = MaterialTheme.colorScheme.secondary,
               modifier = Modifier.size(15.dp).padding(top = 2.dp),
             )
             Text(
@@ -437,7 +416,7 @@ fun DailyRashiBhavishyaCard(
               Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = strings.rashiRemedyLabel,
-                tint = AmberAccent,
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(14.dp).padding(top = 2.dp),
               )
               Text(
@@ -504,6 +483,7 @@ private fun AllRashisBottomSheet(
       firstInfo?.let { SimpleDateFormat("d MMM yyyy", language.toLocale()).format(Date(it.dateMillis)) }.orEmpty()
     }
 
+  val isDarkSheet = MaterialTheme.colorScheme.background.luminance() < 0.5f
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
@@ -545,14 +525,14 @@ private fun AllRashisBottomSheet(
           Surface(
             shape = RoundedCornerShape(16.dp),
             color =
-              if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+              if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkSheet) 0.72f else 0.55f)
+              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDarkSheet) 0.82f else 0.5f),
             border =
               BorderStroke(
                 width = if (isSelected) 1.5.dp else 1.dp,
                 color =
                   if (isSelected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                  else MaterialTheme.colorScheme.outline.copy(alpha = if (isDarkSheet) 0.8f else 0.5f),
               ),
             modifier =
               Modifier.fillMaxWidth()
@@ -588,7 +568,7 @@ private fun AllRashisBottomSheet(
                       text = item.rashi.symbol,
                       style = MaterialTheme.typography.titleSmall,
                       color =
-                        if (isSelected) Color.White else MaterialTheme.colorScheme.primary,
+                        if (isSelected) Color.White else MaterialTheme.colorScheme.tertiary,
                     )
                   }
                   Column {
@@ -614,7 +594,7 @@ private fun AllRashisBottomSheet(
                     Text(
                       text = "${item.chandrabalaLabel} • ★ ${item.ratingOutOf5}/5 • ${strings.rashiLuckyNumberLabel}: ${item.luckyNumber}",
                       style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.primary,
+                      color = MaterialTheme.colorScheme.tertiary,
                       fontWeight = FontWeight.SemiBold,
                     )
                   }

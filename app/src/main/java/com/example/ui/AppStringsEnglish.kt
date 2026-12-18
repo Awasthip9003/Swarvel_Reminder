@@ -218,6 +218,16 @@ internal object EnglishUiStrings : UiStrings {
   override val panchangFilterAll = "All"
   override val panchangFilterAmavasyaTithi = "Amavasya / Tithi"
   override val panchangFilterFestivals = "Festivals"
+  override val calendarPrevMonthDesc = "Previous month"
+  override val calendarNextMonthDesc = "Next month"
+  override val calendarTodayBtn = "Today"
+  override val calendarMonthFestivalsTitle: (String) -> String = { m -> "All Festivals & Tithis • $m" }
+  override val calendarFilterMonthAll = "This Month"
+  override val calendarFilterFullYear = "Full Year"
+  override val calendarNoFestivalsInMonth = "No matching festivals in this month — try 'This Month' or 'Full Year'."
+  override val calendarSelectedDayTasksLabel = "Reminders on this day"
+  override val calendarShowAllTasksChip = "Show all"
+  override val calendarPastDayBadge: (Int) -> String = { d -> "${d}d ago" }
   override val rashiSectionTitle = "Daily Rashifal (Hindu Panchang)"
   override val rashiDailyUpdatedLabel: (String) -> String = { date -> "Daily Update • $date" }
   override val dailySuvicharTitle = "Daily Inspirational Thought"
@@ -280,6 +290,8 @@ internal object EnglishUiStrings : UiStrings {
   override val searchHistoryMatches = "Matches from History"
   override val historyTabDesc = "All tasks you added—both pending and completed—stay stored here. You can complete, restore, edit, or delete them anytime."
   override val timelineTabDesc = "Track your weekly progress, adherence percentage, and day-wise reminder completion statistics."
+  override val timelineHistoryScreenTitle = "Timeline & History"
+  override val timelineCombinedLabel = "All"
   override val moneySectionTitle = "Money Given & Reminders"
   override val moneySummaryTitle = "Money Given (To Collect)"
   override val moneyPendingTotalLabel: (String, Int) -> String = { total, people ->
@@ -395,4 +407,29 @@ internal object EnglishUiStrings : UiStrings {
   override val khataExtendedEntryTitle = "Due Date Extended"
   override val khataCallBtn = "Call"
   override val khataRemainingLabel = "Balance Due"
+  override val voiceDialogListening = "Listening… speak clearly"
+  override val voiceDialogTapToSpeak = "Tap mic button to speak"
+  override val voiceDialogMicPermNeeded = "Microphone permission is needed to speak your task."
+  override val voiceDialogGrantMicBtn = "Allow Mic"
+  override val voiceDialogSystemMicBtn = "Use System Mic"
+  override val voiceDialogInputHint = "Spoken text appears here (or type/use keyboard mic)"
+  override val voiceDialogUseTextBtn = "Continue"
+  override val voiceDialogRetryMicBtn = "Speak Again"
+  override val voiceDialogErrorHint = "Didn't catch that clearly — tap Speak Again or type below."
+  override val voiceDialogDetectedSchedule: (String) -> String = { timeStr ->
+    "Detected schedule: $timeStr"
+  }
+  override val newsReaderBackDesc = "Back"
+  override val newsReaderLoadingLabel = "Loading full article…"
+  override val newsReaderOpenExternalDesc = "Open in browser"
+  override val newsReaderOfflineFallbackMsg =
+    "Unable to load the full webpage right now. Read the summary below or retry."
+  override val undoActionBtn = "Undo"
+  override val clearFilterBtn = "Clear filter"
+  override val calendarAddForDayBtn = "Add reminder for this day"
+  override val currentWeekLabel = "This Week"
+  override val overdueMinutesAgo: (Int) -> String = { mins -> "${mins}m overdue" }
+  override val overdueHoursAgo: (Int) -> String = { hrs -> "${hrs}h overdue" }
+  override val overdueDaysAgo: (Int) -> String = { days -> "${days}d overdue" }
+  override val moneyDueBeforeGivenWarning = "Return date is before given date"
 }

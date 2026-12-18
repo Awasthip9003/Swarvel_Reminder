@@ -74,6 +74,7 @@ data class TaskUiState(
   val currentTimeMillis: Long = System.currentTimeMillis(),
   val isOnline: Boolean = true,
   val lastFullSyncMillis: Long = 0L,
+  val undoableTaskSnapshot: TaskEntity? = null,
 ) {
   val filteredTasks: List<TaskEntity>
     get() =
@@ -120,6 +121,7 @@ class TaskViewModel(
   private val filterFlow = MutableStateFlow(TaskFilter.ALL)
   private val isSyncingFlow = MutableStateFlow(false)
   private val bannerMessageFlow = MutableStateFlow<String?>(null)
+  private val undoableTaskSnapshotFlow = MutableStateFlow<TaskEntity?>(null)
   private val currentTimeMillisFlow = MutableStateFlow(System.currentTimeMillis())
   private val isOnlineFlow = MutableStateFlow(checkIsOnline())
   private val lastFullSyncMillisFlow = MutableStateFlow(0L)
@@ -284,6 +286,7 @@ class TaskViewModel(
         lastFullSyncMillisFlow,
         repository.moneyLoansFlow,
         repository.moneyTransactionsFlow,
+        undoableTaskSnapshotFlow,
       ) { values ->
         @Suppress("UNCHECKED_CAST")
         val manualSyncing = values[4] as Boolean
@@ -303,6 +306,7 @@ class TaskViewModel(
           currentTimeMillis = values[8] as Long,
           isOnline = values[9] as Boolean,
           lastFullSyncMillis = values[10] as Long,
+          undoableTaskSnapshot = values[13] as TaskEntity?,
         )
       }
       .stateIn(
@@ -391,9 +395,11 @@ class TaskViewModel(
 
   fun clearBannerMessage() {
     bannerMessageFlow.value = null
+    undoableTaskSnapshotFlow.value = null
   }
 
   fun showMessage(message: String) {
+    undoableTaskSnapshotFlow.value = null
     bannerMessageFlow.value = message
   }
 
@@ -438,9 +444,13 @@ class TaskViewModel(
       repository.toggleTaskCompletion(task)
       val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
       if (task.isDailyRepeat && !task.isCompleted) {
+        undoableTaskSnapshotFlow.value = null
         bannerMessageFlow.value = strings.dailyRolledOverMsg(task.title)
       } else if (!task.isCompleted) {
+        undoableTaskSnapshotFlow.value = task
         bannerMessageFlow.value = strings.completedHistoryBanner(task.title)
+      } else {
+        undoableTaskSnapshotFlow.value = null
       }
     }
   }
@@ -449,6 +459,7 @@ class TaskViewModel(
     viewModelScope.launch {
       repository.snoozeTask(task, minutes)
       val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
+      undoableTaskSnapshotFlow.value = task
       bannerMessageFlow.value = strings.snoozedBanner(task.title, minutes)
     }
   }
@@ -457,9 +468,22 @@ class TaskViewModel(
     viewModelScope.launch {
       repository.skipTask(task)
       val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
-      bannerMessageFlow.value =
-        if (task.isDailyRepeat) strings.dailyRolledOverMsg(task.title)
-        else strings.skippedBanner(task.title)
+      if (task.isDailyRepeat) {
+        undoableTaskSnapshotFlow.value = null
+        bannerMessageFlow.value = strings.dailyRolledOverMsg(task.title)
+      } else {
+        undoableTaskSnapshotFlow.value = task
+        bannerMessageFlow.value = strings.skippedBanner(task.title)
+      }
+    }
+  }
+
+  fun undoLastTaskAction() {
+    val snapshot = undoableTaskSnapshotFlow.value ?: return
+    undoableTaskSnapshotFlow.value = null
+    bannerMessageFlow.value = null
+    viewModelScope.launch {
+      repository.restoreTaskSnapshot(snapshot)
     }
   }
 

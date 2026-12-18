@@ -454,6 +454,76 @@ object HinduPanchangEngine {
     return result
   }
 
+  fun monthDaysInfo(
+    year: Int,
+    monthZeroBased: Int,
+    language: AppLanguage,
+  ): List<HinduPanchangInfo> {
+    val cal =
+      Calendar.getInstance().apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, monthZeroBased)
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }
+    val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    return List(daysInMonth) { idx ->
+      if (idx > 0) cal.add(Calendar.DAY_OF_MONTH, 1)
+      forMillis(cal.timeInMillis, language)
+    }
+  }
+
+  fun specialDaysForMonth(
+    year: Int,
+    monthZeroBased: Int,
+    todayMillis: Long,
+    language: AppLanguage,
+  ): List<UpcomingFestivalItem> {
+    val todayCal =
+      Calendar.getInstance().apply {
+        timeInMillis = todayMillis
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }
+    val todayNoon = todayCal.timeInMillis
+    val dayMs = 24L * 60L * 60L * 1000L
+    val days = monthDaysInfo(year, monthZeroBased, language)
+    val result = mutableListOf<UpcomingFestivalItem>()
+    var lastAddedSignature: String? = null
+
+    for (info in days) {
+      val include =
+        info.festivals.isNotEmpty() ||
+          info.specialType == SpecialTithiType.AMAVASYA ||
+          info.specialType == SpecialTithiType.PURNIMA ||
+          info.specialType == SpecialTithiType.EKADASHI ||
+          info.specialType == SpecialTithiType.SANKASHTI ||
+          info.specialType == SpecialTithiType.SHIVRATRI ||
+          info.specialType == SpecialTithiType.PRADOSH
+
+      if (include) {
+        val signature = "${info.masaIndex}_${info.tithiIndexZeroBased}_${info.festivals.firstOrNull()}"
+        if (signature != lastAddedSignature || info.festivals.isNotEmpty()) {
+          val diffDays = kotlin.math.round((info.dateMillis - todayNoon).toDouble() / dayMs).toInt()
+          result.add(
+            UpcomingFestivalItem(
+              dateMillis = info.dateMillis,
+              daysAway = diffDays,
+              info = info,
+            )
+          )
+          lastAddedSignature = signature
+        }
+      }
+    }
+    return result
+  }
+
   fun formatMorningVoiceAnnouncement(
     info: HinduPanchangInfo,
     userName: String,
@@ -552,9 +622,26 @@ object HinduPanchangEngine {
   ): List<String> {
     val list = mutableListOf<String>()
 
-    // Solar fixed-date Makar Sankranti (Jan 14)
-    if (month == 1 && day == 14) {
-      list += localized(language, "मकर संक्रांत", "मकर संक्रांति", "Makar Sankranti")
+    // Solar fixed-date festivals and cultural/national observances
+    when {
+      month == 1 && day == 1 ->
+        list += localized(language, "नववर्ष दिन", "नववर्ष दिवस", "New Year's Day")
+      month == 1 && day == 14 ->
+        list += localized(language, "मकर संक्रांत", "मकर संक्रांति", "Makar Sankranti")
+      month == 1 && day == 26 ->
+        list += localized(language, "प्रजासत्ताक दिन", "गणतंत्र दिवस", "Republic Day")
+      month == 2 && day == 19 ->
+        list += localized(language, "छत्रपती शिवाजी महाराज जयंती", "छत्रपति शिवाजी महाराज जयंती", "Shivaji Maharaj Jayanti")
+      month == 4 && day == 14 ->
+        list += localized(language, "डॉ. बाबासाहेब आंबेडकर जयंती", "डॉ. आंबेडकर जयंती", "Ambedkar Jayanti")
+      month == 5 && day == 1 ->
+        list += localized(language, "महाराष्ट्र दिन", "महाराष्ट्र दिवस / मजदूर दिवस", "Maharashtra Day")
+      month == 8 && day == 15 ->
+        list += localized(language, "स्वातंत्र्य दिन", "स्वतंत्रता दिवस", "Independence Day")
+      month == 10 && day == 2 ->
+        list += localized(language, "महात्मा गांधी जयंती", "गांधी जयंती", "Gandhi Jayanti")
+      month == 12 && day == 25 ->
+        list += localized(language, "नाताळ (ख्रिसमस)", "क्रिसमस", "Christmas")
     }
 
     if (isAdhika) {
@@ -563,7 +650,7 @@ object HinduPanchangEngine {
       } else if (tithiIdx == 14) {
         list += localized(language, "अधिक मास पौर्णिमा", "अधिक मास पूर्णिमा", "Adhika Masa Purnima")
       }
-      return list
+      return list.distinct()
     }
 
     // Special weekday Amavasya combinations
@@ -581,6 +668,7 @@ object HinduPanchangEngine {
         when (tithiIdx) {
           0 -> list += localized(language, "गुढी पाडवा", "गुड़ी पड़वा / चैत्र नवरात्रि", "Gudi Padwa")
           8 -> list += localized(language, "श्री राम नवमी", "श्री राम नवमी", "Ram Navami")
+          12 -> list += localized(language, "महावीर जयंती", "महावीर जयंती", "Mahavir Jayanti")
           14 -> list += localized(language, "हनुमान जयंती", "हनुमान जयंती", "Hanuman Jayanti")
         }
       }
@@ -614,6 +702,7 @@ object HinduPanchangEngine {
         when (tithiIdx) {
           2 -> list += localized(language, "हरतालिका", "हरतालिका तीज", "Hartalika")
           3 -> list += localized(language, "श्री गणेश चतुर्थी", "श्री गणेश चतुर्थी", "Ganesh Chaturthi")
+          4 -> list += localized(language, "ऋषी पंचमी", "ऋषि पंचमी", "Rishi Panchami")
           13 -> list += localized(language, "अनंत चतुर्दशी", "अनंत चतुर्दशी", "Anant Chaturdashi")
           29 -> list += localized(language, "सर्वपित्री अमावस्या", "सर्वपित्री अमावस्या", "Sarvapitri Amavasya")
         }
@@ -621,6 +710,7 @@ object HinduPanchangEngine {
       6 -> { // Ashwin
         when (tithiIdx) {
           0 -> list += localized(language, "घटस्थापना (नवरात्र)", "शारदीय नवरात्रि प्रारंभ", "Ghatasthapana / Navratri")
+          4 -> list += localized(language, "ललिता पंचमी", "ललिता पंचमी", "Lalita Panchami")
           7 -> list += localized(language, "दुर्गाष्टमी", "दुर्गा अष्टमी", "Durga Ashtami")
           9 -> list += localized(language, "दसरा / विजयादशमी", "दशहरा / विजयादशमी", "Dussehra / Vijayadashami")
           14 -> list += localized(language, "कोजागिरी पौर्णिमा", "शरद पूर्णिमा", "Kojagiri Purnima")
@@ -635,6 +725,7 @@ object HinduPanchangEngine {
           0 -> list += localized(language, "दिवाळी पाडवा", "गोवर्धन पूजा", "Diwali Padwa")
           1 -> list += localized(language, "भाऊबीज", "भाई दूज", "Bhai Dooj")
           10 -> list += localized(language, "कार्तिकी एकादशी", "प्रबोधिनी एकादशी", "Kartiki Ekadashi")
+          11 -> list += localized(language, "तुळशी विवाह", "तुलसी विवाह", "Tulsi Vivah")
           14 -> list += localized(language, "त्रिपुरारी पौर्णिमा", "कार्तिक पूर्णिमा", "Tripurari Purnima")
         }
       }
@@ -657,6 +748,7 @@ object HinduPanchangEngine {
           3 -> list += localized(language, "माघी गणेश जयंती", "तिलकुंद चतुर्थी", "Ganesh Jayanti")
           4 -> list += localized(language, "वसंत पंचमी", "वसंत पंचमी", "Vasant Panchami")
           6 -> list += localized(language, "रथसप्तमी", "रथ सप्तमी", "Ratha Saptami")
+          7 -> list += localized(language, "भीष्माष्टमी", "भीष्माष्टमी", "Bhishma Ashtami")
           28 -> list += localized(language, "महाशिवरात्री", "महाशिवरात्रि", "Maha Shivaratri")
         }
       }

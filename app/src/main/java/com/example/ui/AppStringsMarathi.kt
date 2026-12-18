@@ -218,6 +218,16 @@ internal object MarathiUiStrings : UiStrings {
   override val panchangFilterAll = "सर्व"
   override val panchangFilterAmavasyaTithi = "अमावस्या / तिथी"
   override val panchangFilterFestivals = "सण-उत्सव"
+  override val calendarPrevMonthDesc = "मागील महिना"
+  override val calendarNextMonthDesc = "पुढील महिना"
+  override val calendarTodayBtn = "आज"
+  override val calendarMonthFestivalsTitle: (String) -> String = { m -> "$m मधील सर्व सण व तिथी" }
+  override val calendarFilterMonthAll = "या महिन्यात"
+  override val calendarFilterFullYear = "संपूर्ण वर्ष"
+  override val calendarNoFestivalsInMonth = "या विभागासाठी या महिन्यात नोंदी नाहीत — 'या महिन्यात' किंवा 'संपूर्ण वर्ष' पहा."
+  override val calendarSelectedDayTasksLabel = "या दिवसाची कामे"
+  override val calendarShowAllTasksChip = "सर्व कामे पहा"
+  override val calendarPastDayBadge: (Int) -> String = { d -> "$d दिवसांपूर्वी" }
   override val rashiSectionTitle = "दैनिक राशी भविष्य (पंचांग आधारे)"
   override val rashiDailyUpdatedLabel: (String) -> String = { date -> "आजचे अपडेट • $date" }
   override val dailySuvicharTitle = "आजचा अनमोल सुविचार"
@@ -280,6 +290,8 @@ internal object MarathiUiStrings : UiStrings {
   override val searchHistoryMatches = "इतिहास मधून सापडले"
   override val historyTabDesc = "तुम्ही ॲड केलेले पूर्ण आणि बाकी सर्व टास्क येथे सुरक्षित स्टोर राहतात. तुम्ही ते येथून पूर्ण, पुन्हा सक्रिय, एडिट किंवा डिलिट करू शकता."
   override val timelineTabDesc = "सप्ताहिक प्रगती, रिमाइंडर पूर्ण करण्याचे प्रमाण आणि दिवसनिहाय ट्रॅक केलेल्या कामांची आकडेवारी येथे दिसते."
+  override val timelineHistoryScreenTitle = "टाइमलाइन व इतिहास"
+  override val timelineCombinedLabel = "एकत्र"
   override val moneySectionTitle = "दिलेले पैसे व उधारी नोंद"
   override val moneySummaryTitle = "दिलेली रक्कम (येणे बाकी)"
   override val moneyPendingTotalLabel: (String, Int) -> String = { total, people ->
@@ -395,4 +407,29 @@ internal object MarathiUiStrings : UiStrings {
   override val khataExtendedEntryTitle = "मुदत वाढवली"
   override val khataCallBtn = "कॉल करा"
   override val khataRemainingLabel = "येणे बाकी"
+  override val voiceDialogListening = "मी ऐकत आहे… स्पष्ट बोला"
+  override val voiceDialogTapToSpeak = "बोलण्यासाठी माइकवर टॅप करा"
+  override val voiceDialogMicPermNeeded = "बोलून काम जोडण्यासाठी माइक परवानगी आवश्यक आहे."
+  override val voiceDialogGrantMicBtn = "माइक परवानगी द्या"
+  override val voiceDialogSystemMicBtn = "सिस्टम माइक वापरा"
+  override val voiceDialogInputHint = "बोललेले काम येथे दिसेल (तुम्ही टाईपही करू शकता)"
+  override val voiceDialogUseTextBtn = "काम जोडा"
+  override val voiceDialogRetryMicBtn = "पुन्हा बोला"
+  override val voiceDialogErrorHint = "आवाज नीट समजला नाही — पुन्हा बोला किंवा खाली टाईप करा."
+  override val voiceDialogDetectedSchedule: (String) -> String = { timeStr ->
+    "वेळ ओळखली: $timeStr"
+  }
+  override val newsReaderBackDesc = "मागे"
+  override val newsReaderLoadingLabel = "पूर्ण बातमी लोड होत आहे…"
+  override val newsReaderOpenExternalDesc = "ब्राउझरमध्ये उघडा"
+  override val newsReaderOfflineFallbackMsg =
+    "सध्या पूर्ण वेबपृष्ठ लोड होऊ शकले नाही. खाली सारांश वाचा किंवा पुन्हा प्रयत्न करा."
+  override val undoActionBtn = "पूर्ववत करा"
+  override val clearFilterBtn = "फिल्टर काढा"
+  override val calendarAddForDayBtn = "या दिवसाचा रिमाइंडर जोडा"
+  override val currentWeekLabel = "चालू आठवडा"
+  override val overdueMinutesAgo: (Int) -> String = { mins -> "$mins मि. उशीर" }
+  override val overdueHoursAgo: (Int) -> String = { hrs -> "$hrs ता. उशीर" }
+  override val overdueDaysAgo: (Int) -> String = { days -> "$days दि. उशीर" }
+  override val moneyDueBeforeGivenWarning = "परतफेड तारीख दिलेल्या तारखेपूर्वी आहे"
 }

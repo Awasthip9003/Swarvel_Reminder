@@ -22,14 +22,11 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -50,10 +46,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.SyncSettings
 import com.example.data.VoiceGender
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-
-private val VoiceHeaderBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.HeroEndLight
+import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
 
 @Composable
 fun VoiceSettingsDialog(
@@ -71,10 +75,11 @@ fun VoiceSettingsDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
-    Surface(
-      shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ThreeDCardSurface(
+      shape = RoundedCornerShape(26.dp),
+      accentColor = CoralAccentStart,
+      highlighted = true,
+      elevation = 12.dp,
       modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).widthIn(max = 420.dp),
     ) {
       Column(
@@ -88,12 +93,12 @@ fun VoiceSettingsDialog(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Box(
-            modifier =
-              Modifier.size(44.dp)
-                .clip(CircleShape)
-                .background(VoiceHeaderBrush),
-            contentAlignment = Alignment.Center,
+          ThreeDIconOrb(
+            orbSize = 46.dp,
+            cornerRadius = 23.dp,
+            topColor = CoralAccentStart,
+            bottomColor = CoralAccentEnd,
+            ledgeColor = CoralLedgeDeep,
           ) {
             Icon(
               imageVector = Icons.Rounded.RecordVoiceOver,
@@ -106,6 +111,7 @@ fun VoiceSettingsDialog(
             text = strings.voiceSettingsTitle,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
           )
         }
 
@@ -174,48 +180,85 @@ fun VoiceSettingsDialog(
           }
         }
 
-        OutlinedButton(
+        ThreeDSoftPill(
           onClick = { onPreview(selectedGender, "") },
-          shape = RoundedCornerShape(12.dp),
-          modifier =
-            Modifier.fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .testTag("preview_voice_dialog_button"),
+          selected = false,
+          accentColor = MaterialTheme.colorScheme.secondary,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.fillMaxWidth().testTag("preview_voice_dialog_button"),
         ) {
-          if (isSpeaking) {
-            CircularProgressIndicator(
-              modifier = Modifier.size(16.dp),
-              strokeWidth = 2.dp,
-            )
-          } else {
-            Icon(
-              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            if (isSpeaking) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+              )
+            } else {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+              text = strings.previewVoiceBtn,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
-          Spacer(Modifier.width(8.dp))
-          Text(strings.previewVoiceBtn)
         }
 
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.End,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          TextButton(onClick = onDismiss) { Text(strings.cancel) }
-          Spacer(Modifier.width(8.dp))
-          Button(
+          ThreeDSoftPill(onClick = onDismiss, selected = false) {
+            Text(
+              text = strings.cancel,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+          }
+          Spacer(Modifier.width(10.dp))
+          ThreeDPushSurface(
             onClick = { onSave(selectedGender, "") },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
+            cornerRadius = 14.dp,
+            topColor = Azure3DTop,
+            midColor = Azure3DMid,
+            deepColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
             modifier = Modifier.testTag("save_voice_settings_button"),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.GraphicEq,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(strings.saveBtn)
+            Row(
+              modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(Modifier.width(6.dp))
+              Text(
+                text = strings.saveBtn,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
           }
         }
       }
@@ -232,61 +275,47 @@ private fun VoiceGenderCard(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color =
-      if (selected) MaterialTheme.colorScheme.secondaryContainer
-      else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-    border =
-      BorderStroke(
-        width = if (selected) 2.dp else 1.dp,
-        color =
-          if (selected) MaterialTheme.colorScheme.secondary
-          else MaterialTheme.colorScheme.outline,
-      ),
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline,
+    highlighted = selected,
+    elevation = if (selected) 8.dp else 4.dp,
     modifier =
-      modifier.clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onClick)
-        .minimumInteractiveComponentSize(),
+      modifier.minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(20.dp))
+        .clickable(onClick = onClick),
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Surface(
-        shape = CircleShape,
-        color =
-          if (selected) MaterialTheme.colorScheme.secondary
-          else MaterialTheme.colorScheme.surface,
-        modifier = Modifier.size(44.dp),
+      ThreeDIconOrb(
+        orbSize = 46.dp,
+        cornerRadius = 23.dp,
+        topColor = if (selected) HeroStartLight else MaterialTheme.colorScheme.surfaceVariant,
+        bottomColor = if (selected) HeroEndLight else MaterialTheme.colorScheme.surfaceVariant,
+        ledgeColor = if (selected) HeroStartLight else MaterialTheme.colorScheme.outline,
       ) {
-        Box(contentAlignment = Alignment.Center) {
-          Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint =
-              if (selected) MaterialTheme.colorScheme.onSecondary
-              else MaterialTheme.colorScheme.primary,
-          )
-        }
+        Icon(
+          imageVector = icon,
+          contentDescription = title,
+          tint = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(22.dp),
+        )
       }
       Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color =
-          if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-          else MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
       Text(
         text = subtitle,
         style = MaterialTheme.typography.labelSmall,
-        color =
-          if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-          else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

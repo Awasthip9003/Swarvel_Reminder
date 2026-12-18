@@ -1,11 +1,6 @@
 package com.example.ui
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +28,7 @@ import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -55,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -91,10 +88,17 @@ import com.example.data.AppLanguage
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.data.VoiceGender
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.HeroMidLight
+import com.example.ui.theme.CoralLedgeDeep
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -105,9 +109,6 @@ private enum class VoiceFieldTarget {
   TITLE,
   NOTES,
 }
-
-private val SpeakMicBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-private val SaveEnabledBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -158,6 +159,8 @@ fun AddTaskSheet(
     mutableStateOf(prefilledTriggerAtMillis != null && editingTask == null)
   }
   var voiceTarget by remember { mutableStateOf(VoiceFieldTarget.SMART_TASK) }
+  var showVoiceCaptureDialog by remember { mutableStateOf(false) }
+  var voiceDialogPrompt by remember { mutableStateOf(strings.speakTitlePrompt) }
 
   var showDatePicker by remember { mutableStateOf(false) }
   var showTimePicker by remember { mutableStateOf(false) }
@@ -201,47 +204,10 @@ fun AddTaskSheet(
       },
     )
 
-  val speechLauncher =
-    rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-      if (result.resultCode == Activity.RESULT_OK) {
-        val spoken =
-          result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-            ?.trim()
-            .orEmpty()
-        if (spoken.isNotEmpty()) {
-          if (voiceTarget == VoiceFieldTarget.NOTES) {
-            notes = if (notes.isBlank()) spoken else "${notes.trim()} $spoken"
-          } else {
-            val parsed = VoiceTaskParser.parseSpokenTask(spoken)
-            title = parsed.title
-            if (!categoryManuallyPicked) {
-              selectedCategory = TaskCategory.inferFromText("${parsed.title} $notes")
-            }
-            if (parsed.triggerAtMillis != null) {
-              triggerMillis = parsed.triggerAtMillis
-              scheduleModified = true
-              timeDetectedBanner = true
-              onVoiceMessage(strings.speakTimeDetectedBanner)
-            }
-          }
-        }
-      }
-    }
-
   fun launchSpeechInput(target: VoiceFieldTarget, prompt: String) {
     voiceTarget = target
-    val intent = VoiceTaskParser.createSpeechIntent(language, prompt)
-    try {
-      speechLauncher.launch(intent)
-    } catch (_: ActivityNotFoundException) {
-      onVoiceMessage(strings.voiceNotSupportedMsg)
-    } catch (_: SecurityException) {
-      onVoiceMessage(strings.voiceNotSupportedMsg)
-    }
+    voiceDialogPrompt = prompt
+    showVoiceCaptureDialog = true
   }
 
   val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
@@ -255,7 +221,11 @@ fun AddTaskSheet(
   ) {
     BackHandler(
       enabled =
-        !showDatePicker && !showTimePicker && !showUnsavedDialog && !showDeleteConfirmDialog
+        !showVoiceCaptureDialog &&
+          !showDatePicker &&
+          !showTimePicker &&
+          !showUnsavedDialog &&
+          !showDeleteConfirmDialog
     ) {
       handleAttemptClose()
     }
@@ -292,15 +262,16 @@ fun AddTaskSheet(
         }
       }
 
-      Surface(
+      ThreeDCardSurface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+        accentColor = CoralAccentEnd,
+        highlighted = true,
+        elevation = 7.dp,
         modifier =
           Modifier.fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(18.dp))
             .clickable { launchSpeechInput(VoiceFieldTarget.SMART_TASK, strings.speakTitlePrompt) }
-            .minimumInteractiveComponentSize()
             .testTag("speak_task_card"),
       ) {
         Row(
@@ -308,12 +279,12 @@ fun AddTaskSheet(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-              Modifier.size(44.dp)
-                .clip(CircleShape)
-                .background(SpeakMicBrush),
+          ThreeDIconOrb(
+            orbSize = 46.dp,
+            cornerRadius = 999.dp,
+            topColor = CoralAccentStart,
+            bottomColor = CoralAccentEnd,
+            ledgeColor = CoralLedgeDeep,
           ) {
             Icon(
               imageVector = Icons.Rounded.Mic,
@@ -326,7 +297,7 @@ fun AddTaskSheet(
             Text(
               text = strings.speakTaskTitle,
               style = MaterialTheme.typography.titleSmall,
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.ExtraBold,
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -345,6 +316,7 @@ fun AddTaskSheet(
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
           modifier =
             Modifier.fillMaxWidth()
+              .minimumInteractiveComponentSize()
               .clip(RoundedCornerShape(14.dp))
               .clickable {
                 title = strings.yogaPresetTitle
@@ -366,7 +338,6 @@ fun AddTaskSheet(
                 triggerMillis = nextMorning.timeInMillis
                 scheduleModified = true
               }
-              .minimumInteractiveComponentSize()
               .testTag("yoga_meditation_preset_chip"),
         ) {
           Row(
@@ -496,47 +467,30 @@ fun AddTaskSheet(
           )
           .forEach { (cat, label, icon) ->
             val selected = selectedCategory == cat
-            Surface(
-              shape = RoundedCornerShape(999.dp),
-              color =
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-              border =
-                BorderStroke(
-                  width = if (selected) 1.5.dp else 1.dp,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                ),
-              modifier =
-                Modifier.clip(RoundedCornerShape(999.dp))
-                  .clickable {
-                    selectedCategory = cat
-                    categoryManuallyPicked = true
-                  }
-                  .minimumInteractiveComponentSize()
-                  .testTag("sheet_category_${cat.name.lowercase()}"),
+            ThreeDSoftPill(
+              onClick = {
+                selectedCategory = cat
+                categoryManuallyPicked = true
+              },
+              selected = selected,
+              modifier = Modifier.testTag("sheet_category_${cat.name.lowercase()}"),
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
                 Icon(
                   imageVector = icon,
                   contentDescription = label,
-                  tint =
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                  tint = if (selected) Color.White else MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(16.dp),
                 )
                 Text(
                   text = label,
                   style = MaterialTheme.typography.labelLarge,
-                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
+                  fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                  color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
               }
             }
@@ -619,9 +573,9 @@ fun AddTaskSheet(
           ),
         modifier =
           Modifier.fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(14.dp))
             .clickable { isDailyRepeat = !isDailyRepeat }
-            .minimumInteractiveComponentSize()
             .testTag("daily_repeat_row"),
       ) {
         Row(
@@ -707,45 +661,79 @@ fun AddTaskSheet(
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        TextButton(
-          onClick = onDismiss,
-          modifier = Modifier.weight(1f).height(50.dp),
+        ThreeDSoftPill(
+          onClick = { handleAttemptClose() },
+          selected = false,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.weight(1f),
         ) {
-          Text(strings.cancel)
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Close,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              strings.cancel,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+            )
+          }
         }
 
         val canSave = title.isNotBlank()
-        val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-        val disabledSaveBrush =
-          remember(surfaceVariant) { Brush.linearGradient(listOf(surfaceVariant, surfaceVariant)) }
-        Surface(
+        ThreeDPushSurface(
+          onClick = {
+            onSave(
+              editingTask?.id,
+              title,
+              notes,
+              triggerMillis,
+              selectedCategory,
+              isDailyRepeat,
+            )
+          },
+          enabled = canSave,
+          fillWidth = true,
           shape = RoundedCornerShape(14.dp),
-          color = Color.Transparent,
-          shadowElevation = if (canSave) 4.dp else 0.dp,
-          modifier =
-            Modifier.weight(2f)
-              .height(50.dp)
-              .clip(RoundedCornerShape(14.dp))
-              .background(brush = if (canSave) SaveEnabledBrush else disabledSaveBrush)
-              .clickable(enabled = canSave) {
-                onSave(
-                  editingTask?.id,
-                  title,
-                  notes,
-                  triggerMillis,
-                  selectedCategory,
-                  isDailyRepeat,
-                )
-              }
-              .testTag("save_task_button"),
+          cornerRadius = 14.dp,
+          topColor = Azure3DTop,
+          midColor = Azure3DMid,
+          deepColor = Azure3DDeep,
+          ledgeColor = HeroStartLight,
+          elevation = 8.dp,
+          ledgeHeight = 3.5.dp,
+          modifier = Modifier.weight(1.9f).testTag("save_task_button"),
         ) {
-          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Row(
+            modifier = Modifier.padding(vertical = 13.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.NotificationsActive,
+              contentDescription = null,
+              tint = if (canSave) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(7.dp))
             Text(
               text = if (editingTask == null) strings.scheduleAlarm else strings.updateAlarm,
               style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.SemiBold,
+              fontWeight = FontWeight.ExtraBold,
               color = if (canSave) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
             )
           }
         }
@@ -941,6 +929,40 @@ fun AddTaskSheet(
       },
     )
   }
+
+  if (showVoiceCaptureDialog) {
+    VoiceTaskCaptureDialog(
+      title =
+        when (voiceTarget) {
+          VoiceFieldTarget.SMART_TASK -> strings.speakTaskTitle
+          VoiceFieldTarget.TITLE -> strings.taskNameLabel
+          VoiceFieldTarget.NOTES -> strings.notesLabel
+        },
+      subtitle = voiceDialogPrompt,
+      initialLanguage = language,
+      strings = strings,
+      parseSchedulePreview = voiceTarget != VoiceFieldTarget.NOTES,
+      onDismiss = { showVoiceCaptureDialog = false },
+      onConfirmText = { spoken ->
+        showVoiceCaptureDialog = false
+        if (voiceTarget == VoiceFieldTarget.NOTES) {
+          notes = if (notes.isBlank()) spoken else "${notes.trim()} $spoken"
+        } else {
+          val parsed = VoiceTaskParser.parseSpokenTask(spoken)
+          title = parsed.title
+          if (!categoryManuallyPicked) {
+            selectedCategory = TaskCategory.inferFromText("${parsed.title} $notes")
+          }
+          if (parsed.triggerAtMillis != null) {
+            triggerMillis = parsed.triggerAtMillis
+            scheduleModified = true
+            timeDetectedBanner = true
+            onVoiceMessage(strings.speakTimeDetectedBanner)
+          }
+        }
+      },
+    )
+  }
 }
 
 @Composable
@@ -955,7 +977,7 @@ private fun PickerSummaryCard(
     shape = RoundedCornerShape(14.dp),
     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+    modifier = modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),

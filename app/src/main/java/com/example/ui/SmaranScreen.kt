@@ -1,22 +1,16 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,15 +21,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,12 +41,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddAlert
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
@@ -74,8 +73,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,12 +95,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -116,25 +121,37 @@ import com.example.data.TaskEntity
 import com.example.panchang.DailyRashiBhavishya
 import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.HinduPanchangInfo
+import androidx.compose.ui.draw.shadow
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.CoralSecondary
 import com.example.ui.theme.GoldGlow
 import com.example.ui.theme.HeroEndDark
+import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.threeDAuraBackdrop
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
-private val AvatarRingBrush = Brush.linearGradient(listOf(CoralAccentStart, GoldGlow))
-private val CoralPillBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
+private val AvatarRingBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight, HeroEndLight))
+private val CoralPillBrush = Brush.horizontalGradient(listOf(CoralAccentStart, CoralAccentEnd))
 
 private enum class DashboardTab {
   TODAY,
-  NEWS,
-  TIMELINE,
   CALENDAR,
-  HISTORY,
+  MONEY,
+  NEWS,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,11 +220,20 @@ fun SmaranScreen(
   onSavePersonMoneyPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit = { _, _ -> },
   onSendPersonMoneyPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit = { _, _ -> },
   onOpenHomePreferences: () -> Unit = {},
+  onUndoTaskAction: () -> Unit = {},
+  onAddTaskForDate: (Long) -> Unit = { onAddClick() },
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val strings = AppStrings.forLanguage(uiState.syncSettings.language)
-  var activeTab by rememberSaveable { mutableStateOf(DashboardTab.TODAY) }
-  var showMoneyLedger by rememberSaveable { mutableStateOf(false) }
+  val pagerState =
+    rememberPagerState(
+      initialPage = DashboardTab.TODAY.ordinal,
+      pageCount = { DashboardTab.entries.size },
+    )
+  val activeTab = DashboardTab.entries[pagerState.currentPage]
+  var showTimelineAndHistory by rememberSaveable { mutableStateOf(false) }
+  var selectedMoneyLoanId by rememberSaveable { mutableStateOf<String?>(null) }
+  var selectedCalendarDayKey by rememberSaveable { mutableStateOf<Long?>(null) }
   var newsSection by rememberSaveable { mutableStateOf(NewsSection.DAILY_NEWS) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf<TaskCategory?>(null) }
@@ -217,19 +243,46 @@ fun SmaranScreen(
   var logoColorStyle by rememberSaveable { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
   val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
   val drawerScope = rememberCoroutineScope()
+  val density = LocalDensity.current
+  val keyboardController = LocalSoftwareKeyboardController.current
+  val focusManager = LocalFocusManager.current
+  val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+  var isInputFocused by remember { mutableStateOf(false) }
 
   BackHandler {
     when {
+      isImeVisible || isInputFocused -> {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+      }
       drawerState.isOpen -> drawerScope.launch { drawerState.close() }
-      showMoneyLedger -> showMoneyLedger = false
-      activeTab != DashboardTab.TODAY -> activeTab = DashboardTab.TODAY
+      showTimelineAndHistory -> showTimelineAndHistory = false
+      activeTab == DashboardTab.MONEY && selectedMoneyLoanId != null -> selectedMoneyLoanId = null
+      activeTab != DashboardTab.TODAY -> {
+        drawerScope.launch { pagerState.animateScrollToPage(DashboardTab.TODAY.ordinal) }
+      }
       else -> onRequestExitApp()
+    }
+  }
+
+  LaunchedEffect(activeTab) {
+    if (activeTab != DashboardTab.MONEY) {
+      selectedMoneyLoanId = null
     }
   }
 
   LaunchedEffect(uiState.statusBannerMessage) {
     uiState.statusBannerMessage?.let { msg ->
-      snackbarHostState.showSnackbar(msg)
+      val hasUndo = uiState.undoableTaskSnapshot != null
+      val result =
+        snackbarHostState.showSnackbar(
+          message = msg,
+          actionLabel = if (hasUndo) strings.undoActionBtn else null,
+          duration = SnackbarDuration.Short,
+        )
+      if (result == SnackbarResult.ActionPerformed && hasUndo) {
+        onUndoTaskAction()
+      }
       onDismissBanner()
     }
   }
@@ -265,6 +318,7 @@ fun SmaranScreen(
 
   ModalNavigationDrawer(
     drawerState = drawerState,
+    gesturesEnabled = drawerState.isOpen,
     drawerContent = {
       ModalDrawerSheet(
         drawerContainerColor = MaterialTheme.colorScheme.background,
@@ -342,8 +396,15 @@ fun SmaranScreen(
             },
             onToggleInternetAutoSync = onToggleInternetAutoSync,
             onOpenMoneyLedger = {
+              showTimelineAndHistory = false
+              drawerScope.launch {
+                drawerState.close()
+                pagerState.animateScrollToPage(DashboardTab.MONEY.ordinal)
+              }
+            },
+            onOpenTimelineHistory = {
+              showTimelineAndHistory = true
               drawerScope.launch { drawerState.close() }
-              showMoneyLedger = true
             },
             onOpenHomePreferences = {
               drawerScope.launch { drawerState.close() }
@@ -354,30 +415,62 @@ fun SmaranScreen(
       }
     },
   ) {
-    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
+    Box(
+      modifier =
+        Modifier.fillMaxSize()
+          .background(bgColor)
+          .threeDAuraBackdrop(isDarkScreen)
+          .onFocusChanged { isInputFocused = it.hasFocus }
+    ) {
       Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-          if (showMoneyLedger || activeTab != DashboardTab.TIMELINE) {
-            TopAppBar(
+          TopAppBar(
               colors =
                 TopAppBarDefaults.topAppBarColors(
                   containerColor = Color.Transparent,
                   titleContentColor = MaterialTheme.colorScheme.onBackground,
+                  navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                  actionIconContentColor = MaterialTheme.colorScheme.onBackground,
                 ),
               navigationIcon = {
-                if (showMoneyLedger) {
+                val navCircleBg = MaterialTheme.colorScheme.surfaceVariant
+                if (showTimelineAndHistory) {
                   IconButton(
-                    onClick = { showMoneyLedger = false },
+                    onClick = { showTimelineAndHistory = false },
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize().testTag("timeline_back_btn"),
+                  ) {
+                    Box(
+                      modifier = Modifier.size(38.dp).clip(CircleShape).background(navCircleBg),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = strings.closeBtn,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(20.dp),
+                      )
+                    }
+                  }
+                } else if (activeTab == DashboardTab.MONEY && selectedMoneyLoanId != null) {
+                  IconButton(
+                    onClick = { selectedMoneyLoanId = null },
                     modifier =
                       Modifier.minimumInteractiveComponentSize().testTag("money_ledger_back_btn"),
                   ) {
-                    Icon(
-                      imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                      contentDescription = strings.closeBtn,
-                      tint = MaterialTheme.colorScheme.onBackground,
-                    )
+                    Box(
+                      modifier = Modifier.size(38.dp).clip(CircleShape).background(navCircleBg),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = strings.closeBtn,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(20.dp),
+                      )
+                    }
                   }
                 } else {
                   IconButton(
@@ -385,18 +478,32 @@ fun SmaranScreen(
                     modifier =
                       Modifier.minimumInteractiveComponentSize().testTag("drawer_menu_button"),
                   ) {
-                    Icon(
-                      imageVector = Icons.Rounded.Menu,
-                      contentDescription = strings.navMore,
-                      tint = MaterialTheme.colorScheme.onBackground,
-                    )
+                    Box(
+                      modifier = Modifier.size(38.dp).clip(CircleShape).background(navCircleBg),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.Menu,
+                        contentDescription = strings.navMore,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(20.dp),
+                      )
+                    }
                   }
                 }
               },
               title = {
-                if (showMoneyLedger) {
+                val activeLedgerLoan =
+                  remember(activeTab, selectedMoneyLoanId, uiState.moneyLoans) {
+                    if (activeTab == DashboardTab.MONEY && selectedMoneyLoanId != null) {
+                      uiState.moneyLoans.firstOrNull { it.id == selectedMoneyLoanId }
+                    } else {
+                      null
+                    }
+                  }
+                if (showTimelineAndHistory) {
                   Text(
-                    text = strings.moneySectionTitle,
+                    text = strings.timelineHistoryScreenTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -409,8 +516,8 @@ fun SmaranScreen(
                     SwarVelBrandBadge(
                       colorStyle = logoColorStyle,
                       onDarkOrHeroBackground = isDarkScreen,
-                      fontSize = 15.sp,
-                      emblemSize = 18.dp,
+                      fontSize = 14.sp,
+                      emblemSize = 17.dp,
                       onClick = { logoColorStyle = logoColorStyle.next() },
                       modifier = Modifier.testTag("topbar_swarvel_logo"),
                     )
@@ -427,9 +534,9 @@ fun SmaranScreen(
                   Text(
                     text =
                       when (activeTab) {
+                        DashboardTab.MONEY -> activeLedgerLoan?.personName ?: strings.moneySectionTitle
                         DashboardTab.NEWS -> strings.newsScreenTitle
                         DashboardTab.CALENDAR -> strings.navCalendar
-                        DashboardTab.HISTORY -> strings.historyScreenTitle
                         else -> strings.appTitle
                       },
                     style = MaterialTheme.typography.titleMedium,
@@ -441,37 +548,29 @@ fun SmaranScreen(
                 }
               },
               actions = {
-                Box(
-                  modifier =
-                    Modifier.minimumInteractiveComponentSize()
-                      .clip(RoundedCornerShape(999.dp))
-                      .clickable { showLanguageDialog = true }
-                      .testTag("language_toggle_button"),
-                  contentAlignment = Alignment.Center,
+                ThreeDSoftPill(
+                  onClick = { showLanguageDialog = true },
+                  selected = false,
+                  accentColor = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.testTag("language_toggle_button"),
                 ) {
-                  Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                   ) {
-                    Row(
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                      Icon(
-                        imageVector = Icons.Rounded.Translate,
-                        contentDescription = strings.chooseLanguageTitle,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(14.dp),
-                      )
-                      Text(
-                        text = uiState.syncSettings.language.shortBadgeLabel(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                      )
-                    }
+                    Icon(
+                      imageVector = Icons.Rounded.Translate,
+                      contentDescription = strings.chooseLanguageTitle,
+                      tint = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                      text = uiState.syncSettings.language.shortBadgeLabel(),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
                   }
                 }
 
@@ -488,7 +587,7 @@ fun SmaranScreen(
                     imageVector =
                       if (isDarkScreen) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                     contentDescription = strings.themeToggleDesc,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                   )
                 }
 
@@ -536,72 +635,83 @@ fun SmaranScreen(
                 }
               },
             )
-          }
         },
       floatingActionButton = {
         if (
-          !showMoneyLedger &&
-            (activeTab == DashboardTab.TODAY ||
-              activeTab == DashboardTab.CALENDAR ||
-              activeTab == DashboardTab.TIMELINE)
+          showTimelineAndHistory ||
+            activeTab == DashboardTab.TODAY ||
+            activeTab == DashboardTab.CALENDAR
         ) {
           Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            // Secondary quick Voice Mic FAB
-            Surface(
-              shape = CircleShape,
-              color = Color.Transparent,
-              shadowElevation = 6.dp,
-              modifier =
-                Modifier.size(46.dp)
-                  .clip(CircleShape)
-                  .background(CoralPillBrush)
-                  .clickable(onClick = onVoiceCreateClick)
-                  .minimumInteractiveComponentSize()
-                  .testTag("voice_add_fab"),
+            // Complementary Warm Sunset Coral Voice Mic Capsule FAB
+            ThreeDPushSurface(
+              onClick = onVoiceCreateClick,
+              shape = RoundedCornerShape(999.dp),
+              cornerRadius = 999.dp,
+              topColor = CoralAccentStart,
+              midColor = CoralSecondary,
+              deepColor = CoralAccentEnd,
+              elevation = 6.dp,
+              modifier = Modifier.testTag("voice_add_fab"),
             ) {
-              Box(contentAlignment = Alignment.Center) {
+              Row(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+              ) {
                 Icon(
                   imageVector = Icons.Rounded.Mic,
                   contentDescription = strings.speakFabLabel,
                   tint = Color.White,
-                  modifier = Modifier.size(22.dp),
+                  modifier = Modifier.size(20.dp),
+                )
+                Text(
+                  text = strings.speakFabLabel,
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White,
                 )
               }
             }
 
-            // Primary Extended "+ Create Reminder" FAB matching screenshot
-            val fabBrush =
-              remember(isDarkScreen) {
-                Brush.linearGradient(
-                  if (isDarkScreen) listOf(HeroMidDark, HeroEndDark)
-                  else listOf(HeroStartLight, HeroMidLight)
-                )
-              }
-            Surface(
-              shape = RoundedCornerShape(16.dp),
-              color = Color.Transparent,
-              shadowElevation = 8.dp,
-              modifier =
-                Modifier.height(52.dp)
-                  .clip(RoundedCornerShape(16.dp))
-                  .background(fabBrush)
-                  .clickable(onClick = onAddClick)
-                  .minimumInteractiveComponentSize()
-                  .testTag("add_task_fab"),
+            // Signature Indigo-to-Teal Capsule Primary "+ Create Reminder" FAB
+            ThreeDPushSurface(
+              onClick = {
+                val calDay = selectedCalendarDayKey
+                if (activeTab == DashboardTab.CALENDAR && calDay != null) {
+                  onAddTaskForDate(
+                    computeCalendarPrefillMillis(
+                      dayStartMillis = calDay,
+                      nowMillis = uiState.currentTimeMillis,
+                      defaultHour = uiState.syncSettings.morningPanchangHour,
+                      defaultMinute = uiState.syncSettings.morningPanchangMinute,
+                    )
+                  )
+                } else {
+                  onAddClick()
+                }
+              },
+              shape = RoundedCornerShape(999.dp),
+              cornerRadius = 999.dp,
+              topColor = HeroStartLight,
+              midColor = HeroMidLight,
+              deepColor = HeroEndLight,
+              elevation = 7.dp,
+              modifier = Modifier.testTag("add_task_fab"),
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 18.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.Add,
+                  imageVector = Icons.Rounded.AddAlert,
                   contentDescription = null,
                   tint = Color.White,
-                  modifier = Modifier.size(22.dp),
+                  modifier = Modifier.size(20.dp),
                 )
                 Text(
                   text = strings.createReminderFab,
@@ -627,12 +737,22 @@ fun SmaranScreen(
               onStop = onStopSpeaking,
             )
           }
-          SmaranFourTabBottomBar(
+          SmaranBottomBar(
             activeTab = activeTab,
+            showTimelineOverlay = showTimelineAndHistory,
             strings = strings,
             onSelectTab = { tab ->
-              showMoneyLedger = false
-              activeTab = tab
+              val wasTimeline = showTimelineAndHistory
+              showTimelineAndHistory = false
+              drawerScope.launch {
+                if (pagerState.currentPage != tab.ordinal) {
+                  if (wasTimeline) {
+                    pagerState.scrollToPage(tab.ordinal)
+                  } else {
+                    pagerState.animateScrollToPage(tab.ordinal)
+                  }
+                }
+              }
             },
           )
         }
@@ -642,13 +762,6 @@ fun SmaranScreen(
         Box(
           modifier =
             Modifier.fillMaxWidth()
-              .then(
-                if (!showMoneyLedger && activeTab == DashboardTab.TIMELINE) {
-                  Modifier.statusBarsPadding()
-                } else {
-                  Modifier
-                }
-              )
               .padding(horizontal = 16.dp, vertical = 4.dp),
           contentAlignment = Alignment.Center,
         ) {
@@ -659,41 +772,26 @@ fun SmaranScreen(
           )
         }
 
-        if (showMoneyLedger) {
+        if (showTimelineAndHistory) {
           Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            MoneyLedgerContent(
-              loans = uiState.moneyLoans,
-              transactions = uiState.moneyTransactions,
-              nowMillis = uiState.currentTimeMillis,
-              language = uiState.syncSettings.language,
+            TimelineAndHistoryTab(
+              uiState = uiState,
               strings = strings,
-              onAddMoney = onAddMoneyLoan,
-              onEditMoney = onEditMoneyLoan,
-              onCallPerson = onCallMoneyPerson,
-              onSendSms = onSendMoneySms,
-              onToggleReturned = onToggleMoneyReturned,
-              onDeleteMoney = onDeleteMoneyLoan,
-              onListenMoney = onListenMoneyLoan,
-              onRecordTransaction = onRecordMoneyTransaction,
-              onExtendDueDate = onExtendMoneyLoan,
-              onSaveAllPdf = onSaveAllMoneyPdf,
-              onSendAllPdf = onSendAllMoneyPdf,
-              onSavePersonPdf = onSavePersonMoneyPdf,
-              onSendPersonPdf = onSendPersonMoneyPdf,
+              onVoiceCreateClick = onVoiceCreateClick,
+              onRestoreTask = onRestoreTask,
+              onDeleteTask = { taskPendingDeletion = it },
+              onMarkDone = onToggleComplete,
+              onEditTask = onEditTask,
             )
           }
         } else {
-          AnimatedContent(
-            targetState = activeTab,
-            transitionSpec = {
-              (fadeIn(animationSpec = tween(220, easing = LinearOutSlowInEasing)) +
-                  scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = LinearOutSlowInEasing)))
-                .togetherWith(fadeOut(animationSpec = tween(160, easing = FastOutLinearInEasing)))
-            },
-            label = "FiveTabTransition",
+          HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            key = { page -> DashboardTab.entries[page].name },
             modifier = Modifier.weight(1f).fillMaxWidth(),
-          ) { tab ->
-            when (tab) {
+          ) { page ->
+            when (DashboardTab.entries[page]) {
               DashboardTab.TODAY -> {
                 TodayDashboardTab(
                   uiState = uiState,
@@ -716,7 +814,9 @@ fun SmaranScreen(
                   onListenBirthdayWish = onListenBirthdayWish,
                   onRestoreTask = onRestoreTask,
                   onDeleteTask = { taskPendingDeletion = it },
-                  onOpenMoneyLedger = { showMoneyLedger = true },
+                  onOpenMoneyLedger = {
+                    drawerScope.launch { pagerState.animateScrollToPage(DashboardTab.MONEY.ordinal) }
+                  },
                   onAddMoneyLoan = onAddMoneyLoan,
                   onSendMoneySms = onSendMoneySms,
                   onToggleMoneyReturned = onToggleMoneyReturned,
@@ -725,67 +825,80 @@ fun SmaranScreen(
                 )
               }
 
-            DashboardTab.NEWS -> {
-              NewsAndDinvisheshTab(
-                newsUiState = newsUiState,
-                language = uiState.syncSettings.language,
-                strings = strings,
-                selectedSection = newsSection,
-                onSelectSection = { newsSection = it },
-                onSelectTopic = onSelectNewsTopic,
-                onRefreshNews = onRefreshNews,
-                onListenTopHeadlines = onListenTopHeadlines,
-                onListenText = onListenNewsText,
-                onAddNewsReminder = onAddNewsReminder,
-                onShiftOnThisDayDate = onShiftOnThisDayDate,
-                onRefreshOnThisDay = onRefreshOnThisDay,
-                isSpeaking = isSpeaking,
-                onStopSpeaking = onStopSpeaking,
-                isOnline = uiState.isOnline,
-                currentTimeMillis = uiState.currentTimeMillis,
-              )
-            }
+              DashboardTab.CALENDAR -> {
+                CalendarTabContent(
+                  uiState = uiState,
+                  strings = strings,
+                  onMarkDone = onToggleComplete,
+                  onSnooze = onSnoozeTask,
+                  onSkip = onSkipTask,
+                  onEditTask = onEditTask,
+                  onSpeakPreview = onSpeakPreview,
+                  onListenPanchang = onListenPanchang,
+                  onAddFestivalReminder = onAddFestivalReminder,
+                  onDeleteTask = { taskPendingDeletion = it },
+                  selectedDayKey = selectedCalendarDayKey,
+                  onSelectDayKey = { selectedCalendarDayKey = it },
+                  onAddReminderForSelectedDay = { dayStart ->
+                    onAddTaskForDate(
+                      computeCalendarPrefillMillis(
+                        dayStartMillis = dayStart,
+                        nowMillis = uiState.currentTimeMillis,
+                        defaultHour = uiState.syncSettings.morningPanchangHour,
+                        defaultMinute = uiState.syncSettings.morningPanchangMinute,
+                      )
+                    )
+                  },
+                )
+              }
 
-            DashboardTab.TIMELINE -> {
-              ProgressDashboardTab(
-                uiState = uiState,
-                strings = strings,
-                onSelectFilterAndShowHome = { filter ->
-                  onSelectFilter(filter)
-                  activeTab =
-                    if (filter == TaskFilter.COMPLETED) DashboardTab.HISTORY else DashboardTab.TODAY
-                },
-                onVoiceCreateClick = onVoiceCreateClick,
-              )
-            }
+              DashboardTab.MONEY -> {
+                MoneyLedgerContent(
+                  loans = uiState.moneyLoans,
+                  transactions = uiState.moneyTransactions,
+                  nowMillis = uiState.currentTimeMillis,
+                  language = uiState.syncSettings.language,
+                  strings = strings,
+                  onAddMoney = onAddMoneyLoan,
+                  onEditMoney = onEditMoneyLoan,
+                  onCallPerson = onCallMoneyPerson,
+                  onSendSms = onSendMoneySms,
+                  onToggleReturned = onToggleMoneyReturned,
+                  onDeleteMoney = onDeleteMoneyLoan,
+                  onListenMoney = onListenMoneyLoan,
+                  onRecordTransaction = onRecordMoneyTransaction,
+                  onExtendDueDate = onExtendMoneyLoan,
+                  onSaveAllPdf = onSaveAllMoneyPdf,
+                  onSendAllPdf = onSendAllMoneyPdf,
+                  onSavePersonPdf = onSavePersonMoneyPdf,
+                  onSendPersonPdf = onSendPersonMoneyPdf,
+                  selectedLoanId = selectedMoneyLoanId,
+                  onSelectLoanId = { selectedMoneyLoanId = it },
+                )
+              }
 
-            DashboardTab.CALENDAR -> {
-              CalendarTabContent(
-                uiState = uiState,
-                strings = strings,
-                onMarkDone = onToggleComplete,
-                onSnooze = onSnoozeTask,
-                onSkip = onSkipTask,
-                onEditTask = onEditTask,
-                onSpeakPreview = onSpeakPreview,
-                onListenPanchang = onListenPanchang,
-                onAddFestivalReminder = onAddFestivalReminder,
-                onDeleteTask = { taskPendingDeletion = it },
-              )
-            }
-
-            DashboardTab.HISTORY -> {
-              HistoryTabContent(
-                uiState = uiState,
-                strings = strings,
-                onRestoreTask = onRestoreTask,
-                onDeleteTask = { taskPendingDeletion = it },
-                onMarkDone = onToggleComplete,
-                onEditTask = onEditTask,
-              )
+              DashboardTab.NEWS -> {
+                NewsAndDinvisheshTab(
+                  newsUiState = newsUiState,
+                  language = uiState.syncSettings.language,
+                  strings = strings,
+                  selectedSection = newsSection,
+                  onSelectSection = { newsSection = it },
+                  onSelectTopic = onSelectNewsTopic,
+                  onRefreshNews = onRefreshNews,
+                  onListenTopHeadlines = onListenTopHeadlines,
+                  onListenText = onListenNewsText,
+                  onAddNewsReminder = onAddNewsReminder,
+                  onShiftOnThisDayDate = onShiftOnThisDayDate,
+                  onRefreshOnThisDay = onRefreshOnThisDay,
+                  isSpeaking = isSpeaking,
+                  onStopSpeaking = onStopSpeaking,
+                  isOnline = uiState.isOnline,
+                  currentTimeMillis = uiState.currentTimeMillis,
+                )
+              }
             }
           }
-        }
         }
       }
     }
@@ -863,11 +976,12 @@ private fun VoicePlaybackControlBar(
   strings: UiStrings,
   onStop: () -> Unit,
 ) {
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Surface(
     color = MaterialTheme.colorScheme.primaryContainer,
-    tonalElevation = 4.dp,
-    shadowElevation = 6.dp,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+    tonalElevation = 6.dp,
+    shadowElevation = 10.dp,
+    border = threeDBevelBorder(isDark = isDark, accentColor = MaterialTheme.colorScheme.primary),
     modifier = Modifier.fillMaxWidth().testTag("voice_playback_control_bar"),
   ) {
     Row(
@@ -875,12 +989,12 @@ private fun VoicePlaybackControlBar(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Box(
-        modifier =
-          Modifier.size(38.dp)
-            .clip(CircleShape)
-            .background(CoralPillBrush),
-        contentAlignment = Alignment.Center,
+      ThreeDIconOrb(
+        orbSize = 40.dp,
+        cornerRadius = 12.dp,
+        topColor = Color(0xFFFF936E),
+        bottomColor = CoralAccentEnd,
+        ledgeColor = CoralLedgeDeep,
       ) {
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
@@ -907,25 +1021,87 @@ private fun VoicePlaybackControlBar(
           )
         }
       }
-      Button(
+      ThreeDPushSurface(
         onClick = onStop,
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-          ),
-        shape = RoundedCornerShape(999.dp),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("stop_voice_button"),
+        topColor = Azure3DTop,
+        midColor = Azure3DMid,
+        deepColor = Azure3DDeep,
+        ledgeColor = HeroStartLight,
+        modifier = Modifier.testTag("stop_voice_button"),
       ) {
-        Icon(
-          imageVector = Icons.Rounded.StopCircle,
-          contentDescription = strings.stopVoiceBtn,
-          modifier = Modifier.size(18.dp),
+        Row(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.StopCircle,
+            contentDescription = strings.stopVoiceBtn,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+          )
+          Text(
+            text = strings.stopVoiceBtn,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SmaranBottomBar(
+  activeTab: DashboardTab,
+  showTimelineOverlay: Boolean,
+  strings: UiStrings,
+  onSelectTab: (DashboardTab) -> Unit,
+) {
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    shadowElevation = 4.dp,
+  ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+      HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
+      )
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        BottomNavTabItem(
+          label = strings.navToday,
+          icon = Icons.Rounded.Today,
+          selected = !showTimelineOverlay && activeTab == DashboardTab.TODAY,
+          modifier = Modifier.weight(1f).testTag("nav_today_tab"),
+          onClick = { onSelectTab(DashboardTab.TODAY) },
         )
-        Spacer(Modifier.width(6.dp))
-        Text(
-          text = strings.stopVoiceBtn,
-          fontWeight = FontWeight.Bold,
+        BottomNavTabItem(
+          label = strings.navCalendar,
+          icon = Icons.Rounded.CalendarMonth,
+          selected = !showTimelineOverlay && activeTab == DashboardTab.CALENDAR,
+          modifier = Modifier.weight(1f).testTag("nav_calendar_tab"),
+          onClick = { onSelectTab(DashboardTab.CALENDAR) },
+        )
+        BottomNavTabItem(
+          label = strings.catMoney,
+          icon = Icons.Rounded.CurrencyRupee,
+          selected = !showTimelineOverlay && activeTab == DashboardTab.MONEY,
+          modifier = Modifier.weight(1f).testTag("nav_money_tab"),
+          onClick = { onSelectTab(DashboardTab.MONEY) },
+        )
+        BottomNavTabItem(
+          label = strings.navNews,
+          icon = Icons.Rounded.Newspaper,
+          selected = !showTimelineOverlay && activeTab == DashboardTab.NEWS,
+          modifier = Modifier.weight(1f).testTag("nav_news_tab"),
+          onClick = { onSelectTab(DashboardTab.NEWS) },
         )
       }
     }
@@ -933,66 +1109,7 @@ private fun VoicePlaybackControlBar(
 }
 
 @Composable
-private fun SmaranFourTabBottomBar(
-  activeTab: DashboardTab,
-  strings: UiStrings,
-  onSelectTab: (DashboardTab) -> Unit,
-) {
-  Surface(
-    color = MaterialTheme.colorScheme.surface,
-    tonalElevation = 2.dp,
-    shadowElevation = 6.dp,
-    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-  ) {
-    Row(
-      modifier =
-        Modifier.fillMaxWidth()
-          .navigationBarsPadding()
-          .padding(horizontal = 4.dp, vertical = 6.dp),
-      horizontalArrangement = Arrangement.SpaceEvenly,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      FiveTabItem(
-        label = strings.navToday,
-        icon = Icons.Rounded.Today,
-        selected = activeTab == DashboardTab.TODAY,
-        modifier = Modifier.weight(1f).testTag("nav_today_tab"),
-        onClick = { onSelectTab(DashboardTab.TODAY) },
-      )
-      FiveTabItem(
-        label = strings.navTimeline,
-        icon = Icons.AutoMirrored.Rounded.ShowChart,
-        selected = activeTab == DashboardTab.TIMELINE,
-        modifier = Modifier.weight(1f).testTag("nav_timeline_tab"),
-        onClick = { onSelectTab(DashboardTab.TIMELINE) },
-      )
-      FiveTabItem(
-        label = strings.navCalendar,
-        icon = Icons.Rounded.CalendarMonth,
-        selected = activeTab == DashboardTab.CALENDAR,
-        modifier = Modifier.weight(1f).testTag("nav_calendar_tab"),
-        onClick = { onSelectTab(DashboardTab.CALENDAR) },
-      )
-      FiveTabItem(
-        label = strings.navHistory,
-        icon = Icons.Rounded.History,
-        selected = activeTab == DashboardTab.HISTORY,
-        modifier = Modifier.weight(1f).testTag("nav_history_tab"),
-        onClick = { onSelectTab(DashboardTab.HISTORY) },
-      )
-      FiveTabItem(
-        label = strings.navNews,
-        icon = Icons.Rounded.Newspaper,
-        selected = activeTab == DashboardTab.NEWS,
-        modifier = Modifier.weight(1f).testTag("nav_news_tab"),
-        onClick = { onSelectTab(DashboardTab.NEWS) },
-      )
-    }
-  }
-}
-
-@Composable
-private fun FiveTabItem(
+private fun BottomNavTabItem(
   label: String,
   icon: ImageVector,
   selected: Boolean,
@@ -1001,30 +1118,25 @@ private fun FiveTabItem(
 ) {
   val animatedScale by
     animateFloatAsState(
-      targetValue = if (selected) 1.15f else 1.0f,
-      animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+      targetValue = if (selected) 1.1f else 1.0f,
+      animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
       label = "tab_icon_scale",
+    )
+  val activeTint = MaterialTheme.colorScheme.primary
+  val inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant
+  val animatedContentColor by
+    animateColorAsState(
+      targetValue = if (selected) activeTint else inactiveTint,
+      animationSpec = tween(durationMillis = 180),
+      label = "tab_content_color",
     )
   val animatedPillColor by
     animateColorAsState(
       targetValue =
-        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-      animationSpec = tween(durationMillis = 200),
+        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+        else Color.Transparent,
+      animationSpec = tween(durationMillis = 180),
       label = "tab_pill_color",
-    )
-  val animatedContentColor by
-    animateColorAsState(
-      targetValue =
-        if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-      animationSpec = tween(durationMillis = 200),
-      label = "tab_content_color",
-    )
-  val animatedPillHorizontalPadding by
-    animateDpAsState(
-      targetValue = if (selected) 16.dp else 10.dp,
-      animationSpec = spring(dampingRatio = 0.7f),
-      label = "tab_pill_padding",
     )
 
   Column(
@@ -1033,7 +1145,7 @@ private fun FiveTabItem(
         .clip(RoundedCornerShape(16.dp))
         .clickable(onClick = onClick)
         .minimumInteractiveComponentSize()
-        .padding(vertical = 3.dp),
+        .padding(vertical = 3.dp, horizontal = 2.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(3.dp),
   ) {
@@ -1041,7 +1153,7 @@ private fun FiveTabItem(
       modifier =
         Modifier.clip(RoundedCornerShape(999.dp))
           .background(animatedPillColor)
-          .padding(horizontal = animatedPillHorizontalPadding, vertical = 4.dp),
+          .padding(horizontal = 10.dp, vertical = 4.dp),
       contentAlignment = Alignment.Center,
     ) {
       Icon(
@@ -1049,13 +1161,18 @@ private fun FiveTabItem(
         contentDescription = label,
         tint = animatedContentColor,
         modifier =
-          Modifier.size(21.dp).graphicsLayer(scaleX = animatedScale, scaleY = animatedScale),
+          Modifier.size(20.dp).graphicsLayer(scaleX = animatedScale, scaleY = animatedScale),
       )
     }
     Text(
       text = label,
-      style = MaterialTheme.typography.labelSmall,
-      fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+      style =
+        MaterialTheme.typography.labelSmall.copy(
+          fontSize = 10.5.sp,
+          lineHeight = 13.sp,
+          letterSpacing = (-0.15).sp,
+        ),
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
       color = animatedContentColor,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
@@ -1133,4 +1250,25 @@ private fun LanguagePickerDialog(
       TextButton(onClick = onDismiss) { Text(strings.cancel) }
     },
   )
+}
+
+private fun computeCalendarPrefillMillis(
+  dayStartMillis: Long,
+  nowMillis: Long,
+  defaultHour: Int,
+  defaultMinute: Int,
+): Long {
+  val targetCal =
+    Calendar.getInstance().apply {
+      timeInMillis = dayStartMillis
+      set(Calendar.HOUR_OF_DAY, defaultHour.coerceIn(0, 23))
+      set(Calendar.MINUTE, defaultMinute.coerceIn(0, 59))
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }
+  val todayStart = startOfDayMillis(nowMillis)
+  if (dayStartMillis == todayStart && targetCal.timeInMillis <= nowMillis + 60_000L) {
+    return nowMillis + 15 * 60_000L
+  }
+  return targetCal.timeInMillis
 }

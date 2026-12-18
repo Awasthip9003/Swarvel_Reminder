@@ -8,10 +8,10 @@ import androidx.compose.runtime.Composable
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = RubyPrimary,
-    onPrimary = RubyOnPrimary,
-    primaryContainer = RubyContainer,
-    onPrimaryContainer = RubyOnContainer,
+    primary = ThemePrimaryLight,
+    onPrimary = ThemeOnPrimaryLight,
+    primaryContainer = ThemePrimaryContainerLight,
+    onPrimaryContainer = ThemeOnPrimaryContainerLight,
     secondary = CoralSecondary,
     onSecondary = CoralOnSecondary,
     secondaryContainer = CoralContainer,
@@ -28,20 +28,23 @@ private val LightColorScheme =
     onSurfaceVariant = SilkOnSurfaceVariant,
     outline = SilkOutline,
     outlineVariant = SilkOutline,
-    surfaceContainerLowest = SilkSurface,
-    surfaceContainerLow = SilkBackground,
-    surfaceContainer = SilkSurfaceVariant,
+    surfaceContainerLowest = SilkContainerLowest,
+    surfaceContainerLow = SilkContainerLow,
+    surfaceContainer = SilkContainer,
+    surfaceContainerHigh = SilkContainerHigh,
+    surfaceContainerHighest = SilkContainerHighest,
     error = ErrorCrimson,
     onError = RubyOnPrimary,
     errorContainer = ErrorContainerLight,
+    onErrorContainer = ErrorOnContainerLight,
   )
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = RubyDarkPrimary,
-    onPrimary = RubyDarkOnPrimary,
-    primaryContainer = RubyDarkContainer,
-    onPrimaryContainer = RubyDarkOnContainer,
+    primary = ThemePrimaryDark,
+    onPrimary = ThemeOnPrimaryDark,
+    primaryContainer = ThemePrimaryContainerDark,
+    onPrimaryContainer = ThemeOnPrimaryContainerDark,
     secondary = CoralDarkSecondary,
     onSecondary = CoralDarkOnSecondary,
     secondaryContainer = CoralDarkContainer,
@@ -57,13 +60,16 @@ private val DarkColorScheme =
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
-    outlineVariant = DarkOutline,
-    surfaceContainerLowest = DarkBackground,
-    surfaceContainerLow = DarkSurface,
-    surfaceContainer = DarkSurfaceVariant,
+    outlineVariant = DarkOutlineVariant,
+    surfaceContainerLowest = DarkContainerLowest,
+    surfaceContainerLow = DarkContainerLow,
+    surfaceContainer = DarkContainer,
+    surfaceContainerHigh = DarkContainerHigh,
+    surfaceContainerHighest = DarkContainerHighest,
     error = ErrorDark,
-    onError = RubyDarkOnPrimary,
+    onError = ErrorOnDark,
     errorContainer = ErrorContainerDark,
+    onErrorContainer = ErrorOnContainerDark,
   )
 
 @Composable

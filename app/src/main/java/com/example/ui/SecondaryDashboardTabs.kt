@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -47,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -69,16 +74,22 @@ import com.example.data.VoiceGender
 import com.example.panchang.HinduPanchangInfo
 import com.example.panchang.RashiBhavishyaEngine
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.Emerald3DDeep
+import com.example.ui.theme.Emerald3DTop
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDSoftPill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-
-private val ProfileAvatarBrush = Brush.linearGradient(listOf(HeroStartLight, CoralAccentStart))
 
 @Composable
 fun CalendarTabContent(
@@ -92,70 +103,224 @@ fun CalendarTabContent(
   onListenPanchang: (HinduPanchangInfo) -> Unit,
   onAddFestivalReminder: (String, Long) -> Unit,
   onDeleteTask: (TaskEntity) -> Unit = {},
+  selectedDayKey: Long? = null,
+  onSelectDayKey: ((Long?) -> Unit)? = null,
+  onAddReminderForSelectedDay: (Long) -> Unit = {},
 ) {
-  var selectedDayKey by rememberSaveable { mutableStateOf<Long?>(null) }
+  val now = uiState.currentTimeMillis
+  val todayStart = remember(now) { startOfDayMillis(now) }
+  val (todayYear, todayMonth) =
+    remember(todayStart) {
+      Calendar.getInstance().run {
+        timeInMillis = todayStart
+        get(Calendar.YEAR) to get(Calendar.MONTH)
+      }
+    }
+
+  var displayedYear by rememberSaveable { mutableIntStateOf(todayYear) }
+  var displayedMonth by rememberSaveable { mutableIntStateOf(todayMonth) }
+  var internalSelectedDayKey by rememberSaveable { mutableStateOf<Long?>(null) }
+  val activeSelectedDayKey = if (onSelectDayKey != null) selectedDayKey else internalSelectedDayKey
+  val setSelectedDayKey: (Long?) -> Unit = { dayKey ->
+    if (onSelectDayKey != null) {
+      onSelectDayKey(dayKey)
+    } else {
+      internalSelectedDayKey = dayKey
+    }
+  }
+
   val activeAllTasks =
     remember(uiState.tasks) { uiState.tasks.filter { !it.isCompleted && !it.isSkipped } }
   val activeTasks =
-    remember(activeAllTasks, selectedDayKey) {
-      if (selectedDayKey == null) activeAllTasks
-      else activeAllTasks.filter { startOfDayMillis(it.triggerAtMillis) == selectedDayKey }
+    remember(activeAllTasks, activeSelectedDayKey) {
+      if (activeSelectedDayKey == null) activeAllTasks
+      else activeAllTasks.filter { startOfDayMillis(it.triggerAtMillis) == activeSelectedDayKey }
     }
-  val now = uiState.currentTimeMillis
-  val tomorrowStart = startOfDayMillis(now) + 24 * 60 * 60_000L
+  val tomorrowStart = todayStart + 24 * 60 * 60_000L
+
+  val focusedDayMillis =
+    remember(activeSelectedDayKey, displayedYear, displayedMonth, todayYear, todayMonth, todayStart) {
+      activeSelectedDayKey
+        ?: if (displayedYear == todayYear && displayedMonth == todayMonth) {
+          todayStart
+        } else {
+          Calendar.getInstance()
+            .apply {
+              set(Calendar.YEAR, displayedYear)
+              set(Calendar.MONTH, displayedMonth)
+              set(Calendar.DAY_OF_MONTH, 1)
+              set(Calendar.HOUR_OF_DAY, 12)
+              set(Calendar.MINUTE, 0)
+              set(Calendar.SECOND, 0)
+              set(Calendar.MILLISECOND, 0)
+            }
+            .timeInMillis
+        }
+    }
 
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
       modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
-      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      item(key = "calendar_week_strip") {
-        WeekCalendarStrip(
+      item(key = "calendar_full_month") {
+        FullMonthCalendarCard(
+          displayedYear = displayedYear,
+          displayedMonthZeroBased = displayedMonth,
           tasks = activeAllTasks,
-          selectedDayKey = selectedDayKey,
+          selectedDayKey = activeSelectedDayKey,
           language = uiState.syncSettings.language,
           strings = strings,
           nowMillis = now,
-          onSelectDay = { selectedDayKey = it },
+          onPrevMonth = {
+            if (displayedMonth == 0) {
+              displayedYear -= 1
+              displayedMonth = 11
+            } else {
+              displayedMonth -= 1
+            }
+            setSelectedDayKey(null)
+          },
+          onNextMonth = {
+            if (displayedMonth == 11) {
+              displayedYear += 1
+              displayedMonth = 0
+            } else {
+              displayedMonth += 1
+            }
+            setSelectedDayKey(null)
+          },
+          onJumpToToday = {
+            displayedYear = todayYear
+            displayedMonth = todayMonth
+            setSelectedDayKey(todayStart)
+          },
+          onSelectDay = { setSelectedDayKey(it) },
         )
       }
 
-      if (activeTasks.isEmpty()) {
-        item(key = "calendar_empty") {
-          Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+      item(key = "calendar_selected_day_panchang") {
+        SelectedDayPanchangCard(
+          dayMillis = focusedDayMillis,
+          language = uiState.syncSettings.language,
+          morningHour = uiState.syncSettings.morningPanchangHour,
+          morningMinute = uiState.syncSettings.morningPanchangMinute,
+          strings = strings,
+          onListenPanchang = onListenPanchang,
+          onAddReminderForSpecialDay = onAddFestivalReminder,
+        )
+      }
+
+      val selectedDay = activeSelectedDayKey
+      if (selectedDay != null) {
+        item(key = "calendar_selected_day_tasks_header") {
+          Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Column(
-              modifier = Modifier.fillMaxWidth().padding(24.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(8.dp),
+            Text(
+              text = strings.calendarSelectedDayTasksLabel,
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.ExtraBold,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+            ThreeDSoftPill(
+              onClick = { setSelectedDayKey(null) },
+              selected = false,
+              modifier = Modifier.testTag("calendar_show_all_tasks_btn"),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.Schedule,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp),
-              )
               Text(
-                text = strings.emptyFilterTitle,
-                style = MaterialTheme.typography.titleMedium,
+                text = strings.calendarShowAllTasksChip,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-              )
-              Text(
-                text = strings.emptyFilterDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
               )
             }
           }
         }
-      } else {
+      }
+
+      if (activeTasks.isEmpty() && selectedDay != null) {
+        item(key = "calendar_empty") {
+          ThreeDCardSurface(
+            shape = RoundedCornerShape(18.dp),
+            accentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                ThreeDIconOrb(
+                  orbSize = 38.dp,
+                  cornerRadius = 12.dp,
+                  topColor = Azure3DTop,
+                  bottomColor = Azure3DDeep,
+                  ledgeColor = HeroStartLight,
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(
+                    text = strings.emptyFilterTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text = strings.emptyFilterDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+              ) {
+                ThreeDSoftPill(
+                  onClick = { onAddReminderForSelectedDay(selectedDay) },
+                  selected = true,
+                  accentColor = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.testTag("calendar_empty_add_btn"),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Add,
+                      contentDescription = null,
+                      tint = Color.White,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                      text = strings.calendarAddForDayBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = Color.White,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      } else if (activeTasks.isNotEmpty()) {
         items(activeTasks, key = { "cal_${it.id}" }) { task ->
           ScreenshotReminderCard(
             task = task,
@@ -165,6 +330,7 @@ fun CalendarTabContent(
             language = uiState.syncSettings.language,
             voiceGender = uiState.syncSettings.voiceGender,
             strings = strings,
+            nowMillis = now,
             onMarkDone = { onMarkDone(task) },
             onSnooze = { onSnooze(task) },
             onSkip = { onSkip(task) },
@@ -182,6 +348,8 @@ fun CalendarTabContent(
           morningHour = uiState.syncSettings.morningPanchangHour,
           morningMinute = uiState.syncSettings.morningPanchangMinute,
           nowMillis = now,
+          displayedYear = displayedYear,
+          displayedMonthZeroBased = displayedMonth,
           onListenPanchang = onListenPanchang,
           onAddReminderForFestival = onAddFestivalReminder,
         )
@@ -190,7 +358,7 @@ fun CalendarTabContent(
   }
 }
 
-private enum class StoredTaskFilter {
+enum class StoredTaskFilter {
   ALL,
   PENDING,
   COMPLETED,
@@ -224,7 +392,6 @@ fun HistoryTabContent(
       }
       Triple(pending, completed, skipped)
     }
-  val completedOrSkippedCount = completedHistoryCount + skippedHistoryCount
   val displayedTasks =
     remember(allStoredTasks, selectedFilter) {
       when (selectedFilter) {
@@ -238,27 +405,70 @@ fun HistoryTabContent(
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
       modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
-      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      historySectionItems(
+        allStoredTasks = allStoredTasks,
+        displayedTasks = displayedTasks,
+        pendingCount = pendingCount,
+        completedHistoryCount = completedHistoryCount,
+        skippedHistoryCount = skippedHistoryCount,
+        selectedFilter = selectedFilter,
+        onSelectFilter = { selectedFilter = it },
+        strings = strings,
+        dateFmt = dateFmt,
+        onRestoreTask = onRestoreTask,
+        onDeleteTask = onDeleteTask,
+        onMarkDone = onMarkDone,
+        onEditTask = onEditTask,
+      )
+    }
+  }
+}
+
+fun LazyListScope.historySectionItems(
+  allStoredTasks: List<TaskEntity>,
+  displayedTasks: List<TaskEntity>,
+  pendingCount: Int,
+  completedHistoryCount: Int,
+  skippedHistoryCount: Int,
+  selectedFilter: StoredTaskFilter,
+  onSelectFilter: (StoredTaskFilter) -> Unit,
+  strings: UiStrings,
+  dateFmt: SimpleDateFormat,
+  onRestoreTask: (TaskEntity) -> Unit,
+  onDeleteTask: (TaskEntity) -> Unit,
+  onMarkDone: (TaskEntity) -> Unit = {},
+  onEditTask: (TaskEntity) -> Unit = {},
+) {
+  val completedOrSkippedCount = completedHistoryCount + skippedHistoryCount
       item(key = "history_desc_card") {
-        Surface(
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        ThreeDCardSurface(
+          shape = RoundedCornerShape(18.dp),
+          accentColor = MaterialTheme.colorScheme.primary,
+          elevation = 4.dp,
           modifier = Modifier.fillMaxWidth().testTag("history_desc_card"),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.History,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(20.dp),
-            )
+            ThreeDIconOrb(
+              orbSize = 36.dp,
+              cornerRadius = 11.dp,
+              topColor = Azure3DTop,
+              bottomColor = Azure3DDeep,
+              ledgeColor = HeroStartLight,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.History,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(19.dp),
+              )
+            }
             Text(
               text = strings.historyTabDesc,
               style = MaterialTheme.typography.bodySmall,
@@ -272,14 +482,15 @@ fun HistoryTabContent(
 
       if (allStoredTasks.isNotEmpty()) {
         item(key = "history_summary") {
-          Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+          ThreeDCardSurface(
+            shape = RoundedCornerShape(18.dp),
+            accentColor = MaterialTheme.colorScheme.primary,
+            highlighted = true,
+            elevation = 7.dp,
             modifier = Modifier.fillMaxWidth().testTag("history_summary_card"),
           ) {
             Column(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Row(
@@ -296,7 +507,7 @@ fun HistoryTabContent(
                   text = strings.historyScreenTitle,
                   style = MaterialTheme.typography.titleSmall,
                   fontWeight = FontWeight.ExtraBold,
-                  color = MaterialTheme.colorScheme.onPrimaryContainer,
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
               }
               Text(
@@ -308,7 +519,7 @@ fun HistoryTabContent(
                   ),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
           }
@@ -339,31 +550,17 @@ fun HistoryTabContent(
               )
               .forEach { (filter, label, tag) ->
                 val selected = selectedFilter == filter
-                Surface(
-                  shape = RoundedCornerShape(999.dp),
-                  color =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surface,
-                  border =
-                    BorderStroke(
-                      width = if (selected) 1.4.dp else 1.dp,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-                    ),
-                  modifier =
-                    Modifier.clip(RoundedCornerShape(999.dp))
-                      .clickable { selectedFilter = filter }
-                      .minimumInteractiveComponentSize()
-                      .testTag(tag),
+                ThreeDSoftPill(
+                  onClick = { onSelectFilter(filter) },
+                  selected = selected,
+                  accentColor = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.testTag(tag),
                 ) {
                   Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color =
-                      if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                      else MaterialTheme.colorScheme.onSurface,
+                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                   )
                 }
@@ -374,10 +571,9 @@ fun HistoryTabContent(
 
       if (displayedTasks.isEmpty()) {
         item(key = "history_empty") {
-          Surface(
+          ThreeDCardSurface(
             shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            accentColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
@@ -385,18 +581,27 @@ fun HistoryTabContent(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.History,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp),
-              )
+              ThreeDIconOrb(
+                orbSize = 52.dp,
+                cornerRadius = 16.dp,
+                topColor = Azure3DTop,
+                bottomColor = Azure3DDeep,
+                ledgeColor = HeroStartLight,
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.History,
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(28.dp),
+                )
+              }
               Text(
                 text =
                   if (allStoredTasks.isEmpty()) strings.historyEmptyTitle
                   else strings.emptyFilterTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
               )
               Text(
@@ -413,19 +618,20 @@ fun HistoryTabContent(
       } else {
         items(displayedTasks, key = { "hist_${it.id}" }) { task ->
           val isPending = !task.isCompleted && !task.isSkipped
-          Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border =
-              BorderStroke(
-                width = if (isPending) 1.2.dp else 1.dp,
-                color =
-                  if (isPending) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-              ),
+          val cardAccent =
+            when {
+              isPending -> MaterialTheme.colorScheme.primary
+              task.isSkipped -> MaterialTheme.colorScheme.outline
+              else -> Emerald3DTop
+            }
+          ThreeDCardSurface(
+            shape = RoundedCornerShape(20.dp),
+            accentColor = cardAccent,
+            highlighted = isPending,
+            elevation = if (isPending) 7.dp else 4.dp,
             modifier =
               Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .clickable { onEditTask(task) }
                 .testTag("history_card_${task.id}"),
           ) {
@@ -434,22 +640,40 @@ fun HistoryTabContent(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              Icon(
-                imageVector =
+              ThreeDIconOrb(
+                orbSize = 38.dp,
+                cornerRadius = 12.dp,
+                topColor =
                   when {
-                    isPending -> Icons.Rounded.Schedule
-                    task.isSkipped -> Icons.Rounded.SkipNext
-                    else -> Icons.Rounded.CheckCircle
+                    isPending -> Azure3DTop
+                    task.isSkipped -> Color(0xFF94A3B8)
+                    else -> Emerald3DTop
                   },
-                contentDescription = null,
-                tint =
+                bottomColor =
                   when {
-                    isPending -> MaterialTheme.colorScheme.primary
-                    task.isSkipped -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.tertiary
+                    isPending -> Azure3DDeep
+                    task.isSkipped -> Color(0xFF64748B)
+                    else -> Emerald3DDeep
                   },
-                modifier = Modifier.size(26.dp),
-              )
+                ledgeColor =
+                  when {
+                    isPending -> HeroStartLight
+                    task.isSkipped -> Color(0xFF475569)
+                    else -> Color(0xFF065F46)
+                  },
+              ) {
+                Icon(
+                  imageVector =
+                    when {
+                      isPending -> Icons.Rounded.Schedule
+                      task.isSkipped -> Icons.Rounded.SkipNext
+                      else -> Icons.Rounded.CheckCircle
+                    },
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
 
               Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -555,8 +779,6 @@ fun HistoryTabContent(
           }
         }
       }
-    }
-  }
 }
 
 @Composable
@@ -571,8 +793,10 @@ fun MoreTabContent(
   onPreviewMorningPanchang: () -> Unit,
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
   onOpenMoneyLedger: () -> Unit = {},
+  onOpenTimelineHistory: () -> Unit = {},
   onOpenHomePreferences: () -> Unit = {},
 ) {
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
       modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
@@ -609,14 +833,14 @@ fun MoreTabContent(
             settings.daysUntilBirthday(uiState.currentTimeMillis)
           }
 
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-          shadowElevation = 3.dp,
+        ThreeDCardSurface(
+          shape = RoundedCornerShape(22.dp),
+          accentColor = MaterialTheme.colorScheme.primary,
+          highlighted = true,
+          elevation = 8.dp,
           modifier =
             Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(20.dp))
+              .clip(RoundedCornerShape(22.dp))
               .clickable(onClick = onEditUserName)
               .minimumInteractiveComponentSize()
               .testTag("drawer_user_profile_card"),
@@ -626,18 +850,18 @@ fun MoreTabContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Box(
-              modifier =
-                Modifier.size(48.dp)
-                  .clip(CircleShape)
-                  .background(ProfileAvatarBrush),
-              contentAlignment = Alignment.Center,
+            ThreeDIconOrb(
+              orbSize = 50.dp,
+              cornerRadius = 25.dp,
+              topColor = HeroStartLight,
+              bottomColor = CoralAccentStart,
+              ledgeColor = CoralLedgeDeep,
             ) {
               Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = strings.profileTitle,
                 tint = Color.White,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(25.dp),
               )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -668,7 +892,7 @@ fun MoreTabContent(
                     },
                   style = MaterialTheme.typography.bodySmall,
                   color =
-                    if (settings.isBirthdayToday(uiState.currentTimeMillis)) MaterialTheme.colorScheme.primary
+                    if (settings.isBirthdayToday(uiState.currentTimeMillis)) MaterialTheme.colorScheme.secondary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                   fontWeight =
                     if (settings.isBirthdayToday(uiState.currentTimeMillis)) FontWeight.Bold else FontWeight.Normal,
@@ -718,10 +942,11 @@ fun MoreTabContent(
               "--"
             }
           }
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        ThreeDCardSurface(
+          shape = RoundedCornerShape(22.dp),
+          accentColor = if (uiState.isOnline) CoralAccentStart else MaterialTheme.colorScheme.primary,
+          highlighted = uiState.isOnline,
+          elevation = 6.dp,
           modifier = Modifier.fillMaxWidth().testTag("internet_auto_sync_card"),
         ) {
           Row(
@@ -729,25 +954,18 @@ fun MoreTabContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            val internetBadgeBrush =
-              remember(uiState.isOnline) {
-                Brush.linearGradient(
-                  if (uiState.isOnline) listOf(AmberAccent, CoralAccentStart)
-                  else listOf(HeroStartLight, HeroMidLight)
-                )
-              }
-            Box(
-              modifier =
-                Modifier.size(40.dp)
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(internetBadgeBrush),
-              contentAlignment = Alignment.Center,
+            ThreeDIconOrb(
+              orbSize = 44.dp,
+              cornerRadius = 14.dp,
+              topColor = if (uiState.isOnline) AmberAccent else Azure3DTop,
+              bottomColor = if (uiState.isOnline) CoralAccentStart else Azure3DDeep,
+              ledgeColor = if (uiState.isOnline) CoralLedgeDeep else HeroStartLight,
             ) {
               Icon(
                 imageVector = if (uiState.isOnline) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
                 contentDescription = strings.internetAutoSyncToggle,
                 tint = Color.White,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(21.dp),
               )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -762,7 +980,12 @@ fun MoreTabContent(
                   if (uiState.isOnline) strings.statusOnlineSynced(syncTimeStr)
                   else strings.statusOffline,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color =
+                  if (uiState.isOnline) {
+                    if (isDark) Color(0xFF34D399) else Emerald3DTop
+                  } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                  },
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
@@ -780,14 +1003,21 @@ fun MoreTabContent(
         }
       }
 
-      // Action List Items: Money Given, Voice Settings, Google Sheets Sync
+      // Clean Settings-Style List Section matching Reference Settings Screen
       item(key = "more_action_rows") {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(
+            text = strings.moreTitle,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+          )
           MoreActionTile(
             title = strings.prefDialogTitle,
             subtitle = strings.prefDrawerSubtitle(uiState.syncSettings.preferredCategories.size),
             icon = Icons.Rounded.Tune,
-            badgeColors = listOf(HeroStartLight, AmberAccent),
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
             onClick = onOpenHomePreferences,
           )
           val pendingLoans = uiState.pendingMoneyLoans
@@ -799,8 +1029,18 @@ fun MoreTabContent(
                 pendingLoans.size,
               ),
             icon = Icons.Rounded.CurrencyRupee,
-            badgeColors = listOf(AmberAccent, CoralAccentStart),
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
             onClick = onOpenMoneyLedger,
+            modifier = Modifier.testTag("drawer_money_ledger_tile"),
+          )
+          val completedTasksCount = remember(uiState.tasks) { uiState.tasks.count { it.isCompleted } }
+          MoreActionTile(
+            title = strings.timelineHistoryScreenTitle,
+            subtitle = "${strings.statCompleted}: $completedTasksCount",
+            icon = Icons.AutoMirrored.Rounded.ShowChart,
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
+            onClick = onOpenTimelineHistory,
+            modifier = Modifier.testTag("drawer_timeline_history_tile"),
           )
           MoreActionTile(
             title = strings.voiceSettingsTitle,
@@ -808,7 +1048,7 @@ fun MoreTabContent(
               if (uiState.syncSettings.voiceGender == VoiceGender.MALE) strings.voicePillMale
               else strings.voicePillFemale,
             icon = Icons.Rounded.RecordVoiceOver,
-            badgeColors = listOf(CoralAccentStart, CoralAccentEnd),
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
             onClick = onOpenVoiceSettings,
           )
           MoreActionTile(
@@ -843,42 +1083,34 @@ private fun MoreActionTile(
   icon: ImageVector,
   badgeColors: List<Color>,
   onClick: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val badgeBrush = remember(badgeColors) { Brush.linearGradient(badgeColors) }
   Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+    shape = RoundedCornerShape(14.dp),
+    color = Color.Transparent,
     modifier =
-      Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(18.dp))
+      modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(14.dp))
         .clickable(onClick = onClick)
         .minimumInteractiveComponentSize(),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Box(
-        modifier =
-          Modifier.size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(badgeBrush),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = icon,
-          contentDescription = title,
-          tint = Color.White,
-          modifier = Modifier.size(20.dp),
-        )
-      }
+      Icon(
+        imageVector = icon,
+        contentDescription = title,
+        tint = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(22.dp),
+      )
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = title,
           style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.Medium,
           color = MaterialTheme.colorScheme.onSurface,
         )
         if (subtitle.isNotBlank()) {

@@ -227,9 +227,12 @@ class MoneyKhatabookTest {
       val txns = db.moneyLoanDao().observeAllTransactions().first()
       val txByLoan = txns.groupBy { it.loanId }
 
-      assertTrue(MoneyPdfExporter.suggestedPersonFileName(loans.first()).startsWith("SwarVel_Khata_"))
-      assertTrue(MoneyPdfExporter.suggestedPersonFileName(loans.first()).endsWith(".pdf"))
-      assertTrue(MoneyPdfExporter.suggestedAllLedgerFileName().startsWith("SwarVel_All_Transactions_"))
+      val personPdfName = MoneyPdfExporter.suggestedPersonFileName(loans.first())
+      assertTrue(personPdfName.startsWith("अमोल_देशमुख_"))
+      assertTrue(personPdfName.endsWith("_SwarVel.pdf"))
+      val allPdfName = MoneyPdfExporter.suggestedAllLedgerFileName()
+      assertTrue(allPdfName.startsWith("All_Money_Transactions_"))
+      assertTrue(allPdfName.endsWith("_SwarVel.pdf"))
 
       val singleBackend = TestCanvasPdfBackend()
       val singleOut = ByteArrayOutputStream()

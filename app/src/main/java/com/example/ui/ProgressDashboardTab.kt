@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -59,36 +59,60 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.TaskEntity
+import com.example.ui.theme.BrandGradientHighlightCard
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.GoldGlow
-import com.example.ui.theme.HeroEndDark
+import com.example.ui.theme.CoralSecondary
+import com.example.ui.theme.DarkAlertBadge
+import com.example.ui.theme.Emerald3DMid
+import com.example.ui.theme.EmeraldDarkText
 import com.example.ui.theme.HeroEndLight
-import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
-import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
-import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDPrimaryCta
+import com.example.ui.theme.WarmCreamCard
+import com.example.ui.theme.rememberBrandGradientBrush
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val FocusPillBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-private val TodayBarBrush = Brush.verticalGradient(listOf(CoralAccentStart, CoralAccentEnd))
-private val ActiveBarBrush = Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.92f)))
-private val EmptyBarBrush =
-  Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.18f))
-  )
-private val RingSweepBrush =
-  Brush.sweepGradient(listOf(CoralAccentStart, CoralAccentEnd, CoralAccentStart))
+private val RingGradientBrush =
+  Brush.sweepGradient(listOf(HeroStartLight, HeroMidLight, HeroEndLight, HeroStartLight))
+private val TodayBarBrush =
+  Brush.verticalGradient(listOf(HeroStartLight, HeroMidLight, HeroEndLight))
+private val ActiveBarBrush =
+  Brush.verticalGradient(listOf(HeroStartLight.copy(alpha = 0.72f), HeroMidLight.copy(alpha = 0.72f)))
 
 @Composable
 fun ProgressDashboardTab(
   uiState: TaskUiState,
   strings: UiStrings,
   onSelectFilterAndShowHome: (TaskFilter) -> Unit,
+  onVoiceCreateClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    TimelineProgressSection(
+      uiState = uiState,
+      strings = strings,
+      onUpcomingClick = { onSelectFilterAndShowHome(TaskFilter.UPCOMING) },
+      onCompletedClick = { onSelectFilterAndShowHome(TaskFilter.COMPLETED) },
+      onVoiceCreateClick = onVoiceCreateClick,
+      modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 140.dp),
+    )
+  }
+}
+
+@Composable
+fun TimelineProgressSection(
+  uiState: TaskUiState,
+  strings: UiStrings,
+  onUpcomingClick: () -> Unit,
+  onCompletedClick: () -> Unit,
   onVoiceCreateClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -114,297 +138,386 @@ fun ProgressDashboardTab(
     )
   val percentText = "${(completionRatio * 100f).roundToInt()}%"
 
-  val heroBrush =
-    remember(isDark) {
-      Brush.verticalGradient(
-        colors =
-          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-      )
-    }
-
-  val weeklyBars =
+  val weeklySummary =
     remember(tasks, weekOffset, uiState.syncSettings.language) {
-      computeWeeklyBarData(
+      computeWeeklySummary(
         tasks = tasks,
         weekOffset = weekOffset,
         language = uiState.syncSettings.language,
       )
     }
+  val weeklyBars = weeklySummary.bars
 
   Column(
     modifier =
-      modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(
-        rememberScrollState()
-      ),
+      modifier
+        .widthIn(max = 580.dp)
+        .fillMaxWidth(),
     horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
-    // Clean Full-Width Emerald Header with Concentric Halo & White Ring (Screen 3)
-    Box(
-      modifier = Modifier.fillMaxWidth().background(heroBrush).padding(top = 18.dp, bottom = 54.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+      // Centered Circular Progress Ring with overlapping bottom-center % badge pill
+      Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
       ) {
-        Text(
-          text = strings.currentProgressTitle,
-          style = MaterialTheme.typography.titleLarge,
-          fontWeight = FontWeight.Bold,
-          color = Color.White,
-          textAlign = TextAlign.Center,
+        ProfileProgressAvatarRing(
+          progress = animatedRatio,
+          percentText = percentText,
+          completeLabel = strings.completeLabel,
         )
+      }
+
+      // Centered Name / Title & White Outlined Focus Pill ("Profile Preview" style)
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = strings.currentProgressTitle,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+          )
+          Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.size(18.dp),
+          )
+        }
         Text(
           text = strings.timelineTabDesc,
           style = MaterialTheme.typography.bodySmall,
-          fontWeight = FontWeight.Medium,
-          color = Color.White.copy(alpha = 0.9f),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
         )
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-          IconButton(
-            onClick = { weekOffset -= 1 },
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("progress_prev_week"),
-          ) {
-            Icon(
-              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-              contentDescription = "Previous week",
-              tint = Color.White.copy(alpha = 0.85f),
-              modifier = Modifier.size(28.dp),
-            )
-          }
-
-          ConcentricProgressRing(
-            progress = animatedRatio,
-            percentText = percentText,
-            completeLabel = strings.completeLabel,
-          )
-
-          IconButton(
-            onClick = { weekOffset += 1 },
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("progress_next_week"),
-          ) {
-            Icon(
-              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-              contentDescription = "Next week",
-              tint = Color.White.copy(alpha = 0.85f),
-              modifier = Modifier.size(28.dp),
-            )
-          }
-        }
-      }
-    }
-
-    // Rounded Overlapping Lower Sheet arching up over the header (Screen 3)
-    Surface(
-      shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-      color = MaterialTheme.colorScheme.background,
-      modifier = Modifier.fillMaxWidth().offset(y = (-28).dp),
-    ) {
-      Column(
-        modifier =
-          Modifier.fillMaxWidth()
-            .widthIn(max = 580.dp)
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 92.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-      ) {
-        // Coral Pill Header Badge matching Screen 3 "Workout Type"
         Surface(
           shape = RoundedCornerShape(999.dp),
-          color = Color.Transparent,
-          shadowElevation = 6.dp,
-          modifier =
-            Modifier.clip(RoundedCornerShape(999.dp))
-              .background(FocusPillBrush),
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
           Text(
             text = strings.reminderFocusPill,
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
+          )
+        }
+      }
+
+      // 2-Column Side-by-Side Warm Cream Feature Tiles (matching "Love Letter" & "Sneak Peek")
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        CreamMetricTile(
+          title = strings.statUpcoming,
+          countValue = upcomingCount,
+          icon = Icons.Rounded.Schedule,
+          accentColor = MaterialTheme.colorScheme.secondary,
+          actionLabel = strings.navMore,
+          modifier = Modifier.weight(1f).testTag("progress_upcoming_tile"),
+          onClick = onUpcomingClick,
+        )
+        CreamMetricTile(
+          title = strings.statCompleted,
+          countValue = completedCount,
+          icon = Icons.Rounded.TaskAlt,
+          accentColor = if (isDark) EmeraldDarkText else Emerald3DMid,
+          actionLabel = strings.navMore,
+          modifier = Modifier.weight(1f).testTag("progress_completed_tile"),
+          onClick = onCompletedClick,
+        )
+      }
+
+      // Full-Width Capsule Sunset Coral Speak & Add CTA contrasting with Indigo-Teal ring
+      ThreeDPrimaryCta(
+        onClick = onVoiceCreateClick,
+        topColor = CoralAccentStart,
+        midColor = CoralSecondary,
+        deepColor = CoralAccentEnd,
+        cornerRadius = 999.dp,
+        modifier = Modifier.testTag("progress_speak_tile"),
+      ) {
+        Row(
+          modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.Center,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Mic,
+            contentDescription = strings.speakFabLabel,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = strings.speakFabLabel,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(horizontal = 26.dp, vertical = 9.dp),
           )
         }
+      }
 
-        // 3 Square Focus Mode Tiles with Labels BELOW (matching Screen 3 Cardio/Power/Endurance)
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-          FocusModeTile(
-            title = strings.statUpcoming,
-            countText = upcomingCount.toString(),
-            icon = Icons.Rounded.Schedule,
-            highlighted = false,
-            modifier = Modifier.weight(1f).testTag("progress_upcoming_tile"),
-            onClick = { onSelectFilterAndShowHome(TaskFilter.UPCOMING) },
-          )
-          FocusModeTile(
-            title = strings.speakFabLabel,
-            countText = "",
-            icon = Icons.Rounded.Mic,
-            highlighted = true,
-            modifier = Modifier.weight(1f).testTag("progress_speak_tile"),
-            onClick = onVoiceCreateClick,
-          )
-          FocusModeTile(
-            title = strings.statCompleted,
-            countText = completedCount.toString(),
-            icon = Icons.Rounded.TaskAlt,
-            highlighted = false,
-            modifier = Modifier.weight(1f).testTag("progress_completed_tile"),
-            onClick = { onSelectFilterAndShowHome(TaskFilter.COMPLETED) },
-          )
-        }
-
-        // 7-Day Weekly Activity Bar Chart Card matching Screen 3
-        Surface(
-          shape = RoundedCornerShape(22.dp),
-          color = Color.Transparent,
-          shadowElevation = 6.dp,
-          modifier =
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(22.dp))
-              .background(heroBrush)
-              .testTag("weekly_activity_card"),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+      // Signature Gradient-Bordered Weekly Activity Card with Solid Bottom Gradient Footer
+      // (matching "Lovinn Plus Active" card in the reference image)
+      BrandGradientHighlightCard(
+        modifier = Modifier.fillMaxWidth().testTag("weekly_activity_card"),
+        bottomFooter = {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+            Text(
+              text = strings.weeklyActivityTitle,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+            )
+            Text(
+              text = "${tasks.size} • ${strings.statCompleted}: $completedCount",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = Color.White.copy(alpha = 0.94f),
+            )
+          }
+        },
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-              Text(
-                text = strings.weeklyActivityTitle,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-              )
-              Text(
-                text = "${tasks.size} • ${strings.statCompleted}: $completedCount",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = GoldGlow,
-              )
-            }
-
-            val maxCount = max(1, weeklyBars.maxOfOrNull { it.count } ?: 1)
-            Row(
-              modifier = Modifier.fillMaxWidth().height(98.dp),
-              horizontalArrangement = Arrangement.SpaceEvenly,
-              verticalAlignment = Alignment.Bottom,
-            ) {
-              weeklyBars.forEach { bar ->
-                val ratio =
-                  if (bar.count == 0) 0.14f
-                  else (0.28f + 0.72f * (bar.count.toFloat() / maxCount.toFloat())).coerceAtMost(1f)
-                Column(
-                  modifier = Modifier.weight(1f).fillMaxHeight(),
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.Bottom,
-                ) {
-                  Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp),
-                    contentAlignment = Alignment.BottomCenter,
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.AutoAwesome,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.secondary,
+                  modifier = Modifier.size(19.dp),
+                )
+                Text(
+                  text = strings.weeklyActivityTitle,
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = weeklySummary.rangeLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (weekOffset != 0) {
+                  Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier =
+                      Modifier.minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { weekOffset = 0 }
+                        .testTag("progress_reset_week"),
                   ) {
-                    Box(
-                      modifier =
-                        Modifier.width(16.dp)
-                          .fillMaxHeight(ratio)
-                          .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                          .background(
-                            brush =
-                              when {
-                                bar.isToday -> TodayBarBrush
-                                bar.count > 0 -> ActiveBarBrush
-                                else -> EmptyBarBrush
-                              }
-                          )
+                    Text(
+                      text = strings.currentWeekLabel,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                   }
+                }
+              }
+            }
+
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              IconButton(
+                onClick = { weekOffset -= 1 },
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("progress_prev_week"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                  contentDescription = "Previous week",
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
+              Surface(
+                shape = CircleShape,
+                color = if (isDark) HeroMidLight else DarkAlertBadge,
+              ) {
+                Text(
+                  text = "${weeklySummary.weekTotalTasks}",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White,
+                  modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+              }
+              IconButton(
+                onClick = { weekOffset += 1 },
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("progress_next_week"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                  contentDescription = "Next week",
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
+            }
+          }
+
+          val maxCount = max(1, weeklyBars.maxOfOrNull { it.count } ?: 1)
+          Row(
+            modifier = Modifier.fillMaxWidth().height(114.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom,
+          ) {
+            weeklyBars.forEach { bar ->
+              val ratio =
+                if (bar.count == 0) 0.14f
+                else (0.28f + 0.72f * (bar.count.toFloat() / maxCount.toFloat())).coerceAtMost(1f)
+              Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+              ) {
+                if (bar.count > 0) {
                   Text(
-                    text = bar.dayLabel,
+                    text = bar.count.toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (bar.isToday) FontWeight.Bold else FontWeight.Medium,
-                    color = if (bar.isToday) GoldGlow else Color.White.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Bold,
+                    color =
+                      if (bar.isToday) MaterialTheme.colorScheme.secondary
+                      else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                   )
                 }
+                Box(
+                  modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
+                  contentAlignment = Alignment.BottomCenter,
+                ) {
+                  val barShape =
+                    RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+                  Box(
+                    modifier =
+                      Modifier.width(18.dp)
+                        .fillMaxHeight(ratio)
+                        .clip(barShape)
+                        .background(
+                          brush =
+                            when {
+                              bar.isToday -> TodayBarBrush
+                              bar.count > 0 -> ActiveBarBrush
+                              else ->
+                                Brush.verticalGradient(
+                                  listOf(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                  )
+                                )
+                            }
+                        )
+                  )
+                }
+                Text(
+                  text = bar.dayLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = if (bar.isToday) FontWeight.ExtraBold else FontWeight.Medium,
+                  color =
+                    if (bar.isToday) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                )
               }
             }
           }
         }
       }
     }
-  }
 }
 
 @Composable
-private fun ConcentricProgressRing(
+private fun ProfileProgressAvatarRing(
   progress: Float,
   percentText: String,
   completeLabel: String,
 ) {
+  val brandBrush = rememberBrandGradientBrush()
+  val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
   Box(
-    modifier = Modifier.size(168.dp),
+    modifier = Modifier.size(134.dp),
     contentAlignment = Alignment.Center,
   ) {
-    // Outer translucent halo ring
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      drawCircle(
-        color = Color.White.copy(alpha = 0.22f),
-        radius = size.minDimension / 2f,
-        center = Offset(size.width / 2f, size.height / 2f),
-      )
-    }
-
-    // Crisp White Inner Circle with Coral progress arc right inside its rim (Screen 3)
-    Surface(
-      shape = CircleShape,
-      color = Color.White,
-      shadowElevation = 8.dp,
-      modifier = Modifier.size(122.dp),
+    Box(
+      modifier = Modifier.size(120.dp),
+      contentAlignment = Alignment.Center,
     ) {
-      Box(contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(9.dp)) {
-          val strokeWidth = 6.5.dp.toPx()
-          val arcDiameter = size.minDimension - strokeWidth
-          val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-          val arcSize = Size(arcDiameter, arcDiameter)
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokeWidth = 5.5.dp.toPx()
+        val arcDiameter = size.minDimension - strokeWidth
+        val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+        val arcSize = Size(arcDiameter, arcDiameter)
 
-          drawArc(
-            color = Color(0xFFF5E9E5),
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-          )
+        drawArc(
+          color = trackColor,
+          startAngle = -90f,
+          sweepAngle = 360f,
+          useCenter = false,
+          topLeft = topLeft,
+          size = arcSize,
+          style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+        drawArc(
+          brush = RingGradientBrush,
+          startAngle = -90f,
+          sweepAngle = (360f * progress).coerceAtLeast(if (progress > 0f) 14f else 0f),
+          useCenter = false,
+          topLeft = topLeft,
+          size = arcSize,
+          style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+      }
 
-          drawArc(
-            brush = RingSweepBrush,
-            startAngle = -90f,
-            sweepAngle = (360f * progress).coerceAtLeast(if (progress > 0f) 10f else 0f),
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-          )
-        }
-
+      Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        modifier = Modifier.size(100.dp),
+      ) {
         Column(
+          modifier = Modifier.fillMaxSize(),
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center,
         ) {
@@ -412,80 +525,100 @@ private fun ConcentricProgressRing(
             text = percentText,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = CoralAccentStart,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = completeLabel,
             style = MaterialTheme.typography.labelSmall,
-            color = RubyPrimary,
-            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
           )
         }
       }
+    }
+
+    // Bottom overlapping Coral-to-Magenta capsule badge (matches "100%" on Leo's ring)
+    Box(
+      modifier =
+        Modifier.align(Alignment.BottomCenter)
+          .clip(RoundedCornerShape(999.dp))
+          .background(brandBrush)
+          .padding(horizontal = 14.dp, vertical = 3.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = percentText,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = Color.White,
+      )
     }
   }
 }
 
 @Composable
-private fun FocusModeTile(
+private fun CreamMetricTile(
   title: String,
-  countText: String,
+  countValue: Int,
   icon: ImageVector,
-  highlighted: Boolean,
+  accentColor: Color,
+  actionLabel: String,
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  Column(
+  WarmCreamCard(
+    shape = RoundedCornerShape(18.dp),
     modifier =
       modifier
+        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onClick)
-        .minimumInteractiveComponentSize(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+        .clickable(onClick = onClick),
   ) {
-    Surface(
-      shape = RoundedCornerShape(18.dp),
-      color =
-        if (highlighted) Color.Transparent
-        else MaterialTheme.colorScheme.surfaceVariant,
-      border =
-        if (highlighted) null
-        else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-      shadowElevation = if (highlighted) 10.dp else 2.dp,
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(78.dp)
-          .clip(RoundedCornerShape(18.dp))
-          .then(
-            if (highlighted) {
-              Modifier.background(FocusPillBrush)
-            } else {
-              Modifier
-            }
-          ),
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Box(contentAlignment = Alignment.Center) {
-        Icon(
-          imageVector = icon,
-          contentDescription = title,
-          tint = if (highlighted) Color.White else MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(28.dp),
+      Icon(
+        imageVector = icon,
+        contentDescription = title,
+        tint = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(22.dp),
+      )
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          textAlign = TextAlign.Center,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = "$countValue",
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.SemiBold,
+          color = accentColor,
+        )
+      }
+      // Crisp white inner pill button matching "More" inside Love Letter / Sneak Peek tiles
+      Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Text(
+          text = actionLabel,
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(vertical = 8.dp),
         )
       }
     }
-
-    Text(
-      text = if (countText.isNotEmpty()) "$title ($countText)" else title,
-      style = MaterialTheme.typography.labelMedium,
-      fontWeight = if (highlighted) FontWeight.Bold else FontWeight.SemiBold,
-      color =
-        if (highlighted) MaterialTheme.colorScheme.onBackground
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-    )
   }
 }
 
@@ -495,12 +628,20 @@ private data class WeeklyBarItem(
   val isToday: Boolean,
 )
 
-private fun computeWeeklyBarData(
+private data class WeeklyActivitySummary(
+  val bars: List<WeeklyBarItem>,
+  val rangeLabel: String,
+  val weekTotalTasks: Int,
+)
+
+private fun computeWeeklySummary(
   tasks: List<TaskEntity>,
   weekOffset: Int,
   language: AppLanguage,
-): List<WeeklyBarItem> {
-  val dayFormatter = SimpleDateFormat("EEE", language.toLocale())
+): WeeklyActivitySummary {
+  val locale = language.toLocale()
+  val dayFormatter = SimpleDateFormat("EEE", locale)
+  val rangeFormatter = SimpleDateFormat("dd MMM", locale)
 
   val cal =
     Calendar.getInstance().apply {
@@ -541,11 +682,19 @@ private fun computeWeeklyBarData(
     }
   }
 
-  return List(7) { i ->
-    WeeklyBarItem(
-      dayLabel = dayLabels[i],
-      count = counts[i],
-      isToday = isTodayFlags[i],
-    )
-  }
+  val rangeText =
+    "${rangeFormatter.format(dayStarts[0])} – ${rangeFormatter.format(dayStarts[6])}"
+
+  return WeeklyActivitySummary(
+    bars =
+      List(7) { i ->
+        WeeklyBarItem(
+          dayLabel = dayLabels[i],
+          count = counts[i],
+          isToday = isTodayFlags[i],
+        )
+      },
+    rangeLabel = rangeText,
+    weekTotalTasks = counts.sum(),
+  )
 }

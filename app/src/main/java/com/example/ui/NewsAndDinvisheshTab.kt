@@ -1,7 +1,5 @@
 package com.example.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -38,15 +34,11 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,10 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,13 +65,19 @@ import com.example.news.NewsTopic
 import com.example.news.OnThisDayItem
 import com.example.news.OnThisDayType
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.HeroMidDark
-import com.example.ui.theme.HeroMidLight
-import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
-import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.rememberThreeDHeroBrush
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -119,13 +115,8 @@ fun NewsAndDinvisheshTab(
   currentTimeMillis: Long = System.currentTimeMillis(),
 ) {
   var onThisDayFilter by rememberSaveable { mutableStateOf(OnThisDayFilter.ALL) }
-  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  val heroBrush =
-    remember(isDark) {
-      Brush.linearGradient(
-        if (isDark) listOf(HeroStartDark, HeroMidDark) else listOf(HeroStartLight, HeroMidLight)
-      )
-    }
+  var activeReaderArticle by remember { mutableStateOf<InAppArticleRequest?>(null) }
+  val heroBrush = rememberThreeDHeroBrush()
   val feed = newsUiState.onThisDayFeed
   val visibleOnThisDayItems =
     remember(feed, onThisDayFilter) {
@@ -158,16 +149,16 @@ fun NewsAndDinvisheshTab(
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // 1. Segmented Switch: Daily News vs Births & Deaths
+      // 1. 3D Segmented Switch: Daily News vs Births & Deaths
       item(key = "news_section_switcher") {
-        Surface(
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        ThreeDCardSurface(
+          shape = RoundedCornerShape(18.dp),
+          accentColor = MaterialTheme.colorScheme.primary,
+          elevation = 5.dp,
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             SectionSegmentButton(
@@ -189,16 +180,23 @@ fun NewsAndDinvisheshTab(
       }
 
       if (selectedSection == NewsSection.DAILY_NEWS) {
-        // 2A. News Hero Actions & Topic Filters
+        // 2A. 3D News Hero Actions & Topic Filters
         item(key = "news_hero_header") {
           Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             color = Color.Transparent,
-            shadowElevation = 4.dp,
+            border = threeDBevelBorder(isDark = true, accentColor = Color.White.copy(alpha = 0.45f)),
             modifier =
               Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(heroBrush),
+                .shadow(
+                  elevation = 10.dp,
+                  shape = RoundedCornerShape(22.dp),
+                  ambientColor = HeroStartLight.copy(alpha = 0.42f),
+                  spotColor = HeroStartLight.copy(alpha = 0.56f),
+                )
+                .clip(RoundedCornerShape(22.dp))
+                .background(heroBrush)
+                .threeDTopGloss(cornerRadius = 22.dp, topAlpha = 0.18f),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -233,63 +231,67 @@ fun NewsAndDinvisheshTab(
               }
               Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 if (isSpeaking) {
-                  FilledTonalButton(
+                  ThreeDSoftPill(
                     onClick = onStopSpeaking,
-                    colors =
-                      ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color.White,
-                        contentColor = RubyPrimary,
-                      ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier =
-                      Modifier.minimumInteractiveComponentSize().testTag("news_stop_voice_btn"),
+                    selected = false,
+                    accentColor = CoralAccentStart,
+                    modifier = Modifier.testTag("news_stop_voice_btn"),
                   ) {
-                    Icon(
-                      imageVector = Icons.Rounded.StopCircle,
-                      contentDescription = strings.stopVoiceBtn,
-                      modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                      text = strings.stopVoiceBtn,
-                      style = MaterialTheme.typography.labelMedium,
-                      fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.StopCircle,
+                        contentDescription = strings.stopVoiceBtn,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp),
+                      )
+                      Spacer(Modifier.width(4.dp))
+                      Text(
+                        text = strings.stopVoiceBtn,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
+                      )
+                    }
                   }
                 } else if (newsUiState.articles.isNotEmpty()) {
-                  FilledTonalButton(
+                  ThreeDSoftPill(
                     onClick = { onListenTopHeadlines(newsUiState.articles) },
-                    colors =
-                      ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color.White,
-                        contentColor = RubyPrimary,
-                      ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier =
-                      Modifier.minimumInteractiveComponentSize().testTag("listen_news_headlines_btn"),
+                    selected = false,
+                    accentColor = HeroStartLight,
+                    modifier = Modifier.testTag("listen_news_headlines_btn"),
                   ) {
-                    Icon(
-                      imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                      contentDescription = strings.newsListenHeadlinesBtn,
-                      modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                      text = strings.newsListenHeadlinesBtn,
-                      style = MaterialTheme.typography.labelMedium,
-                      fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = strings.newsListenHeadlinesBtn,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp),
+                      )
+                      Spacer(Modifier.width(4.dp))
+                      Text(
+                        text = strings.newsListenHeadlinesBtn,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                      )
+                    }
                   }
                 }
                 IconButton(
                   onClick = onRefreshNews,
                   modifier =
-                    Modifier.clip(CircleShape)
-                      .background(Color.White.copy(alpha = 0.18f))
-                      .minimumInteractiveComponentSize()
+                    Modifier.minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .background(Color.White.copy(alpha = 0.22f))
                       .testTag("refresh_news_button"),
                 ) {
                   Icon(
@@ -347,6 +349,16 @@ fun NewsAndDinvisheshTab(
                   onListenText(speech)
                 },
                 onSetReminder = { onAddNewsReminder(article.title) },
+                onReadFull = {
+                  activeReaderArticle =
+                    InAppArticleRequest(
+                      title = article.title,
+                      source = article.source,
+                      summary = article.summary,
+                      url = article.link,
+                      canAddReminder = true,
+                    )
+                },
               )
             }
           }
@@ -402,10 +414,9 @@ fun NewsAndDinvisheshTab(
             }
             if (visibleOnThisDayItems.isEmpty()) {
               item(key = "onthisday_empty") {
-                Surface(
+                ThreeDCardSurface(
                   shape = RoundedCornerShape(18.dp),
-                  color = MaterialTheme.colorScheme.surface,
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                  accentColor = MaterialTheme.colorScheme.outline,
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Text(
@@ -431,12 +442,46 @@ fun NewsAndDinvisheshTab(
                       }
                     onListenText("${entry.year}, $typeWord. ${entry.title}. ${entry.summary}")
                   },
+                  onReadFull = {
+                    activeReaderArticle =
+                      InAppArticleRequest(
+                        title = entry.title,
+                        source = "${entry.year}",
+                        summary = entry.summary,
+                        url = entry.articleUrl,
+                        canAddReminder = false,
+                      )
+                  },
                 )
               }
             }
           }
         }
       }
+    }
+
+    activeReaderArticle?.let { req ->
+      InAppNewsReaderDialog(
+        article = req,
+        strings = strings,
+        isOnline = isOnline,
+        isSpeaking = isSpeaking,
+        onListen = {
+          val speech = if (req.summary.isNotBlank()) "${req.title}. ${req.summary}" else req.title
+          onListenText(speech)
+        },
+        onStopSpeaking = onStopSpeaking,
+        onAddReminder =
+          if (req.canAddReminder) {
+            {
+              activeReaderArticle = null
+              onAddNewsReminder(req.title)
+            }
+          } else {
+            null
+          },
+        onDismiss = { activeReaderArticle = null },
+      )
     }
   }
 }
@@ -449,36 +494,73 @@ private fun SectionSegmentButton(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  Surface(
-    shape = RoundedCornerShape(12.dp),
-    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-    shadowElevation = if (selected) 2.dp else 0.dp,
-    modifier =
-      modifier
-        .clip(RoundedCornerShape(12.dp))
-        .clickable(onClick = onClick)
-        .minimumInteractiveComponentSize(),
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-      horizontalArrangement = Arrangement.Center,
-      verticalAlignment = Alignment.CenterVertically,
+  if (selected) {
+    ThreeDPushSurface(
+      onClick = onClick,
+      fillWidth = true,
+      shape = RoundedCornerShape(13.dp),
+      cornerRadius = 13.dp,
+      topColor = Azure3DTop,
+      midColor = Azure3DMid,
+      deepColor = Azure3DDeep,
+      ledgeColor = HeroStartLight,
+      elevation = 6.dp,
+      ledgeHeight = 3.dp,
+      modifier = modifier,
     ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = label,
-        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(17.dp),
-      )
-      Spacer(Modifier.width(6.dp))
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
+      Row(
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = label,
+          tint = Color.White,
+          modifier = Modifier.size(17.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = Color.White,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  } else {
+    Surface(
+      shape = RoundedCornerShape(13.dp),
+      color = Color.Transparent,
+      modifier =
+        modifier
+          .minimumInteractiveComponentSize()
+          .clip(RoundedCornerShape(13.dp))
+          .clickable(onClick = onClick),
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = label,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(17.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Medium,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
     }
   }
 }
@@ -503,31 +585,17 @@ private fun NewsTopicsFilterRow(
   ) {
     topics.forEach { (topic, label) ->
       val selected = topic == selectedTopic
-      Surface(
-        shape = RoundedCornerShape(999.dp),
-        color =
-          if (selected) MaterialTheme.colorScheme.primaryContainer
-          else MaterialTheme.colorScheme.surface,
-        border =
-          BorderStroke(
-            width = if (selected) 1.4.dp else 1.dp,
-            color =
-              if (selected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-          ),
-        modifier =
-          Modifier.clip(RoundedCornerShape(999.dp))
-            .clickable { onSelectTopic(topic) }
-            .minimumInteractiveComponentSize()
-            .testTag("news_topic_${topic.name.lowercase()}"),
+      ThreeDSoftPill(
+        onClick = { onSelectTopic(topic) },
+        selected = selected,
+        accentColor = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.testTag("news_topic_${topic.name.lowercase()}"),
       ) {
         Text(
           text = label,
           style = MaterialTheme.typography.labelLarge,
           fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-          color =
-            if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurface,
+          color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
       }
@@ -542,8 +610,8 @@ private fun NewsArticleCard(
   currentTimeMillis: Long,
   onListen: () -> Unit,
   onSetReminder: () -> Unit,
+  onReadFull: () -> Unit,
 ) {
-  val context = LocalContext.current
   val minuteKey = currentTimeMillis / 60_000L
   val relativeTime =
     remember(article.publishedAtMillis, minuteKey) {
@@ -554,27 +622,15 @@ private fun NewsArticleCard(
       ).toString()
     }
 
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = if (article.isImportant) 1.4.dp else 1.dp,
-        color =
-          if (article.isImportant) CoralAccentStart.copy(alpha = 0.55f)
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-      ),
-    shadowElevation = if (article.isImportant) 3.dp else 1.dp,
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = if (article.isImportant) CoralAccentStart else MaterialTheme.colorScheme.primary,
+    highlighted = article.isImportant,
+    elevation = if (article.isImportant) 9.dp else 5.dp,
     modifier =
       Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(18.dp))
-        .clickable {
-          if (article.link.isNotBlank()) {
-            runCatching {
-              context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(article.link)))
-            }
-          }
-        }
+        .clip(RoundedCornerShape(20.dp))
+        .clickable(onClick = onReadFull)
         .testTag("news_article_${article.id}"),
   ) {
     Column(
@@ -595,6 +651,7 @@ private fun NewsArticleCard(
             Surface(
               shape = RoundedCornerShape(999.dp),
               color = CoralAccentStart.copy(alpha = 0.16f),
+              border = BorderStroke(1.dp, CoralAccentStart.copy(alpha = 0.4f)),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -604,14 +661,14 @@ private fun NewsArticleCard(
                 Icon(
                   imageVector = Icons.Rounded.AutoAwesome,
                   contentDescription = null,
-                  tint = CoralAccentEnd,
+                  tint = MaterialTheme.colorScheme.secondary,
                   modifier = Modifier.size(12.dp),
                 )
                 Text(
                   text = strings.newsImportantBadge,
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.ExtraBold,
-                  color = CoralAccentEnd,
+                  color = MaterialTheme.colorScheme.secondary,
                 )
               }
             }
@@ -620,7 +677,7 @@ private fun NewsArticleCard(
             text = article.source,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -654,56 +711,76 @@ private fun NewsArticleCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        OutlinedButton(
+        ThreeDSoftPill(
           onClick = onListen,
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-          modifier = Modifier.minimumInteractiveComponentSize(),
+          selected = false,
+          accentColor = MaterialTheme.colorScheme.primary,
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = strings.announceNow,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(Modifier.width(4.dp))
-          Text(strings.announceNow, style = MaterialTheme.typography.labelMedium)
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = strings.announceNow,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              text = strings.announceNow,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
         }
 
-        TextButton(
+        ThreeDSoftPill(
           onClick = onSetReminder,
-          contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-          modifier = Modifier.minimumInteractiveComponentSize(),
+          selected = false,
+          accentColor = CoralAccentStart,
         ) {
-          Icon(
-            imageVector = Icons.Rounded.AddAlarm,
-            contentDescription = strings.newsRemindBtn,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(Modifier.width(4.dp))
-          Text(strings.newsRemindBtn, style = MaterialTheme.typography.labelMedium)
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.AddAlarm,
+              contentDescription = strings.newsRemindBtn,
+              tint = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              text = strings.newsRemindBtn,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.secondary,
+            )
+          }
         }
 
         Spacer(Modifier.weight(1f))
 
-        if (article.link.isNotBlank()) {
+        if (article.link.isNotBlank() || article.summary.isNotBlank()) {
           TextButton(
-            onClick = {
-              runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(article.link)))
-              }
-            },
+            onClick = onReadFull,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            modifier = Modifier.minimumInteractiveComponentSize(),
+            modifier =
+              Modifier.minimumInteractiveComponentSize()
+                .testTag("read_full_news_${article.id}"),
           ) {
             Text(
               text = strings.newsReadFullBtn,
               style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(2.dp))
             Icon(
-              imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               contentDescription = strings.newsReadFullBtn,
-              modifier = Modifier.size(14.dp),
+              modifier = Modifier.size(16.dp),
             )
           }
         }
@@ -733,11 +810,11 @@ private fun OnThisDayDateHeaderCard(
       SimpleDateFormat("d MMMM", language.toLocale()).format(Date(cal.timeInMillis))
     }
 
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-    shadowElevation = 2.dp,
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = MaterialTheme.colorScheme.primary,
+    highlighted = true,
+    elevation = 7.dp,
     modifier = Modifier.fillMaxWidth(),
   ) {
     Row(
@@ -764,7 +841,7 @@ private fun OnThisDayDateHeaderCard(
           text = dateLabel,
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.ExtraBold,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text = strings.onThisDayTitle,
@@ -823,31 +900,17 @@ private fun OnThisDayFilterRow(
   ) {
     items.forEach { (filter, label) ->
       val isSelected = selected == filter
-      Surface(
-        shape = RoundedCornerShape(999.dp),
-        color =
-          if (isSelected) MaterialTheme.colorScheme.primaryContainer
-          else MaterialTheme.colorScheme.surface,
-        border =
-          BorderStroke(
-            width = if (isSelected) 1.4.dp else 1.dp,
-            color =
-              if (isSelected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-          ),
-        modifier =
-          Modifier.clip(RoundedCornerShape(999.dp))
-            .clickable { onSelect(filter) }
-            .minimumInteractiveComponentSize()
-            .testTag("onthisday_filter_${filter.name.lowercase()}"),
+      ThreeDSoftPill(
+        onClick = { onSelect(filter) },
+        selected = isSelected,
+        accentColor = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.testTag("onthisday_filter_${filter.name.lowercase()}"),
       ) {
         Text(
           text = label,
           style = MaterialTheme.typography.labelLarge,
           fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-          color =
-            if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurface,
+          color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
       }
@@ -860,44 +923,38 @@ private fun OnThisDayItemCard(
   item: OnThisDayItem,
   strings: UiStrings,
   onListen: () -> Unit,
+  onReadFull: () -> Unit,
 ) {
-  val context = LocalContext.current
-  val (badgeIcon, badgeLabel, badgeBg, badgeFg) =
-    when (item.type) {
-      OnThisDayType.BIRTH ->
-        listOf(
-          Icons.Rounded.Cake,
-          strings.onThisDayBirthBadge,
-          MaterialTheme.colorScheme.tertiaryContainer,
-          MaterialTheme.colorScheme.onTertiaryContainer,
-        )
-      OnThisDayType.DEATH ->
-        listOf(
-          Icons.Rounded.WbSunny,
-          strings.onThisDayDeathBadge,
-          MaterialTheme.colorScheme.surfaceVariant,
-          MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      OnThisDayType.EVENT ->
-        listOf(
-          Icons.Rounded.EventNote,
-          strings.onThisDayEventBadge,
-          MaterialTheme.colorScheme.primaryContainer,
-          MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+  val badgeIcon: androidx.compose.ui.graphics.vector.ImageVector
+  val badgeLabel: String
+  val badgeBg: Color
+  val badgeFg: Color
+  when (item.type) {
+    OnThisDayType.BIRTH -> {
+      badgeIcon = Icons.Rounded.Cake
+      badgeLabel = strings.onThisDayBirthBadge
+      badgeBg = MaterialTheme.colorScheme.tertiaryContainer
+      badgeFg = MaterialTheme.colorScheme.onTertiaryContainer
     }
+    OnThisDayType.DEATH -> {
+      badgeIcon = Icons.Rounded.WbSunny
+      badgeLabel = strings.onThisDayDeathBadge
+      badgeBg = MaterialTheme.colorScheme.surfaceVariant
+      badgeFg = MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    OnThisDayType.EVENT -> {
+      badgeIcon = Icons.Rounded.EventNote
+      badgeLabel = strings.onThisDayEventBadge
+      badgeBg = MaterialTheme.colorScheme.secondaryContainer
+      badgeFg = MaterialTheme.colorScheme.onSecondaryContainer
+    }
+  }
 
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = if (item.isIndiaRelevant) 1.3.dp else 1.dp,
-        color =
-          if (item.isIndiaRelevant) AmberAccent.copy(alpha = 0.6f)
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-      ),
-    shadowElevation = 2.dp,
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = if (item.isIndiaRelevant) AmberAccent else MaterialTheme.colorScheme.primary,
+    highlighted = item.isIndiaRelevant,
+    elevation = if (item.isIndiaRelevant) 8.dp else 5.dp,
     modifier = Modifier.fillMaxWidth().testTag("onthisday_card_${item.id}"),
   ) {
     Column(
@@ -909,9 +966,25 @@ private fun OnThisDayItemCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
+        ThreeDIconOrb(
+          orbSize = 30.dp,
+          cornerRadius = 999.dp,
+          topColor = Azure3DTop,
+          bottomColor = Azure3DDeep,
+          ledgeColor = HeroStartLight,
+        ) {
+          Icon(
+            imageVector = badgeIcon,
+            contentDescription = badgeLabel,
+            tint = Color.White,
+            modifier = Modifier.size(15.dp),
+          )
+        }
+
         Surface(
           shape = RoundedCornerShape(999.dp),
-          color = MaterialTheme.colorScheme.primary,
+          color = HeroStartLight,
+          shadowElevation = 2.dp,
         ) {
           Text(
             text = item.year.toString(),
@@ -924,38 +997,28 @@ private fun OnThisDayItemCard(
 
         Surface(
           shape = RoundedCornerShape(999.dp),
-          color = badgeBg as Color,
+          color = badgeBg,
         ) {
-          Row(
+          Text(
+            text = badgeLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = badgeFg,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Icon(
-              imageVector = badgeIcon as androidx.compose.ui.graphics.vector.ImageVector,
-              contentDescription = badgeLabel as String,
-              tint = badgeFg as Color,
-              modifier = Modifier.size(13.dp),
-            )
-            Text(
-              text = badgeLabel,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = badgeFg,
-            )
-          }
+          )
         }
 
         if (item.isIndiaRelevant) {
           Surface(
             shape = RoundedCornerShape(999.dp),
             color = AmberAccent.copy(alpha = 0.22f),
+            border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.5f)),
           ) {
             Text(
               text = strings.onThisDayIndiaBadge,
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
-              color = CoralAccentEnd,
+              color = MaterialTheme.colorScheme.tertiary,
               modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
           }
@@ -974,7 +1037,7 @@ private fun OnThisDayItemCard(
           text = item.description,
           style = MaterialTheme.typography.labelMedium,
           fontWeight = FontWeight.SemiBold,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.tertiary,
         )
       }
 
@@ -991,27 +1054,34 @@ private fun OnThisDayItemCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        OutlinedButton(
+        ThreeDSoftPill(
           onClick = onListen,
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-          modifier = Modifier.minimumInteractiveComponentSize(),
+          selected = false,
+          accentColor = MaterialTheme.colorScheme.primary,
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = strings.announceNow,
-            modifier = Modifier.size(16.dp),
-          )
-          Spacer(Modifier.width(4.dp))
-          Text(strings.announceNow, style = MaterialTheme.typography.labelMedium)
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = strings.announceNow,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              text = strings.announceNow,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
         }
 
         if (item.articleUrl.isNotBlank()) {
           TextButton(
-            onClick = {
-              runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.articleUrl)))
-              }
-            },
+            onClick = onReadFull,
             modifier = Modifier.minimumInteractiveComponentSize(),
           ) {
             Text(
@@ -1019,11 +1089,11 @@ private fun OnThisDayItemCard(
               style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(2.dp))
             Icon(
-              imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
               contentDescription = strings.onThisDayReadWikiBtn,
-              modifier = Modifier.size(14.dp),
+              modifier = Modifier.size(16.dp),
             )
           }
         }
@@ -1034,10 +1104,9 @@ private fun OnThisDayItemCard(
 
 @Composable
 private fun LoadingFeedCard(message: String) {
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = MaterialTheme.colorScheme.primary,
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
@@ -1062,10 +1131,9 @@ private fun ErrorRetryCard(
   retryLabel: String,
   onRetry: () -> Unit,
 ) {
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = MaterialTheme.colorScheme.error,
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
@@ -1079,11 +1147,23 @@ private fun ErrorRetryCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
-      Button(
+      ThreeDPushSurface(
         onClick = onRetry,
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("news_retry_button"),
+        shape = RoundedCornerShape(14.dp),
+        cornerRadius = 14.dp,
+        topColor = Azure3DTop,
+        midColor = Azure3DMid,
+        deepColor = Azure3DDeep,
+        ledgeColor = HeroStartLight,
+        modifier = Modifier.testTag("news_retry_button"),
       ) {
-        Text(retryLabel)
+        Text(
+          text = retryLabel,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = Color.White,
+          modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        )
       }
     }
   }

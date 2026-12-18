@@ -26,15 +26,20 @@ object MoneyPdfExporter {
   private const val MARGIN = 32f
   private const val CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN
 
-  private const val COLOR_BRAND = 0xFF0E6D76.toInt()
-  private const val COLOR_BRAND_LIGHT = 0xFFE6F4F5.toInt()
-  private const val COLOR_GAVE = 0xFFC62828.toInt()
-  private const val COLOR_GOT = 0xFF1B7A43.toInt()
-  private const val COLOR_EXTEND = 0xFF9C5700.toInt()
-  private const val COLOR_TEXT_DARK = 0xFF1A2129.toInt()
-  private const val COLOR_TEXT_MUTED = 0xFF5D6B78.toInt()
-  private const val COLOR_BORDER = 0xFFD8E0E8.toInt()
-  private const val COLOR_ROW_ALT = 0xFFF7FAFC.toInt()
+  private const val COLOR_BRAND = 0xFFC2410C.toInt()
+  private const val COLOR_BRAND_GOLD = 0xFFF59E0B.toInt()
+  private const val COLOR_BRAND_LIGHT = 0xFFFFF1E6.toInt()
+  private const val COLOR_GAVE = 0xFFB91C1C.toInt()
+  private const val COLOR_GOT = 0xFF15803D.toInt()
+  private const val COLOR_EXTEND = 0xFFB45309.toInt()
+  private const val COLOR_TEXT_DARK = 0xFF1F1916.toInt()
+  private const val COLOR_TEXT_MUTED = 0xFF6B5D54.toInt()
+  private const val COLOR_BORDER = 0xFFE6D9CE.toInt()
+  private const val COLOR_ROW_ALT = 0xFFFAF6F2.toInt()
+
+  private const val DEV_EMAIL = "awasthip9003@gmail.com"
+  private const val DEV_GITHUB = "github.com/Awasthip9003"
+  private const val DEV_INSTAGRAM = "@Awasthip1567"
 
   private data class PdfLabels(
     val brandTitle: String,
@@ -66,13 +71,15 @@ object MoneyPdfExporter {
     val extendedDetail: (String, String) -> String,
     val pageLabel: (Int) -> String,
     val emptyTransactions: String,
+    val devContactTitle: String,
+    val devAppCredit: String,
   ) {
     companion object {
       fun forLanguage(lang: AppLanguage): PdfLabels =
         when (lang) {
           AppLanguage.MARATHI ->
             PdfLabels(
-              brandTitle = "SwarVel • खाताबुक व्यवहार पत्रक",
+              brandTitle = "दिलेले पैसे व्यवहार पत्रक • SwarVel",
               personReportSubtitle = "वैयक्तिक उधारी व व्यवहार तपशील (PDF)",
               allReportSubtitle = "सर्व व्यक्तींचे व्यवहार व येणे बाकी अहवाल (PDF)",
               generatedOn = "तयार दिनांक",
@@ -101,11 +108,13 @@ object MoneyPdfExporter {
               extendedDetail = { prev, next -> "$prev → $next" },
               pageLabel = { p -> "पान $p" },
               emptyTransactions = "अद्याप कोणतेही व्यवहार नोंदवलेले नाहीत.",
+              devContactTitle = "डेव्हलपर संपर्क • अवस्थी प्रदिप",
+              devAppCredit = "दिलेले पैसे नोंद • SwarVel",
             )
 
           AppLanguage.HINDI ->
             PdfLabels(
-              brandTitle = "SwarVel • खाताबुक लेनदेन विवरण",
+              brandTitle = "दिए गए पैसे लेनदेन विवरण • SwarVel",
               personReportSubtitle = "व्यक्तिगत उधार व लेनदेन विवरण (PDF)",
               allReportSubtitle = "सभी व्यक्तियों का लेनदेन व बकाया रिपोर्ट (PDF)",
               generatedOn = "तैयार दिनांक",
@@ -134,11 +143,13 @@ object MoneyPdfExporter {
               extendedDetail = { prev, next -> "$prev → $next" },
               pageLabel = { p -> "पृष्ठ $p" },
               emptyTransactions = "अभी तक कोई लेनदेन दर्ज नहीं है।",
+              devContactTitle = "डेवलपर संपर्क • अवस्थी प्रदीप",
+              devAppCredit = "दिए गए पैसे • SwarVel",
             )
 
           AppLanguage.ENGLISH ->
             PdfLabels(
-              brandTitle = "SwarVel • KhataBook Statement",
+              brandTitle = "Money Given Statement • SwarVel",
               personReportSubtitle = "Personal Lending & Payment Passbook (PDF)",
               allReportSubtitle = "All Accounts & Transactions Statement (PDF)",
               generatedOn = "Generated on",
@@ -167,6 +178,8 @@ object MoneyPdfExporter {
               extendedDetail = { prev, next -> "$prev → $next" },
               pageLabel = { p -> "Page $p" },
               emptyTransactions = "No transactions recorded yet.",
+              devContactTitle = "Developer Contact • Awasthi Pradip",
+              devAppCredit = "Money Given • SwarVel",
             )
         }
     }
@@ -180,12 +193,12 @@ object MoneyPdfExporter {
         .trim('_')
         .ifBlank { "Account" }
     val dateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-    return "SwarVel_Khata_${cleanName}_$dateStamp.pdf"
+    return "${cleanName}_${dateStamp}_SwarVel.pdf"
   }
 
   fun suggestedAllLedgerFileName(): String {
     val dateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-    return "SwarVel_All_Transactions_$dateStamp.pdf"
+    return "All_Money_Transactions_${dateStamp}_SwarVel.pdf"
   }
 
   internal interface PdfCanvasBackend {
@@ -613,7 +626,7 @@ object MoneyPdfExporter {
       }
     private val subtitlePaint =
       TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFE0F7FA.toInt()
+        color = 0xFFFFEDD5.toInt()
         textSize = 9.5f
       }
     private val headingPaint =
@@ -644,23 +657,80 @@ object MoneyPdfExporter {
 
     fun finishCurrentPage() {
       if (!hasActivePage) return
-      val footerPaint =
+
+      val footerTop = PAGE_HEIGHT - 56f
+      canvas.drawLine(MARGIN, footerTop, MARGIN + CONTENT_WIDTH, footerTop, strokePaint)
+
+      // Bottom-left: page number and statement credit
+      val pagePaint =
+        TextPaint(bodyPaint).apply {
+          color = COLOR_TEXT_DARK
+          textSize = 8.2f
+          typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+      val creditPaint =
         TextPaint(bodyPaint).apply {
           color = COLOR_TEXT_MUTED
-          textSize = 8f
+          textSize = 7.4f
         }
-      canvas.drawText(
-        "SwarVel KhataBook • ${labels.pageLabel(pageNumber)}",
-        MARGIN,
-        PAGE_HEIGHT - 18f,
-        footerPaint,
+      drawStaticText(labels.pageLabel(pageNumber), pagePaint, MARGIN, footerTop + 9f, 220f)
+      drawStaticText(labels.devAppCredit, creditPaint, MARGIN, footerTop + 22f, 220f)
+
+      // Bottom-right corner: Developer Contact card
+      val cardW = 282f
+      val cardH = 38f
+      val cardRight = MARGIN + CONTENT_WIDTH
+      val cardLeft = cardRight - cardW
+      val cardTop = footerTop + 5f
+      val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardH)
+      fillPaint.color = COLOR_ROW_ALT
+      canvas.drawRoundRect(cardRect, 6f, 6f, fillPaint)
+      canvas.drawRoundRect(cardRect, 6f, 6f, strokePaint)
+
+      // Brand accent bar along left edge of contact card
+      fillPaint.color = COLOR_BRAND
+      canvas.drawRoundRect(
+        RectF(cardLeft, cardTop, cardLeft + 3.5f, cardTop + cardH),
+        3f,
+        3f,
+        fillPaint,
       )
+
+      val contactHeaderPaint =
+        TextPaint(bodyPaint).apply {
+          color = COLOR_BRAND
+          textSize = 7.8f
+          typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+      val contactEmailPaint =
+        TextPaint(bodyPaint).apply {
+          color = COLOR_TEXT_DARK
+          textSize = 7.1f
+        }
+      val contactSocialPaint =
+        TextPaint(bodyPaint).apply {
+          color = COLOR_TEXT_MUTED
+          textSize = 6.8f
+        }
+
+      val textX = cardLeft + 9f
+      val textW = cardW - 14f
+      drawStaticText(labels.devContactTitle, contactHeaderPaint, textX, cardTop + 4f, textW)
+      drawStaticText("Email: $DEV_EMAIL", contactEmailPaint, textX, cardTop + 14.5f, textW)
+      drawStaticText(
+        "GitHub: $DEV_GITHUB  •  IG: $DEV_INSTAGRAM",
+        contactSocialPaint,
+        textX,
+        cardTop + 24.5f,
+        textW,
+      )
+
       backend.endPage()
       hasActivePage = false
     }
 
     fun ensureSpace(neededHeight: Float, repeatHeader: Array<String>? = null, colWidths: FloatArray? = null) {
-      if (cursorY + neededHeight > PAGE_HEIGHT - 34f) {
+      if (cursorY + neededHeight > PAGE_HEIGHT - 64f) {
         startNewPage()
         if (repeatHeader != null && colWidths != null) {
           drawTableHeader(repeatHeader, colWidths)
@@ -669,7 +739,7 @@ object MoneyPdfExporter {
     }
 
     fun drawHeader(title: String, subtitle: String, ownerName: String, generatedStr: String) {
-      val boxHeight = 64f
+      val boxHeight = 66f
       fillPaint.color = COLOR_BRAND
       canvas.drawRoundRect(
         RectF(MARGIN, cursorY, MARGIN + CONTENT_WIDTH, cursorY + boxHeight),
@@ -677,14 +747,22 @@ object MoneyPdfExporter {
         10f,
         fillPaint,
       )
-      drawStaticText(title, titlePaint, MARGIN + 14f, cursorY + 12f, CONTENT_WIDTH - 28f)
-      drawStaticText(subtitle, subtitlePaint, MARGIN + 14f, cursorY + 34f, CONTENT_WIDTH - 240f)
+      // Warm golden accent stripe along the bottom edge of header banner
+      fillPaint.color = COLOR_BRAND_GOLD
+      canvas.drawRoundRect(
+        RectF(MARGIN + 10f, cursorY + boxHeight - 4f, MARGIN + CONTENT_WIDTH - 10f, cursorY + boxHeight),
+        2f,
+        2f,
+        fillPaint,
+      )
+      drawStaticText(title, titlePaint, MARGIN + 14f, cursorY + 11f, CONTENT_WIDTH - 28f)
+      drawStaticText(subtitle, subtitlePaint, MARGIN + 14f, cursorY + 33f, CONTENT_WIDTH - 240f)
       val metaText =
         buildString {
           if (ownerName.isNotBlank()) append("${labels.ownerLabel}: $ownerName  •  ")
           append("${labels.generatedOn}: $generatedStr")
         }
-      drawStaticText(metaText, subtitlePaint, MARGIN + 14f, cursorY + 47f, CONTENT_WIDTH - 28f)
+      drawStaticText(metaText, subtitlePaint, MARGIN + 14f, cursorY + 46f, CONTENT_WIDTH - 28f)
       cursorY += boxHeight + 12f
     }
 

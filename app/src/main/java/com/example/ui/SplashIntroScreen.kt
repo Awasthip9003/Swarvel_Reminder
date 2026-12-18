@@ -1,9 +1,20 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,15 +32,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,12 +49,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbnb.lottie.compose.LottieAnimation
@@ -52,18 +68,13 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.R
 import com.example.data.AppLanguage
-import com.example.ui.theme.CoralAccentEnd
-import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.HeroEndDark
+import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.HeroEndLight
-import com.example.ui.theme.HeroMidDark
 import com.example.ui.theme.HeroMidLight
-import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
-import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.threeDAuraBackdrop
 import kotlinx.coroutines.delay
-
-private val SplashCtaBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
 
 @Composable
 fun SplashIntroScreen(
@@ -73,15 +84,16 @@ fun SplashIntroScreen(
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val strings = AppStrings.forLanguage(language)
   val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.smaran_intro))
-  val progress by
+  val lottieProgress by
     animateLottieCompositionAsState(
       composition = composition,
       iterations = 1,
       speed = 1.0f,
     )
 
-  var showContent by remember { mutableStateOf(false) }
-  var logoStyle by remember { mutableStateOf(SwarVelColorStyle.SPECTRUM) }
+  var emblemVisible by remember { mutableStateOf(false) }
+  var textVisible by remember { mutableStateOf(false) }
+  var loadingTarget by remember { mutableStateOf(0f) }
   var finished by remember { mutableStateOf(false) }
 
   fun finishOnce() {
@@ -91,37 +103,57 @@ fun SplashIntroScreen(
     }
   }
 
+  val emblemScale by
+    animateFloatAsState(
+      targetValue = if (emblemVisible) 1f else 0.72f,
+      animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+      label = "splash_emblem_scale",
+    )
+
+  val smoothBarProgress by
+    animateFloatAsState(
+      targetValue = loadingTarget,
+      animationSpec = tween(durationMillis = 1950, easing = FastOutSlowInEasing),
+      label = "splash_bar_progress",
+    )
+
+  val pulseTransition = rememberInfiniteTransition(label = "splash_ripple_pulse")
+  val ripplePhase by
+    pulseTransition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 2200, easing = LinearEasing),
+          repeatMode = RepeatMode.Restart,
+        ),
+      label = "splash_ripple_phase",
+    )
+
   LaunchedEffect(Unit) {
-    delay(160L)
-    showContent = true
-    repeat(3) {
-      delay(650L)
-      logoStyle = logoStyle.next()
-    }
-    delay(450L)
+    emblemVisible = true
+    loadingTarget = 1f
+    delay(180L)
+    textVisible = true
+    delay(2100L)
     finishOnce()
   }
 
-  LaunchedEffect(composition, progress) {
-    if (composition != null && progress >= 0.99f) {
-      delay(420L)
+  LaunchedEffect(composition, lottieProgress) {
+    if (composition != null && lottieProgress >= 0.99f) {
+      delay(350L)
       finishOnce()
     }
   }
 
-  val splashBrush =
-    remember(isDark) {
-      Brush.verticalGradient(
-        colors =
-          if (isDark) listOf(HeroStartDark, HeroMidDark, HeroEndDark)
-          else listOf(HeroStartLight, HeroMidLight, HeroEndLight)
-      )
-    }
+  val ringBrush =
+    remember { Brush.linearGradient(listOf(HeroStartLight, HeroMidLight, HeroEndLight)) }
 
   Box(
     modifier =
       Modifier.fillMaxSize()
-        .background(brush = splashBrush)
+        .background(MaterialTheme.colorScheme.background)
+        .threeDAuraBackdrop(isDark = isDark)
         .systemBarsPadding()
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
@@ -130,138 +162,175 @@ fun SplashIntroScreen(
         )
         .testTag("lottie_splash_screen"),
   ) {
-    // Minimal top-right enter arrow matching Screen 1
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-      horizontalArrangement = Arrangement.End,
-    ) {
-      IconButton(
-        onClick = ::finishOnce,
-        modifier = Modifier.minimumInteractiveComponentSize(),
-      ) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = strings.enterAppBtn,
-          tint = Color.White.copy(alpha = 0.85f),
-        )
-      }
-    }
-
     Column(
+      modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-      modifier =
-        Modifier.fillMaxSize()
-          .widthIn(max = 420.dp)
-          .align(Alignment.Center)
-          .padding(horizontal = 36.dp),
     ) {
-      // Clean centered emblem without bulky ring cage (Screen 1 Archetype)
-      LottieAnimation(
-        composition = composition,
-        progress = { progress },
-        modifier = Modifier.size(152.dp),
-      )
-
-      Spacer(modifier = Modifier.height(10.dp))
-
-      AnimatedVisibility(
-        visible = showContent,
-        enter =
-          fadeIn(tween(420)) +
-            slideInVertically(animationSpec = tween(420), initialOffsetY = { it / 4 }),
+      // Main Centered Brand Showcase
+      Box(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        contentAlignment = Alignment.Center,
       ) {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center,
+          modifier = Modifier.widthIn(max = 380.dp),
         ) {
-          SwarVelBrandBadge(
-            colorStyle = logoStyle,
-            onDarkOrHeroBackground = true,
-            fontSize = 34.sp,
-            emblemSize = 38.dp,
-            showPillBackdrop = true,
-            onClick = { logoStyle = logoStyle.next() },
-            modifier = Modifier.testTag("splash_swarvel_logo"),
-          )
-          Spacer(modifier = Modifier.height(8.dp))
-          SwarVelColorPaletteSelector(
-            selectedStyle = logoStyle,
-            onDarkOrHeroBackground = true,
-            onSelectStyle = { logoStyle = it },
-          )
-          Spacer(modifier = Modifier.height(8.dp))
-          if (strings.appTitle != "SwarVel") {
-            Text(
-              text = strings.appTitle,
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = Color.White,
-              textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-          }
-          Text(
-            text = strings.appSubtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.85f),
-            textAlign = TextAlign.Center,
-          )
-
-          Spacer(modifier = Modifier.height(32.dp))
-
-          // Stacked Coral & White Pill Buttons matching Screen 1
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = Color.Transparent,
-            shadowElevation = 6.dp,
-            modifier =
-              Modifier.width(210.dp)
-                .height(46.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(SplashCtaBrush)
-                .clickable(onClick = ::finishOnce)
-                .minimumInteractiveComponentSize()
-                .testTag("splash_enter_button"),
+          // Animated Emblem with Soft Concentric Soundwave Halo
+          Box(
+            modifier = Modifier.size(210.dp).scale(emblemScale),
+            contentAlignment = Alignment.Center,
           ) {
-            Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+              val center = Offset(size.width / 2f, size.height / 2f)
+              val maxRadius = size.minDimension * 0.49f
+              val minRadius = size.minDimension * 0.34f
+              for (i in 0 until 2) {
+                val p = (ripplePhase + i * 0.5f) % 1f
+                val radius = minRadius + (maxRadius - minRadius) * p
+                val alpha = (1f - p) * if (isDark) 0.32f else 0.24f
+                val ringColor = if (i == 0) AmberAccent else HeroMidLight
+                drawCircle(
+                  color = ringColor.copy(alpha = alpha),
+                  radius = radius,
+                  center = center,
+                  style = Stroke(width = 2.dp.toPx()),
+                )
+              }
+            }
+
+            Surface(
+              shape = CircleShape,
+              color =
+                if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                else Color.White.copy(alpha = 0.96f),
+              border = BorderStroke(2.dp, ringBrush),
+              modifier =
+                Modifier.size(144.dp)
+                  .shadow(
+                    elevation = 14.dp,
+                    shape = CircleShape,
+                    ambientColor = HeroEndLight.copy(alpha = 0.28f),
+                    spotColor = HeroStartLight.copy(alpha = 0.34f),
+                  ),
+            ) {
+              Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                LottieAnimation(
+                  composition = composition,
+                  progress = { lottieProgress },
+                  modifier = Modifier.size(116.dp),
+                )
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(14.dp))
+
+          AnimatedVisibility(
+            visible = textVisible,
+            enter =
+              fadeIn(tween(420)) +
+                slideInVertically(animationSpec = tween(420), initialOffsetY = { it / 5 }),
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              SwarVelBrandBadge(
+                colorStyle = SwarVelColorStyle.SUNSET,
+                onDarkOrHeroBackground = isDark,
+                fontSize = 36.sp,
+                emblemSize = 36.dp,
+                showPillBackdrop = false,
+                modifier = Modifier.testTag("splash_swarvel_logo"),
+              )
+
+              if (strings.appTitle != "SwarVel") {
+                Text(
+                  text = strings.appTitle,
+                  style = MaterialTheme.typography.headlineSmall,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = MaterialTheme.colorScheme.onBackground,
+                  textAlign = TextAlign.Center,
+                )
+              }
+
+              Text(
+                text = strings.appSubtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 300.dp),
+              )
+
+              Spacer(modifier = Modifier.height(10.dp))
+
+              // Sleek Animated Gradient Progress Track
+              Box(
+                modifier =
+                  Modifier.width(156.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+              ) {
+                Box(
+                  modifier =
+                    Modifier.fillMaxHeight()
+                      .fillMaxWidth(fraction = smoothBarProgress.coerceIn(0.06f, 1f))
+                      .clip(RoundedCornerShape(999.dp))
+                      .background(ringBrush),
+                )
+              }
+            }
+          }
+        }
+      }
+
+      // Anchored Footer with Single Clean CTA & Developer Credit
+      AnimatedVisibility(
+        visible = textVisible,
+        enter = fadeIn(tween(460)),
+      ) {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+          modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
+        ) {
+          ThreeDPushSurface(
+            onClick = ::finishOnce,
+            topColor = HeroStartLight,
+            midColor = HeroMidLight,
+            deepColor = HeroEndLight,
+            elevation = 5.dp,
+            modifier = Modifier.widthIn(min = 196.dp).testTag("splash_enter_button"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 24.dp, vertical = 13.dp),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
               Text(
                 text = strings.enterAppBtn,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
               )
-            }
-          }
-
-          Spacer(modifier = Modifier.height(14.dp))
-
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = Color.White,
-            shadowElevation = 4.dp,
-            modifier =
-              Modifier.width(210.dp)
-                .height(46.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = ::finishOnce),
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Text(
-                text = "मराठी • हिंदी • English",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = RubyPrimary,
+              Spacer(Modifier.width(6.dp))
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = strings.enterAppBtn,
+                tint = Color.White,
+                modifier = Modifier.size(17.dp),
               )
             }
           }
 
-          Spacer(modifier = Modifier.height(16.dp))
-
           Text(
             text = strings.developerName,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
           )
         }

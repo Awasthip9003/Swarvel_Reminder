@@ -206,6 +206,16 @@ interface UiStrings {
   val panchangFilterAll: String
   val panchangFilterAmavasyaTithi: String
   val panchangFilterFestivals: String
+  val calendarPrevMonthDesc: String
+  val calendarNextMonthDesc: String
+  val calendarTodayBtn: String
+  val calendarMonthFestivalsTitle: (String) -> String
+  val calendarFilterMonthAll: String
+  val calendarFilterFullYear: String
+  val calendarNoFestivalsInMonth: String
+  val calendarSelectedDayTasksLabel: String
+  val calendarShowAllTasksChip: String
+  val calendarPastDayBadge: (Int) -> String
   val rashiSectionTitle: String
   val rashiDailyUpdatedLabel: (String) -> String
   val dailySuvicharTitle: String
@@ -261,6 +271,8 @@ interface UiStrings {
   val searchHistoryMatches: String
   val historyTabDesc: String
   val timelineTabDesc: String
+  val timelineHistoryScreenTitle: String
+  val timelineCombinedLabel: String
   val moneySectionTitle: String
   val moneySummaryTitle: String
   val moneyPendingTotalLabel: (String, Int) -> String
@@ -354,6 +366,28 @@ interface UiStrings {
   val khataExtendedEntryTitle: String
   val khataCallBtn: String
   val khataRemainingLabel: String
+  val voiceDialogListening: String
+  val voiceDialogTapToSpeak: String
+  val voiceDialogMicPermNeeded: String
+  val voiceDialogGrantMicBtn: String
+  val voiceDialogSystemMicBtn: String
+  val voiceDialogInputHint: String
+  val voiceDialogUseTextBtn: String
+  val voiceDialogRetryMicBtn: String
+  val voiceDialogErrorHint: String
+  val voiceDialogDetectedSchedule: (String) -> String
+  val newsReaderBackDesc: String
+  val newsReaderLoadingLabel: String
+  val newsReaderOpenExternalDesc: String
+  val newsReaderOfflineFallbackMsg: String
+  val undoActionBtn: String
+  val clearFilterBtn: String
+  val calendarAddForDayBtn: String
+  val currentWeekLabel: String
+  val overdueMinutesAgo: (Int) -> String
+  val overdueHoursAgo: (Int) -> String
+  val overdueDaysAgo: (Int) -> String
+  val moneyDueBeforeGivenWarning: String
 }
 
 object AppStrings {

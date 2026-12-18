@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Reschedule pending exact alarms after device reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Microphone access for reliable in-app voice task recognition ("बोलून जोडा") -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Allow querying installed Text-to-Speech and Speech Recognition engines on Android 11+ -->
     <queries>
@@ -21,6 +23,9 @@
         </intent>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
             <action android:name="android.intent.action.SENDTO" />

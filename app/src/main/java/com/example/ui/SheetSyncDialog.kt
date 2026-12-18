@@ -115,6 +115,7 @@ fun SheetSyncDialog(
             text = strings.sheetDialogTitle,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
           )
         }
 
@@ -204,7 +205,7 @@ fun SheetSyncDialog(
 
         Surface(
           shape = RoundedCornerShape(14.dp),
-          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.80f),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
           Row(
@@ -216,6 +217,7 @@ fun SheetSyncDialog(
               Text(
                 text = strings.autoSyncTitle,
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
               )
               Text(
                 text = strings.autoSyncDesc,
@@ -263,6 +265,7 @@ fun SheetSyncDialog(
                 Text(
                   text = "Code.gs (doGet + doPost)",
                   style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
                 TextButton(
                   onClick = {
@@ -284,6 +287,7 @@ fun SheetSyncDialog(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
               )
             }

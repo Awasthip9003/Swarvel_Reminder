@@ -96,6 +96,11 @@ import com.example.ui.theme.HeroStartDark
 import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.PeachSpark
 import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.threeDAuraBackdrop
+import com.example.ui.theme.threeDTopGloss
 import kotlinx.coroutines.launch
 
 private const val DEV_EMAIL = "awasthip9003@gmail.com"
@@ -179,54 +184,8 @@ fun DeveloperContactScreen(
     modifier =
       Modifier.fillMaxSize()
         .background(MaterialTheme.colorScheme.background)
-        .drawWithCache {
-          val topGlowBrush =
-            Brush.radialGradient(
-              colors = listOf(bgTopGlow, Color.Transparent),
-              center = Offset(size.width * 0.85f, size.height * 0.42f),
-              radius = 220.dp.toPx(),
-            )
-          val bottomGlowBrush =
-            Brush.radialGradient(
-              colors = listOf(bgBottomGlow, Color.Transparent),
-              center = Offset(size.width * 0.12f, size.height * 0.88f),
-              radius = 200.dp.toPx(),
-            )
-          onDrawBehind {
-            drawCircle(brush = topGlowBrush)
-            drawCircle(brush = bottomGlowBrush)
-          }
-        }
+        .threeDAuraBackdrop(isDark = isDark)
   ) {
-    // Top Aurora backdrop banner
-    Box(
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(236.dp)
-          .background(
-            brush = heroBrush,
-            shape = RoundedCornerShape(bottomStart = 42.dp, bottomEnd = 42.dp),
-          )
-          .drawWithCache {
-            val goldSpot =
-              Brush.radialGradient(
-                colors = listOf(GoldGlow.copy(alpha = 0.28f), Color.Transparent),
-                center = Offset(size.width * 0.88f, size.height * 0.20f),
-                radius = 136.dp.toPx(),
-              )
-            val coralSpot =
-              Brush.radialGradient(
-                colors = listOf(CoralAccentStart.copy(alpha = 0.26f), Color.Transparent),
-                center = Offset(size.width * 0.10f, size.height * 0.82f),
-                radius = 118.dp.toPx(),
-              )
-            onDrawBehind {
-              drawCircle(brush = goldSpot)
-              drawCircle(brush = coralSpot)
-            }
-          }
-    )
-
     Scaffold(
       containerColor = Color.Transparent,
       snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -235,19 +194,28 @@ fun DeveloperContactScreen(
           colors =
             TopAppBarDefaults.topAppBarColors(
               containerColor = Color.Transparent,
-              titleContentColor = Color.White,
-              navigationIconContentColor = Color.White,
+              titleContentColor = MaterialTheme.colorScheme.onBackground,
+              navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
             ),
           navigationIcon = {
             IconButton(
               onClick = onBack,
               modifier = Modifier.minimumInteractiveComponentSize().testTag("contact_back_button"),
             ) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = strings.cancel,
-                tint = Color.White,
-              )
+              Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(38.dp),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = strings.cancel,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
+              }
             }
           },
           title = {
@@ -255,7 +223,7 @@ fun DeveloperContactScreen(
               text = strings.contactPageTitle,
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.Bold,
-              color = Color.White,
+              color = MaterialTheme.colorScheme.onBackground,
             )
           },
         )
@@ -283,13 +251,11 @@ fun DeveloperContactScreen(
                   animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
                 ),
           ) {
-            ElevatedCard(
+            ThreeDCardSurface(
               shape = RoundedCornerShape(30.dp),
-              colors =
-                CardDefaults.elevatedCardColors(
-                  containerColor = MaterialTheme.colorScheme.surface,
-                ),
-              elevation = CardDefaults.elevatedCardElevation(defaultElevation = 10.dp),
+              accentColor = MaterialTheme.colorScheme.primary,
+              highlighted = true,
+              elevation = 12.dp,
               modifier = Modifier.fillMaxWidth().testTag("developer_profile_card"),
             ) {
               Column(
@@ -481,21 +447,24 @@ fun DeveloperContactScreen(
                     QuickActionPill(
                       label = strings.emailLabel,
                       icon = Icons.Rounded.Email,
-                      accentColor = CoralAccentStart,
+                      accentColor =
+                        if (isDark) MaterialTheme.colorScheme.secondary else CoralAccentStart,
                       modifier = Modifier.weight(1f),
                       onClick = ::openEmailClient,
                     )
                     QuickActionPill(
                       label = strings.githubLabel,
                       icon = Icons.Rounded.Code,
-                      accentColor = RubyPrimary,
+                      accentColor =
+                        if (isDark) MaterialTheme.colorScheme.tertiary else RubyPrimary,
                       modifier = Modifier.weight(1f),
                       onClick = { openExternalUri(DEV_GITHUB_URL, DEV_GITHUB_HANDLE) },
                     )
                     QuickActionPill(
                       label = strings.instagramLabel,
                       icon = Icons.Rounded.PhotoCamera,
-                      accentColor = Color(0xFFE11D48),
+                      accentColor =
+                        if (isDark) Color(0xFFFDBA74) else Color(0xFFE11D48),
                       modifier = Modifier.weight(1f),
                       onClick = { openExternalUri(DEV_INSTAGRAM_URL, DEV_INSTAGRAM_HANDLE) },
                     )
@@ -529,7 +498,7 @@ fun DeveloperContactScreen(
             label = strings.emailLabel,
             value = DEV_EMAIL,
             icon = Icons.Rounded.Email,
-            accentColor = CoralAccentStart,
+            accentColor = if (isDark) MaterialTheme.colorScheme.secondary else CoralAccentStart,
             badgeColors = listOf(CoralAccentStart, CoralAccentEnd),
             isDark = isDark,
             cardTag = "contact_email_card",
@@ -543,7 +512,7 @@ fun DeveloperContactScreen(
             label = strings.githubLabel,
             value = DEV_GITHUB_HANDLE,
             icon = Icons.Rounded.Code,
-            accentColor = RubyPrimary,
+            accentColor = if (isDark) MaterialTheme.colorScheme.tertiary else RubyPrimary,
             badgeColors = listOf(HeroStartLight, RubyPrimary),
             isDark = isDark,
             cardTag = "contact_github_card",
@@ -557,7 +526,7 @@ fun DeveloperContactScreen(
             label = strings.instagramLabel,
             value = DEV_INSTAGRAM_HANDLE,
             icon = Icons.Rounded.PhotoCamera,
-            accentColor = Color(0xFFE11D48),
+            accentColor = if (isDark) Color(0xFFFDBA74) else Color(0xFFE11D48),
             badgeColors = listOf(Color(0xFFF59E0B), Color(0xFFEA580C), Color(0xFFE11D48)),
             isDark = isDark,
             cardTag = "contact_instagram_card",
@@ -582,18 +551,16 @@ private fun QuickActionPill(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  Surface(
+  ThreeDSoftPill(
+    onClick = onClick,
+    selected = false,
+    accentColor = accentColor,
     shape = RoundedCornerShape(16.dp),
-    color = accentColor.copy(alpha = 0.11f),
-    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-    modifier =
-      modifier
-        .clip(RoundedCornerShape(16.dp))
-        .clickable(onClick = onClick)
-        .minimumInteractiveComponentSize(),
+    cornerRadius = 16.dp,
+    modifier = modifier,
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
     ) {
@@ -608,7 +575,7 @@ private fun QuickActionPill(
         text = label,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        color = accentColor,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -630,9 +597,6 @@ private fun ContactChannelCard(
   onOpen: () -> Unit,
   onCopy: () -> Unit,
 ) {
-  val cardContainer =
-    if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.surface
   val rowBgBrush =
     remember(isDark, accentColor) {
       Brush.horizontalGradient(
@@ -644,18 +608,18 @@ private fun ContactChannelCard(
       )
     }
   val verticalBadgeBrush = remember(badgeColors) { Brush.verticalGradient(badgeColors) }
-  val iconBadgeBrush = remember(badgeColors) { Brush.linearGradient(badgeColors) }
+  val topBadgeColor = badgeColors.firstOrNull() ?: accentColor
+  val bottomBadgeColor = badgeColors.lastOrNull() ?: accentColor
 
-  Surface(
+  ThreeDCardSurface(
     shape = RoundedCornerShape(22.dp),
-    color = cardContainer,
-    border = BorderStroke(1.2.dp, accentColor.copy(alpha = if (isDark) 0.36f else 0.24f)),
-    shadowElevation = 4.dp,
+    accentColor = accentColor,
+    elevation = 7.dp,
     modifier =
       Modifier.fillMaxWidth()
+        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(22.dp))
         .clickable(onClick = onOpen)
-        .minimumInteractiveComponentSize()
         .testTag(cardTag),
   ) {
     Row(
@@ -674,12 +638,12 @@ private fun ContactChannelCard(
             .background(verticalBadgeBrush)
       )
 
-      Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-          Modifier.size(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(iconBadgeBrush),
+      ThreeDIconOrb(
+        orbSize = 46.dp,
+        cornerRadius = 14.dp,
+        topColor = topBadgeColor,
+        bottomColor = bottomBadgeColor,
+        ledgeColor = bottomBadgeColor.copy(alpha = 0.85f),
       ) {
         Icon(
           imageVector = icon,
@@ -693,7 +657,7 @@ private fun ContactChannelCard(
         Text(
           text = label,
           style = MaterialTheme.typography.labelMedium,
-          color = accentColor,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           fontWeight = FontWeight.Bold,
         )
         Text(
@@ -708,7 +672,9 @@ private fun ContactChannelCard(
 
       Surface(
         shape = CircleShape,
-        color = accentColor.copy(alpha = 0.12f),
+        color = accentColor.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
+        shadowElevation = 2.dp,
       ) {
         IconButton(
           onClick = onCopy,

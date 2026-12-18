@@ -2,69 +2,116 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Mode — Royal Sunset Ruby, Luminous Tangerine-Coral & Pearl Silk (Zero Green / Zero Blue / Zero Purple)
-val RubyPrimary = Color(0xFFB8291E)
+// Light Mode — High-Contrast Rose-Pink, Deep Sunset Orange & Burnished Golden Amber on Crisp White + Sand-Cream
+val RubyPrimary = Color(0xFFC8285C) // Rich Rose-Pink (5.3:1 on white, 4.8:1 on cream)
 val RubyOnPrimary = Color(0xFFFFFFFF)
-val RubyContainer = Color(0xFFFFE5DF)
-val RubyOnContainer = Color(0xFF540D07)
+val RubyContainer = Color(0xFFFFEBF0)
+val RubyOnContainer = Color(0xFF7A1236)
 
-val CoralSecondary = Color(0xFFFF6B2B)
+val CoralSecondary = Color(0xFFC84309) // Deep Sunset Orange (5.2:1 on white, 4.7:1 on cream)
 val CoralOnSecondary = Color(0xFFFFFFFF)
-val CoralContainer = Color(0xFFFFEFE6)
-val CoralOnContainer = Color(0xFF5E2004)
+val CoralContainer = Color(0xFFFFEDE2)
+val CoralOnContainer = Color(0xFF7A2806)
 
-val GoldTertiary = Color(0xFFD97706)
+val GoldTertiary = Color(0xFFA15206) // Burnished Golden Amber (6.1:1 on white, 5.5:1 on cream)
 val GoldOnTertiary = Color(0xFFFFFFFF)
 val GoldContainer = Color(0xFFFEF3C7)
-val GoldOnContainer = Color(0xFF522A02)
+val GoldOnContainer = Color(0xFF6B3203)
 
-val SilkBackground = Color(0xFFFFFBF9)
-val SilkSurface = Color(0xFFFFFFFF)
-val SilkSurfaceVariant = Color(0xFFFAF0EC)
-val SilkOutline = Color(0xFFECDAD4)
-val SilkOnBackground = Color(0xFF1F1210)
-val SilkOnSurfaceVariant = Color(0xFF6B534E)
+val SilkBackground = Color(0xFFFFFFFF) // Crisp Pure White Canvas
+val SilkSurface = Color(0xFFFFFFFF) // Crisp Card White
+val SilkSurfaceVariant = Color(0xFFF6F3F0) // Warm Sand-Cream Cards, Chips & Input Bars
+val SilkOutline = Color(0xFFE0D7D1) // Clean Visible Warm Outline
+val SilkOnBackground = Color(0xFF141110) // Deep Ink Black (18.5:1 on white)
+val SilkOnSurfaceVariant = Color(0xFF534A46) // Deep Warm Taupe (8.2:1 on white, 7.4:1 on cream)
 
-// Dark Mode — Velvet Espresso Obsidian & Glowing Coral-Gold Jewels
-val DarkBackground = Color(0xFF120B0A)
-val DarkSurface = Color(0xFF1C1210)
-val DarkSurfaceVariant = Color(0xFF291B18)
-val DarkOutline = Color(0xFF3F2B27)
-val DarkOnBackground = Color(0xFFFAF2EF)
-val DarkOnSurfaceVariant = Color(0xFFC4ACA7)
+// Surface Container Elevation Ladder (Light Mode)
+val SilkContainerLowest = Color(0xFFFFFFFF)
+val SilkContainerLow = Color(0xFFFAF8F6)
+val SilkContainer = Color(0xFFF6F3F0)
+val SilkContainerHigh = Color(0xFFEFEAE5)
+val SilkContainerHighest = Color(0xFFE6DFD9)
 
-val RubyDarkPrimary = Color(0xFFFF826E)
-val RubyDarkOnPrimary = Color(0xFF470B04)
-val RubyDarkContainer = Color(0xFF5E1B14)
-val RubyDarkOnContainer = Color(0xFFFFDAD3)
+// Dark Mode — Elevated Warm Charcoal-Plum, Bronze Cards & Luminous Rose-Orange-Golden Accents
+val DarkBackground = Color(0xFF140F12) // Deep Warm Charcoal-Plum Canvas
+val DarkSurface = Color(0xFF221A1E) // Elevated Warm Plum-Bronze Card Surface
+val DarkSurfaceVariant = Color(0xFF33272D) // Distinct Warm Umber Tile / Pill / Search Surface
+val DarkOutline = Color(0xFF745B64) // Crisp Visible Rim Border
+val DarkOutlineVariant = Color(0xFF564249) // Distinct Inner Divider / Secondary Border
+val DarkOnBackground = Color(0xFFFFF8F5) // Crisp Warm Ivory (16.5:1 on background)
+val DarkOnSurfaceVariant = Color(0xFFEBDED8) // High-Legibility Warm Sand (11.8:1 on surface)
 
-val CoralDarkSecondary = Color(0xFFFFA06B)
-val CoralDarkOnSecondary = Color(0xFF451600)
-val CoralDarkContainer = Color(0xFF59250A)
-val CoralDarkOnContainer = Color(0xFFFFE1CE)
+// Surface Container Elevation Ladder (Dark Mode)
+val DarkContainerLowest = Color(0xFF100C0E)
+val DarkContainerLow = Color(0xFF1A1417)
+val DarkContainer = Color(0xFF221A1E)
+val DarkContainerHigh = Color(0xFF2E2228)
+val DarkContainerHighest = Color(0xFF3B2C33)
 
-val GoldDarkTertiary = Color(0xFFFBBF24)
-val GoldDarkOnTertiary = Color(0xFF3E2200)
-val GoldDarkContainer = Color(0xFF4F3105)
+val RubyDarkPrimary = Color(0xFFFF88AE) // Luminous Rose-Pink (8.1:1 on DarkSurface)
+val RubyDarkOnPrimary = Color(0xFF4A0720)
+val RubyDarkContainer = Color(0xFF6B1E3B)
+val RubyDarkOnContainer = Color(0xFFFFEBF0)
+
+val CoralDarkSecondary = Color(0xFFFFA15C) // Luminous Sunset Orange (8.6:1 on DarkSurface)
+val CoralDarkOnSecondary = Color(0xFF451604)
+val CoralDarkContainer = Color(0xFF6B2E14)
+val CoralDarkOnContainer = Color(0xFFFFEDE2)
+
+val GoldDarkTertiary = Color(0xFFFDE047) // Luminous Golden Amber (12.8:1 on DarkSurface)
+val GoldDarkOnTertiary = Color(0xFF3B2102)
+val GoldDarkContainer = Color(0xFF6E3B0C)
 val GoldDarkOnContainer = Color(0xFFFEF3C7)
 
-// Dedicated Hero Banner & Splash Gradient Tokens (Deep Royal Ruby -> Sunset Crimson -> Warm Terracotta)
-val HeroStartLight = Color(0xFF7F1616)
-val HeroMidLight = Color(0xFFAE251E)
-val HeroEndLight = Color(0xFFD13A24)
+// M3 Semantic Primary Tokens for Text, TextButtons, OutlinedButtons, Pickers & Tabs (Zero Pink Text)
+val ThemePrimaryLight = Color(0xFFC2410C) // Deep Sunset Terracotta-Orange (5.18:1 on white)
+val ThemeOnPrimaryLight = Color(0xFFFFFFFF)
+val ThemePrimaryContainerLight = Color(0xFFFFEDE2) // Soft Warm Apricot Cream
+val ThemeOnPrimaryContainerLight = Color(0xFF7A2806)
 
-val HeroStartDark = Color(0xFF470D0B)
-val HeroMidDark = Color(0xFF731915)
-val HeroEndDark = Color(0xFFA6291D)
+val ThemePrimaryDark = Color(0xFFFFB07A) // Warm Luminous Amber-Peach (9.6:1 on DarkSurface)
+val ThemeOnPrimaryDark = Color(0xFF451604)
+val ThemePrimaryContainerDark = Color(0xFF5C2812) // Rich Warm Bronze Container
+val ThemeOnPrimaryContainerDark = Color(0xFFFFEDE2)
 
-// Radiant Tangerine-Coral, Champagne Gold & Peach Spark Tokens
-val CoralAccentStart = Color(0xFFFF852B)
-val CoralAccentEnd = Color(0xFFFF5E2B)
-val GoldGlow = Color(0xFFFFD166)
-val PeachSpark = Color(0xFFFFB59E)
-val AmberAccent = Color(0xFFF59E0B)
+// Signature Brand Gradient Tokens (WCAG-safe Rose-Pink -> Deep Sunset Orange -> Burnished Golden for White Text)
+val HeroStartLight = Color(0xFFD1265E)
+val HeroMidLight = Color(0xFFD44816)
+val HeroEndLight = Color(0xFFB45309)
 
-val ErrorCrimson = Color(0xFFDC2626)
+val HeroStartDark = Color(0xFFBE185D)
+val HeroMidDark = Color(0xFFC2410C)
+val HeroEndDark = Color(0xFFB45309)
+
+// Complementary Warm Sunset Orange-Coral Accent (for Voice Mic FAB & High-Priority Alerts)
+val CoralAccentStart = Color(0xFFD94A16)
+val CoralAccentEnd = Color(0xFFC82259)
+val CoralLedgeDeep = Color(0xFF9F1946)
+
+// Fresh Emerald Green Accent (WCAG-safe for White Text on Done / Completed / Money Received)
+val Emerald3DTop = Color(0xFF047857)
+val Emerald3DMid = Color(0xFF065F46)
+val Emerald3DDeep = Color(0xFF064E3B)
+val EmeraldDarkText = Color(0xFF34D399) // Luminous Mint-Emerald (>8.5:1 on DarkSurface)
+
+// Golden-Orange Accent (WCAG-safe for White Text on Listen, SMS, PDF Share & Info Pills)
+val Azure3DTop = Color(0xFFC26408)
+val Azure3DMid = Color(0xFFD9480F)
+val Azure3DDeep = Color(0xFFB9380C)
+
+val DarkAlertSurface = Color(0xFF161312) // Light-mode high-contrast charcoal card
+val DarkAlertBadge = Color(0xFF211C1A) // Light-mode crisp dark pill tag
+
+val VioletAccent = Color(0xFFC84309) // Deep Burnt-Orange Accent
+val GoldGlow = Color(0xFFFDE68A)
+val PeachSpark = Color(0xFFFED7AA)
+val AmberAccent = Color(0xFFD97706) // Rich Amber for decorative icons/borders
+val AmberDarkAccent = Color(0xFFFBBF24) // Luminous Amber for Dark Mode foregrounds
+
+val ErrorCrimson = Color(0xFFB91C1C)
 val ErrorContainerLight = Color(0xFFFEE2E2)
-val ErrorDark = Color(0xFFFF8989)
-val ErrorContainerDark = Color(0xFF690A0A)
+val ErrorOnContainerLight = Color(0xFF7F1D1D)
+val ErrorDark = Color(0xFFFCA5A5)
+val ErrorOnDark = Color(0xFF450A0A)
+val ErrorContainerDark = Color(0xFF7F1D1D)
+val ErrorOnContainerDark = Color(0xFFFEE2E2)

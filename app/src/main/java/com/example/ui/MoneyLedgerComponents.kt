@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -62,7 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
@@ -77,13 +78,36 @@ import com.example.data.MoneyLoanSmsHelper
 import com.example.data.MoneyTransactionEntity
 import com.example.data.MoneyTransactionType
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.AmberDarkAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
+import com.example.ui.theme.BrandGradientHighlightCard
+import com.example.ui.theme.CoralAccentEnd
+import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.CoralSecondary
+import com.example.ui.theme.DarkAlertBadge
+import com.example.ui.theme.Emerald3DDeep
+import com.example.ui.theme.Emerald3DMid
+import com.example.ui.theme.Emerald3DTop
+import com.example.ui.theme.EmeraldDarkText
+import com.example.ui.theme.GoldTertiary
+import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPrimaryCta
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.WarmCreamCard
+import com.example.ui.theme.rememberThreeDHeroBrush
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val MoneyCardBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
 
 @Composable
 fun MoneyGivenTodaySummaryCard(
@@ -101,12 +125,44 @@ fun MoneyGivenTodaySummaryCard(
   val totalPending = remember(pendingLoans) { pendingLoans.sumOf { it.amountRupees } }
   val dateFmt = remember(language) { SimpleDateFormat("dd MMM", language.toLocale()) }
 
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
-    shadowElevation = 3.dp,
+  // Signature Gradient-Bordered Card with Top Coral-to-Magenta Highlight Ribbon ("More popular" style)
+  BrandGradientHighlightCard(
+    shape = RoundedCornerShape(22.dp),
     modifier = Modifier.fillMaxWidth().testTag("today_money_summary_card"),
+    topRibbon =
+      if (pendingLoans.isNotEmpty()) {
+        {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = strings.moneySummaryTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
+            Text(
+              text = MoneyLoanSmsHelper.formatRupees(totalPending),
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.ExtraBold,
+              color = Color.White,
+            )
+          }
+        }
+      } else null,
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -117,25 +173,24 @@ fun MoneyGivenTodaySummaryCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Box(
-          modifier =
-            Modifier.size(42.dp)
-              .clip(RoundedCornerShape(13.dp))
-              .background(MoneyCardBrush),
-          contentAlignment = Alignment.Center,
+        ThreeDIconOrb(
+          orbSize = 42.dp,
+          cornerRadius = 13.dp,
+          topColor = HeroStartLight,
+          bottomColor = HeroEndLight,
         ) {
           Icon(
             imageVector = Icons.Rounded.CurrencyRupee,
             contentDescription = strings.moneySummaryTitle,
             tint = Color.White,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(21.dp),
           )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(
             text = strings.moneySummaryTitle,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -151,51 +206,72 @@ fun MoneyGivenTodaySummaryCard(
                 strings.moneyEmptyTitle
               },
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.secondary,
           )
         }
-        TextButton(
+        ThreeDSoftPill(
           onClick = onOpenLedger,
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("open_money_ledger_button"),
+          selected = false,
+          modifier = Modifier.testTag("open_money_ledger_button"),
         ) {
-          Text(strings.moneyViewAllBtn, fontWeight = FontWeight.Bold)
+          Text(
+            text = strings.moneyViewAllBtn,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+          )
         }
       }
 
       if (pendingLoans.isNotEmpty()) {
         pendingLoans.take(2).forEach { loan ->
           val isOverdue = !loan.isReturned && loan.dueAtMillis <= nowMillis
-          Surface(
+          WarmCreamCard(
             shape = RoundedCornerShape(14.dp),
-            color =
-              if (isOverdue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            border =
-              BorderStroke(
-                1.dp,
-                if (isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-              ),
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenLedger),
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onOpenLedger),
           ) {
             Row(
-              modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+              modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              Column(modifier = Modifier.weight(1f)) {
+              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    text = "${loan.personName} • ${MoneyLoanSmsHelper.formatRupees(loan.amountRupees)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                  )
+                  if (isOverdue) {
+                    val isDarkSummary = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    Surface(
+                      shape = RoundedCornerShape(999.dp),
+                      color = if (isDarkSummary) CoralAccentEnd else DarkAlertBadge,
+                    ) {
+                      Text(
+                        text = strings.moneyOverdueBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                      )
+                    }
+                  }
+                }
                 Text(
-                  text = "${loan.personName} • ${MoneyLoanSmsHelper.formatRupees(loan.amountRupees)}",
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.Bold,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text =
-                    "${strings.moneyDueDateLabel}: ${dateFmt.format(Date(loan.dueAtMillis))}" +
-                      if (isOverdue) " • ${strings.moneyOverdueBadge}" else "",
+                  text = "${strings.moneyDueDateLabel}: ${dateFmt.format(Date(loan.dueAtMillis))}",
                   style = MaterialTheme.typography.labelSmall,
                   color =
                     if (isOverdue) MaterialTheme.colorScheme.error
@@ -210,7 +286,7 @@ fun MoneyGivenTodaySummaryCard(
                 Icon(
                   imageVector = Icons.Rounded.Update,
                   contentDescription = strings.khataExtendTimeBtn,
-                  tint = AmberAccent,
+                  tint = MaterialTheme.colorScheme.primary,
                 )
               }
               IconButton(
@@ -230,10 +306,11 @@ fun MoneyGivenTodaySummaryCard(
                   Modifier.minimumInteractiveComponentSize()
                     .testTag("today_money_returned_${loan.id}"),
               ) {
+                val isDarkRow = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 Icon(
                   imageVector = Icons.Rounded.CheckCircleOutline,
                   contentDescription = strings.moneyMarkReturnedBtn,
-                  tint = MaterialTheme.colorScheme.secondary,
+                  tint = if (isDarkRow) Color(0xFF34D399) else Emerald3DTop,
                 )
               }
             }
@@ -241,27 +318,32 @@ fun MoneyGivenTodaySummaryCard(
         }
       }
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ThreeDPrimaryCta(
+        onClick = onAddMoneyClick,
+        topColor = HeroStartLight,
+        midColor = HeroMidLight,
+        deepColor = HeroEndLight,
+        cornerRadius = 999.dp,
+        modifier = Modifier.testTag("today_add_money_btn"),
       ) {
-        Button(
-          onClick = onAddMoneyClick,
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("today_add_money_btn"),
+        Row(
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.Center,
         ) {
           Icon(
             imageVector = Icons.Rounded.Add,
             contentDescription = null,
+            tint = Color.White,
             modifier = Modifier.size(18.dp),
           )
           Spacer(Modifier.width(6.dp))
-          Text(strings.moneyAddBtn, fontWeight = FontWeight.Bold)
+          Text(
+            text = strings.moneyAddBtn,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+          )
         }
       }
     }
@@ -307,10 +389,20 @@ fun MoneyLedgerContent(
   onSendAllPdf: (List<MoneyLoanEntity>, Map<String, List<MoneyTransactionEntity>>) -> Unit,
   onSavePersonPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit,
   onSendPersonPdf: (MoneyLoanEntity, List<MoneyTransactionEntity>) -> Unit,
+  selectedLoanId: String? = null,
+  onSelectLoanId: ((String?) -> Unit)? = null,
 ) {
   var filter by rememberSaveable { mutableStateOf(MoneyLedgerFilter.ALL) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
-  var selectedLoanId by rememberSaveable { mutableStateOf<String?>(null) }
+  var internalSelectedLoanId by rememberSaveable { mutableStateOf<String?>(null) }
+  val activeLoanId = if (onSelectLoanId != null) selectedLoanId else internalSelectedLoanId
+  val setSelectedLoanId: (String?) -> Unit = { nextId ->
+    if (onSelectLoanId != null) {
+      onSelectLoanId(nextId)
+    } else {
+      internalSelectedLoanId = nextId
+    }
+  }
   var pendingDelete by remember { mutableStateOf<MoneyLoanEntity?>(null) }
   var extendingLoan by remember { mutableStateOf<MoneyLoanEntity?>(null) }
   var txDialogTarget by remember { mutableStateOf<Pair<MoneyLoanEntity, MoneyTransactionType>?>(null) }
@@ -318,7 +410,7 @@ fun MoneyLedgerContent(
   val transactionsByLoan =
     remember(transactions) { transactions.groupBy { it.loanId } }
 
-  val selectedLoan = remember(loans, selectedLoanId) { loans.firstOrNull { it.id == selectedLoanId } }
+  val selectedLoan = remember(loans, activeLoanId) { loans.firstOrNull { it.id == activeLoanId } }
 
   if (selectedLoan != null) {
     MoneyKhataPersonDetailView(
@@ -327,7 +419,7 @@ fun MoneyLedgerContent(
       nowMillis = nowMillis,
       language = language,
       strings = strings,
-      onBack = { selectedLoanId = null },
+      onBack = { setSelectedLoanId(null) },
       onEditLoan = onEditMoney,
       onCallPerson = onCallPerson,
       onSendSms = onSendSms,
@@ -375,18 +467,27 @@ fun MoneyLedgerContent(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       LazyColumn(
         modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item(key = "money_header_card") {
+          val heroBrush = rememberThreeDHeroBrush()
+          val headerShape = RoundedCornerShape(24.dp)
           Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = headerShape,
             color = Color.Transparent,
-            shadowElevation = 5.dp,
+            border = threeDBevelBorder(isDark = true, accentColor = CoralSecondary, width = 1.4.dp),
             modifier =
               Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(MoneyCardBrush)
+                .shadow(
+                  elevation = 12.dp,
+                  shape = headerShape,
+                  ambientColor = HeroStartLight.copy(alpha = 0.50f),
+                  spotColor = HeroStartLight.copy(alpha = 0.65f),
+                )
+                .clip(headerShape)
+                .background(heroBrush)
+                .threeDTopGloss(cornerRadius = 24.dp, topAlpha = 0.18f)
                 .testTag("money_ledger_summary_card"),
           ) {
             Column(
@@ -396,7 +497,7 @@ fun MoneyLedgerContent(
               Text(
                 text = strings.moneySummaryTitle,
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.88f),
+                color = Color.White.copy(alpha = 0.90f),
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
@@ -410,62 +511,74 @@ fun MoneyLedgerContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 Surface(
-                  shape = RoundedCornerShape(12.dp),
-                  color = Color.White.copy(alpha = 0.16f),
+                  shape = RoundedCornerShape(14.dp),
+                  color = Color.White.copy(alpha = 0.18f),
+                  border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.35f)),
                   modifier = Modifier.weight(1f),
                 ) {
                   Column(modifier = Modifier.padding(10.dp)) {
                     Text(
                       text = strings.khataTotalGivenStat,
                       style = MaterialTheme.typography.labelSmall,
-                      color = Color.White.copy(alpha = 0.85f),
+                      color = Color.White.copy(alpha = 0.88f),
                     )
                     Text(
                       text = MoneyLoanSmsHelper.formatRupees(grandGiven),
                       style = MaterialTheme.typography.titleSmall,
-                      fontWeight = FontWeight.Bold,
+                      fontWeight = FontWeight.ExtraBold,
                       color = Color.White,
                     )
                   }
                 }
                 Surface(
-                  shape = RoundedCornerShape(12.dp),
-                  color = Color.White.copy(alpha = 0.16f),
+                  shape = RoundedCornerShape(14.dp),
+                  color = Color.White.copy(alpha = 0.18f),
+                  border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.35f)),
                   modifier = Modifier.weight(1f),
                 ) {
                   Column(modifier = Modifier.padding(10.dp)) {
                     Text(
                       text = strings.khataTotalGotStat,
                       style = MaterialTheme.typography.labelSmall,
-                      color = Color.White.copy(alpha = 0.85f),
+                      color = Color.White.copy(alpha = 0.88f),
                     )
                     Text(
                       text = MoneyLoanSmsHelper.formatRupees(grandGot),
                       style = MaterialTheme.typography.titleSmall,
-                      fontWeight = FontWeight.Bold,
+                      fontWeight = FontWeight.ExtraBold,
                       color = Color.White,
                     )
                   }
                 }
               }
 
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ThreeDPrimaryCta(
+                onClick = onAddMoney,
+                topColor = Color(0xFFFFFFFF),
+                midColor = Color(0xFFFFFBF5),
+                deepColor = Color(0xFFFFF1E6),
+                ledgeColor = Color(0xFFE6D5C8),
+                cornerRadius = 14.dp,
+                modifier = Modifier.testTag("ledger_add_money_btn"),
               ) {
-                Button(
-                  onClick = onAddMoney,
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = Color.White,
-                      contentColor = HeroStartLight,
-                    ),
-                  shape = RoundedCornerShape(12.dp),
-                  modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("ledger_add_money_btn"),
+                Row(
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Center,
                 ) {
-                  Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                  Spacer(Modifier.width(4.dp))
-                  Text(strings.moneyAddBtn, fontWeight = FontWeight.Bold, maxLines = 1)
+                  Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = Color(0xFF141110),
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Spacer(Modifier.width(5.dp))
+                  Text(
+                    strings.moneyAddBtn,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF141110),
+                    maxLines = 1,
+                  )
                 }
               }
             }
@@ -475,73 +588,132 @@ fun MoneyLedgerContent(
         // Export & Send All Transactions PDF Card
         if (loans.isNotEmpty()) {
           item(key = "money_all_pdf_card") {
-            Surface(
-              shape = RoundedCornerShape(16.dp),
-              color = MaterialTheme.colorScheme.surface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+            ThreeDCardSurface(
+              shape = RoundedCornerShape(18.dp),
+              accentColor = CoralAccentStart,
+              highlighted = false,
+              elevation = 5.dp,
               modifier = Modifier.fillMaxWidth().testTag("all_transactions_pdf_card"),
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Rounded.PictureAsPdf,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.size(20.dp),
-                )
+                ThreeDIconOrb(
+                  orbSize = 36.dp,
+                  cornerRadius = 11.dp,
+                  topColor = CoralAccentStart,
+                  bottomColor = CoralAccentEnd,
+                  ledgeColor = CoralLedgeDeep,
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.PictureAsPdf,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
                 Text(
                   text = strings.khataAllPdfLabel,
                   style = MaterialTheme.typography.labelLarge,
                   fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
                   modifier = Modifier.weight(1f),
                   maxLines = 2,
                   overflow = TextOverflow.Ellipsis,
                 )
-                OutlinedButton(
+                ThreeDSoftPill(
                   onClick = { onSaveAllPdf(loans, transactionsByLoan) },
-                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("save_all_money_pdf_btn"),
+                  selected = false,
+                  shape = RoundedCornerShape(12.dp),
+                  cornerRadius = 12.dp,
+                  modifier = Modifier.testTag("save_all_money_pdf_btn"),
                 ) {
-                  Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp))
-                  Text(strings.khataSavePdfBtn, maxLines = 1)
+                  Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Icon(
+                      Icons.Rounded.Download,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                      strings.khataSavePdfBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                      maxLines = 1,
+                    )
+                  }
                 }
-                Button(
+                ThreeDPushSurface(
                   onClick = { onSendAllPdf(loans, transactionsByLoan) },
-                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                  modifier = Modifier.minimumInteractiveComponentSize().testTag("send_all_money_pdf_btn"),
+                  shape = RoundedCornerShape(12.dp),
+                  cornerRadius = 12.dp,
+                  topColor = Azure3DTop,
+                  midColor = Azure3DMid,
+                  deepColor = Azure3DDeep,
+                  ledgeColor = HeroStartLight,
+                  elevation = 5.dp,
+                  ledgeHeight = 2.5.dp,
+                  modifier = Modifier.testTag("send_all_money_pdf_btn"),
                 ) {
-                  Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp))
-                  Text(strings.khataSendPdfBtn, maxLines = 1)
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Icon(
+                      Icons.Rounded.Share,
+                      contentDescription = null,
+                      tint = Color.White,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                      strings.khataSendPdfBtn,
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = Color.White,
+                      maxLines = 1,
+                    )
+                  }
                 }
               }
             }
           }
 
           item(key = "money_search_bar") {
-            OutlinedTextField(
-              value = searchQuery,
-              onValueChange = { searchQuery = it },
-              placeholder = { Text(strings.khataSearchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-              leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-              trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                  IconButton(
-                    onClick = { searchQuery = "" },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                  ) {
-                    Icon(Icons.Rounded.Close, contentDescription = strings.closeBtn)
-                  }
-                }
-              },
-              singleLine = true,
+            ThreeDCardSurface(
               shape = RoundedCornerShape(999.dp),
-              modifier = Modifier.fillMaxWidth().testTag("money_search_input"),
-            )
+              accentColor = MaterialTheme.colorScheme.primary,
+              highlighted = searchQuery.isNotEmpty(),
+              elevation = 4.dp,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(strings.khataSearchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                  if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                      onClick = { searchQuery = "" },
+                      modifier = Modifier.minimumInteractiveComponentSize(),
+                    ) {
+                      Icon(Icons.Rounded.Close, contentDescription = strings.closeBtn)
+                    }
+                  }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth().testTag("money_search_input"),
+              )
+            }
           }
 
           item(key = "money_filter_chips") {
@@ -569,31 +741,16 @@ fun MoneyLedgerContent(
                 )
                 .forEach { (option, label, tag) ->
                   val selected = filter == option
-                  Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color =
-                      if (selected) MaterialTheme.colorScheme.primaryContainer
-                      else MaterialTheme.colorScheme.surface,
-                    border =
-                      BorderStroke(
-                        width = if (selected) 1.4.dp else 1.dp,
-                        color =
-                          if (selected) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                      ),
-                    modifier =
-                      Modifier.clip(RoundedCornerShape(999.dp))
-                        .clickable { filter = option }
-                        .minimumInteractiveComponentSize()
-                        .testTag(tag),
+                  ThreeDSoftPill(
+                    onClick = { filter = option },
+                    selected = selected,
+                    modifier = Modifier.testTag(tag),
                   ) {
                     Text(
                       text = label,
                       style = MaterialTheme.typography.labelLarge,
-                      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface,
+                      fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                      color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                       modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                   }
@@ -625,6 +782,7 @@ fun MoneyLedgerContent(
                   text = strings.moneyEmptyTitle,
                   style = MaterialTheme.typography.titleMedium,
                   fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
                   textAlign = TextAlign.Center,
                 )
                 Text(
@@ -650,7 +808,7 @@ fun MoneyLedgerContent(
               nowMillis = nowMillis,
               language = language,
               strings = strings,
-              onOpenPassbook = { selectedLoanId = loan.id },
+              onOpenPassbook = { setSelectedLoanId(loan.id) },
               onYouGave = { txDialogTarget = loan to MoneyTransactionType.GIVEN },
               onYouGot = { txDialogTarget = loan to MoneyTransactionType.RECEIVED },
               onExtendTime = { extendingLoan = loan },
@@ -769,28 +927,19 @@ private fun MoneyLoanCard(
     }
   val statusColor =
     when {
-      loan.isReturned -> MaterialTheme.colorScheme.tertiary
+      loan.isReturned -> if (isDark) Color(0xFF34D399) else Emerald3DTop
       isOverdue -> MaterialTheme.colorScheme.error
-      else -> AmberAccent
+      else -> MaterialTheme.colorScheme.tertiary
     }
 
-  Surface(
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = if (isOverdue) 1.5.dp else 1.dp,
-        color =
-          if (isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-      ),
-    shadowElevation = 2.dp,
-    modifier =
-      Modifier.fillMaxWidth()
-        .clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onOpenPassbook)
-        .testTag("money_loan_card_${loan.id}"),
-  ) {
+  val cardAccentColor =
+    when {
+      loan.isReturned -> if (isDark) EmeraldDarkText else Emerald3DMid
+      isOverdue -> CoralAccentEnd
+      else -> if (isDark) AmberDarkAccent else GoldTertiary
+    }
+
+  val cardContent: @Composable () -> Unit = {
     Column(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -800,23 +949,17 @@ private fun MoneyLoanCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Box(
-          modifier =
-            Modifier.size(42.dp)
-              .clip(CircleShape)
-              .background(
-                if (loan.isReturned) MaterialTheme.colorScheme.tertiaryContainer
-                else MaterialTheme.colorScheme.primaryContainer
-              ),
-          contentAlignment = Alignment.Center,
+        ThreeDIconOrb(
+          orbSize = 44.dp,
+          cornerRadius = 999.dp,
+          topColor = if (loan.isReturned) Emerald3DTop else HeroStartLight,
+          bottomColor = if (loan.isReturned) Emerald3DDeep else HeroEndLight,
         ) {
           Text(
             text = loan.personName.trim().firstOrNull()?.uppercase() ?: "₹",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
-            color =
-              if (loan.isReturned) MaterialTheme.colorScheme.onTertiaryContainer
-              else MaterialTheme.colorScheme.onPrimaryContainer,
+            color = Color.White,
           )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -824,6 +967,7 @@ private fun MoneyLoanCard(
             text = loan.personName,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
             textDecoration = if (loan.isReturned) TextDecoration.LineThrough else null,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -857,7 +1001,7 @@ private fun MoneyLoanCard(
             )
           }
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
           Text(
             text =
               if (loan.isReturned) MoneyLoanSmsHelper.formatRupees(totalGiven)
@@ -865,19 +1009,27 @@ private fun MoneyLoanCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color =
-              if (loan.isReturned) MaterialTheme.colorScheme.tertiary
-              else MaterialTheme.colorScheme.primary,
+              if (loan.isReturned) {
+                if (isDark) Color(0xFF34D399) else Emerald3DTop
+              } else {
+                MaterialTheme.colorScheme.secondary
+              },
           )
           Surface(
             shape = RoundedCornerShape(999.dp),
-            color = statusColor.copy(alpha = if (isDark) 0.25f else 0.14f),
+            color =
+              if (isOverdue) {
+                if (isDark) CoralAccentEnd else DarkAlertBadge
+              } else {
+                statusColor.copy(alpha = if (isDark) 0.28f else 0.14f)
+              },
           ) {
             Text(
               text = statusLabel,
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
-              color = statusColor,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+              color = if (isOverdue) Color.White else statusColor,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
             )
           }
         }
@@ -925,62 +1077,131 @@ private fun MoneyLoanCard(
         )
       }
 
-      // Khatabook quick entry & time extend row
+      // 3D Khatabook quick entry & time extend row
       Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        OutlinedButton(
+        ThreeDPushSurface(
           onClick = onYouGave,
-          shape = RoundedCornerShape(999.dp),
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("money_gave_btn_${loan.id}"),
+          topColor = CoralAccentStart,
+          midColor = CoralAccentEnd,
+          deepColor = CoralAccentEnd,
+          ledgeColor = CoralLedgeDeep,
+          elevation = 5.dp,
+          ledgeHeight = 2.5.dp,
+          modifier = Modifier.testTag("money_gave_btn_${loan.id}"),
         ) {
-          Icon(
-            Icons.Rounded.Add,
-            contentDescription = null,
-            tint = Color(0xFFC62828),
-            modifier = Modifier.size(15.dp),
-          )
-          Spacer(Modifier.width(4.dp))
-          Text(strings.khataYouGaveBtn, color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
-        }
-
-        if (!loan.isReturned) {
-          OutlinedButton(
-            onClick = onYouGot,
-            shape = RoundedCornerShape(999.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("money_got_btn_${loan.id}"),
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             Icon(
-              Icons.Rounded.Remove,
+              Icons.Rounded.Add,
               contentDescription = null,
-              tint = Color(0xFF1B7A43),
+              tint = Color.White,
               modifier = Modifier.size(15.dp),
             )
             Spacer(Modifier.width(4.dp))
-            Text(strings.khataYouGotBtn, color = Color(0xFF1B7A43), fontWeight = FontWeight.Bold)
-          }
-
-          FilledTonalButton(
-            onClick = onExtendTime,
-            shape = RoundedCornerShape(999.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("money_extend_btn_${loan.id}"),
-          ) {
-            Icon(Icons.Rounded.Update, contentDescription = null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(strings.khataExtendTimeBtn, fontWeight = FontWeight.Bold)
+            Text(
+              strings.khataYouGaveBtn,
+              style = MaterialTheme.typography.labelMedium,
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+            )
           }
         }
 
-        TextButton(
+        if (!loan.isReturned) {
+          ThreeDPushSurface(
+            onClick = onYouGot,
+            topColor = Emerald3DTop,
+            midColor = Emerald3DMid,
+            deepColor = Emerald3DDeep,
+            ledgeColor = Emerald3DDeep,
+            elevation = 5.dp,
+            ledgeHeight = 2.5.dp,
+            modifier = Modifier.testTag("money_got_btn_${loan.id}"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                Icons.Rounded.Remove,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp),
+              )
+              Spacer(Modifier.width(4.dp))
+              Text(
+                strings.khataYouGotBtn,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          }
+
+          ThreeDPushSurface(
+            onClick = onExtendTime,
+            topColor = AmberAccent,
+            midColor = GoldTertiary,
+            deepColor = GoldTertiary,
+            ledgeColor = CoralLedgeDeep,
+            elevation = 5.dp,
+            ledgeHeight = 2.5.dp,
+            modifier = Modifier.testTag("money_extend_btn_${loan.id}"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                Icons.Rounded.Update,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp),
+              )
+              Spacer(Modifier.width(4.dp))
+              Text(
+                strings.khataExtendTimeBtn,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+
+        ThreeDSoftPill(
           onClick = onOpenPassbook,
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("money_passbook_btn_${loan.id}"),
+          selected = false,
+          modifier = Modifier.testTag("money_passbook_btn_${loan.id}"),
         ) {
-          Text(strings.khataPassbookBtn, fontWeight = FontWeight.Bold)
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              strings.khataPassbookBtn,
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+            )
+          }
         }
       }
 
@@ -989,38 +1210,61 @@ private fun MoneyLoanCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        FilledTonalButton(
+        ThreeDPushSurface(
           onClick = onSendSms,
-          shape = RoundedCornerShape(999.dp),
-          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("money_sms_btn_${loan.id}"),
+          topColor = Azure3DTop,
+          midColor = Azure3DMid,
+          deepColor = Azure3DDeep,
+          ledgeColor = HeroStartLight,
+          elevation = 4.dp,
+          ledgeHeight = 2.dp,
+          modifier = Modifier.testTag("money_sms_btn_${loan.id}"),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.Send,
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-          )
-          Spacer(Modifier.width(5.dp))
-          Text(strings.moneySendSmsBtn, fontWeight = FontWeight.Bold)
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.Send,
+              contentDescription = null,
+              tint = Color.White,
+              modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+              strings.moneySendSmsBtn,
+              style = MaterialTheme.typography.labelMedium,
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+            )
+          }
         }
 
-        OutlinedButton(
+        val returnedFg = if (isDark) EmeraldDarkText else Emerald3DMid
+        ThreeDSoftPill(
           onClick = onToggleReturned,
-          shape = RoundedCornerShape(999.dp),
-          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-          modifier =
-            Modifier.minimumInteractiveComponentSize().testTag("money_toggle_returned_${loan.id}"),
+          selected = false,
+          accentColor = returnedFg,
+          modifier = Modifier.testTag("money_toggle_returned_${loan.id}"),
         ) {
-          Icon(
-            imageVector = if (loan.isReturned) Icons.Rounded.Restore else Icons.Rounded.CheckCircle,
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-          )
-          Spacer(Modifier.width(5.dp))
-          Text(
-            text = if (loan.isReturned) strings.moneyReopenBtn else strings.moneyMarkReturnedBtn,
-            fontWeight = FontWeight.SemiBold,
-          )
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = if (loan.isReturned) Icons.Rounded.Restore else Icons.Rounded.CheckCircle,
+              contentDescription = null,
+              tint = returnedFg,
+              modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+              text = if (loan.isReturned) strings.moneyReopenBtn else strings.moneyMarkReturnedBtn,
+              style = MaterialTheme.typography.labelMedium,
+              color = returnedFg,
+              fontWeight = FontWeight.Bold,
+            )
+          }
         }
 
         Spacer(Modifier.weight(1f))
@@ -1047,5 +1291,50 @@ private fun MoneyLoanCard(
         }
       }
     }
+  }
+
+  if (isOverdue) {
+    BrandGradientHighlightCard(
+      shape = RoundedCornerShape(20.dp),
+      topRibbon = {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = strings.moneyOverdueBadge,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+          )
+          Text(
+            text = MoneyLoanSmsHelper.formatRupees(pendingBalance),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+          )
+        }
+      },
+      modifier =
+        Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(20.dp))
+          .clickable(onClick = onOpenPassbook)
+          .testTag("money_loan_card_${loan.id}"),
+    ) {
+      cardContent()
+    }
+  } else {
+    ThreeDCardSurface(
+      shape = RoundedCornerShape(20.dp),
+      accentColor = cardAccentColor,
+      highlighted = false,
+      modifier =
+        Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(20.dp))
+          .clickable(onClick = onOpenPassbook)
+          .testTag("money_loan_card_${loan.id}"),
+      content = cardContent,
+    )
   }
 }

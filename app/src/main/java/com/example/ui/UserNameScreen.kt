@@ -96,9 +96,17 @@ import java.util.Calendar
 import java.util.Date
 import java.util.TimeZone
 import androidx.compose.runtime.mutableIntStateOf
-
-private val OnboardingCoralBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-private val ProfileDialogIconBrush = Brush.linearGradient(listOf(HeroStartLight, HeroMidLight))
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPrimaryCta
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.threeDAuraBackdrop
+import com.example.ui.theme.threeDTopGloss
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,38 +138,10 @@ fun UserNameOnboardingScreen(
     modifier =
       Modifier.fillMaxSize()
         .background(MaterialTheme.colorScheme.background)
+        .threeDAuraBackdrop(isDark = isDark)
         .systemBarsPadding()
         .imePadding(),
   ) {
-    // Aurora radiant top header backdrop
-    Box(
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(232.dp)
-          .background(
-            brush = heroBrush,
-            shape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp),
-          )
-          .drawWithCache {
-            val topSpot =
-              Brush.radialGradient(
-                colors = listOf(PeachSpark.copy(alpha = 0.26f), Color.Transparent),
-                center = Offset(size.width * 0.85f, size.height * 0.2f),
-                radius = 120.dp.toPx(),
-              )
-            val bottomSpot =
-              Brush.radialGradient(
-                colors = listOf(CoralAccentStart.copy(alpha = 0.22f), Color.Transparent),
-                center = Offset(size.width * 0.12f, size.height * 0.85f),
-                radius = 110.dp.toPx(),
-              )
-            onDrawBehind {
-              drawCircle(brush = topSpot)
-              drawCircle(brush = bottomSpot)
-            }
-          }
-    )
-
     Column(
       modifier =
         Modifier.fillMaxSize()
@@ -176,7 +156,7 @@ fun UserNameOnboardingScreen(
       ) {
         SwarVelBrandBadge(
           colorStyle = logoStyle,
-          onDarkOrHeroBackground = true,
+          onDarkOrHeroBackground = isDark,
           fontSize = 19.sp,
           emblemSize = 26.dp,
           showPillBackdrop = true,
@@ -186,25 +166,25 @@ fun UserNameOnboardingScreen(
 
         Surface(
           shape = RoundedCornerShape(999.dp),
-          color = Color.White.copy(alpha = 0.18f),
-          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+          color = MaterialTheme.colorScheme.surfaceVariant,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
           ) {
             Icon(
               imageVector = Icons.Rounded.Translate,
               contentDescription = strings.chooseLanguageTitle,
-              tint = Color.White,
+              tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(16.dp),
             )
             Text(
               text = language.shortBadgeLabel(),
               style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.Bold,
-              color = Color.White,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
         }
@@ -212,10 +192,11 @@ fun UserNameOnboardingScreen(
 
       Spacer(modifier = Modifier.height(28.dp))
 
-      ElevatedCard(
+      ThreeDCardSurface(
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
+        accentColor = MaterialTheme.colorScheme.primary,
+        highlighted = true,
+        elevation = 12.dp,
         modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
       ) {
         Column(
@@ -223,12 +204,12 @@ fun UserNameOnboardingScreen(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-              Modifier.size(72.dp)
-                .clip(CircleShape)
-                .background(OnboardingCoralBrush),
+          ThreeDIconOrb(
+            orbSize = 72.dp,
+            cornerRadius = 22.dp,
+            topColor = HeroStartLight,
+            bottomColor = HeroEndLight,
+            ledgeColor = CoralLedgeDeep,
           ) {
             Icon(
               imageVector = Icons.Rounded.RecordVoiceOver,
@@ -246,6 +227,7 @@ fun UserNameOnboardingScreen(
               text = strings.onboardingNameTitle,
               style = MaterialTheme.typography.headlineSmall,
               fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
               textAlign = TextAlign.Center,
             )
             Text(
@@ -271,27 +253,16 @@ fun UserNameOnboardingScreen(
             ) {
               AppLanguage.entries.forEach { option ->
                 val selected = option == language
-                Surface(
+                ThreeDSoftPill(
+                  onClick = { onSelectLanguage(option) },
+                  selected = selected,
+                  accentColor = MaterialTheme.colorScheme.primary,
                   shape = RoundedCornerShape(14.dp),
-                  color =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                  border =
-                    BorderStroke(
-                      width = if (selected) 1.5.dp else 1.dp,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                    ),
-                  modifier =
-                    Modifier.weight(1f)
-                      .clip(RoundedCornerShape(14.dp))
-                      .clickable { onSelectLanguage(option) }
-                      .minimumInteractiveComponentSize()
-                      .testTag("onboarding_lang_${option.code}"),
+                  cornerRadius = 14.dp,
+                  modifier = Modifier.weight(1f).testTag("onboarding_lang_${option.code}"),
                 ) {
                   Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
@@ -299,7 +270,7 @@ fun UserNameOnboardingScreen(
                       Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = Color.White,
                         modifier = Modifier.size(15.dp),
                       )
                       Spacer(Modifier.width(4.dp))
@@ -308,9 +279,7 @@ fun UserNameOnboardingScreen(
                       text = option.nativeDisplayName(),
                       style = MaterialTheme.typography.labelLarge,
                       fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface,
+                      color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
@@ -366,9 +335,9 @@ fun UserNameOnboardingScreen(
           )
 
           Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Row(
@@ -379,13 +348,13 @@ fun UserNameOnboardingScreen(
               Icon(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = MaterialTheme.colorScheme.primary,
               )
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = strings.voicePreviewTitle,
                   style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.secondary,
+                  color = MaterialTheme.colorScheme.primary,
                   fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -420,27 +389,14 @@ fun UserNameOnboardingScreen(
           }
 
           val ctaEnabled = nameInput.isNotBlank()
-          val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-          val disabledCtaBrush =
-            remember(surfaceVariant) {
-              Brush.linearGradient(listOf(surfaceVariant, surfaceVariant))
-            }
-          Surface(
-            shape = RoundedCornerShape(18.dp),
-            shadowElevation = if (ctaEnabled) 6.dp else 0.dp,
-            color = Color.Transparent,
-            modifier =
-              Modifier.fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(brush = if (ctaEnabled) OnboardingCoralBrush else disabledCtaBrush)
-                .clickable(enabled = ctaEnabled) {
-                  onSaveProfile(nameInput.trim(), birthDay, birthMonth, birthYear)
-                }
-                .testTag("onboarding_continue_button"),
+          ThreeDPrimaryCta(
+            onClick = { onSaveProfile(nameInput.trim(), birthDay, birthMonth, birthYear) },
+            enabled = ctaEnabled,
+            cornerRadius = 999.dp,
+            modifier = Modifier.testTag("onboarding_continue_button"),
           ) {
             Row(
-              modifier = Modifier.fillMaxSize(),
+              modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.Center,
             ) {
@@ -449,7 +405,7 @@ fun UserNameOnboardingScreen(
               Text(
                 text = strings.continueBtn,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = ctaContentColor,
               )
               Spacer(Modifier.width(8.dp))
@@ -539,17 +495,18 @@ fun UserProfileDialog(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.surface,
     icon = {
-      Box(
-        modifier =
-          Modifier.size(50.dp)
-            .clip(CircleShape)
-            .background(ProfileDialogIconBrush),
-        contentAlignment = Alignment.Center,
+      ThreeDIconOrb(
+        orbSize = 52.dp,
+        cornerRadius = 26.dp,
+        topColor = Azure3DTop,
+        bottomColor = Azure3DDeep,
+        ledgeColor = HeroStartLight,
       ) {
         Icon(
           imageVector = Icons.Rounded.Person,
           contentDescription = null,
           tint = GoldGlow,
+          modifier = Modifier.size(26.dp),
         )
       }
     },
@@ -643,31 +600,17 @@ fun UserProfileDialog(
           ) {
             allRashis.forEach { rashi ->
               val selected = rashi.index == rashiIndex
-              Surface(
-                shape = RoundedCornerShape(999.dp),
-                color =
-                  if (selected) MaterialTheme.colorScheme.primaryContainer
-                  else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                border =
-                  BorderStroke(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color =
-                      if (selected) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                  ),
-                modifier =
-                  Modifier.clip(RoundedCornerShape(999.dp))
-                    .clickable { rashiIndex = rashi.index }
-                    .minimumInteractiveComponentSize()
-                    .testTag("profile_rashi_${rashi.index}"),
+              ThreeDSoftPill(
+                onClick = { rashiIndex = rashi.index },
+                selected = selected,
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("profile_rashi_${rashi.index}"),
               ) {
                 Text(
                   text = "${rashi.symbol} ${rashi.shortName}",
                   style = MaterialTheme.typography.labelMedium,
                   fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
+                  color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                   modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
               }
@@ -677,12 +620,24 @@ fun UserProfileDialog(
       }
     },
     confirmButton = {
-      Button(
+      ThreeDPushSurface(
         onClick = { onSaveProfile(name.trim(), birthDay, birthMonth, birthYear, rashiIndex) },
         enabled = name.isNotBlank(),
+        shape = RoundedCornerShape(999.dp),
+        cornerRadius = 999.dp,
+        topColor = HeroStartLight,
+        midColor = HeroMidLight,
+        deepColor = HeroEndLight,
+        ledgeColor = CoralLedgeDeep,
         modifier = Modifier.testTag("save_profile_button"),
       ) {
-        Text(strings.saveBtn)
+        Text(
+          text = strings.saveBtn,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = Color.White,
+          modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+        )
       }
     },
     dismissButton = {
@@ -740,9 +695,9 @@ private fun BirthDateSelectorCard(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
     modifier =
       modifier
+        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onPickDate)
-        .minimumInteractiveComponentSize(),
+        .clickable(onClick = onPickDate),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -775,7 +730,7 @@ private fun BirthDateSelectorCard(
       if (formattedDate != null) {
         IconButton(
           onClick = onClearDate,
-          modifier = Modifier.size(36.dp).testTag("clear_birthdate_button"),
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("clear_birthdate_button"),
         ) {
           Icon(
             imageVector = Icons.Rounded.Close,

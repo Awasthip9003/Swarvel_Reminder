@@ -54,27 +54,30 @@ import com.example.panchang.HinduPanchangInfo
 import com.example.panchang.SpecialTithiType
 import com.example.panchang.UpcomingFestivalItem
 import com.example.ui.theme.AmberAccent
+import com.example.ui.theme.Azure3DDeep
+import com.example.ui.theme.Azure3DMid
+import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
-import com.example.ui.theme.HeroMidDark
-import com.example.ui.theme.HeroStartDark
+import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroStartLight
-import com.example.ui.theme.RubyPrimary
+import com.example.ui.theme.ThreeDCardSurface
+import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
+import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.threeDBevelBorder
+import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val PanchangIconBrush = Brush.linearGradient(listOf(CoralAccentStart, AmberAccent))
-private val MorningPanchangIconBrush = Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))
-private val AmavasyaBadgeBrush = Brush.linearGradient(listOf(HeroStartLight, RubyPrimary))
-private val PurnimaBadgeBrush = Brush.linearGradient(listOf(AmberAccent, CoralAccentStart))
-private val DefaultFestivalBadgeBrush = Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd))
-
 enum class PanchangListFilter {
   ALL,
   AMAVASYA_AND_TITHI,
   FESTIVALS,
+  FULL_YEAR_FESTIVALS,
 }
 
 @Composable
@@ -88,44 +91,22 @@ fun HinduPanchangTodayCard(
   onAddReminderForSpecialDay: ((String, Long) -> Unit)? = null,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val accentColor =
+    if (info.isAmavasya) MaterialTheme.colorScheme.primary else GoldTertiary
 
-  val cardBorderColor =
-    when {
-      info.isAmavasya -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-      info.festivals.isNotEmpty() || info.isPurnima -> AmberAccent.copy(alpha = 0.6f)
-      else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-    }
-
-  val headerBrush =
-    remember(isDark) {
-      Brush.horizontalGradient(
-        colors =
-          if (isDark) {
-            listOf(
-              HeroStartDark.copy(alpha = 0.75f),
-              HeroMidDark.copy(alpha = 0.55f),
-              AmberAccent.copy(alpha = 0.14f),
-            )
-          } else {
-            listOf(
-              Color(0xFFFFF4EA),
-              Color(0xFFFFEAE2),
-              Color(0xFFFEF3C7).copy(alpha = 0.72f),
-            )
-          }
-      )
-    }
-
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.2.dp, cardBorderColor),
-    shadowElevation = 3.dp,
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(22.dp),
+    accentColor = accentColor,
+    highlighted = info.festivals.isNotEmpty() || info.isAmavasya || info.isPurnima,
+    elevation = 8.dp,
     modifier = Modifier.fillMaxWidth().testTag("hindu_panchang_today_card"),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().background(headerBrush).padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      modifier =
+        Modifier.fillMaxWidth()
+          .threeDTopGloss(cornerRadius = 22.dp, topAlpha = 0.22f)
+          .padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -134,22 +115,22 @@ fun HinduPanchangTodayCard(
       ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Box(
-            modifier =
-              Modifier.size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(PanchangIconBrush),
-            contentAlignment = Alignment.Center,
+          ThreeDIconOrb(
+            orbSize = 40.dp,
+            cornerRadius = 12.dp,
+            topColor = if (info.isAmavasya) Azure3DTop else AmberAccent,
+            bottomColor = if (info.isAmavasya) Azure3DDeep else CoralAccentEnd,
+            ledgeColor = if (info.isAmavasya) HeroStartLight else CoralLedgeDeep,
           ) {
             Icon(
               imageVector =
                 if (info.isAmavasya) Icons.Rounded.DarkMode else Icons.Rounded.WbTwilight,
               contentDescription = strings.panchangTodayTitle,
               tint = Color.White,
-              modifier = Modifier.size(18.dp),
+              modifier = Modifier.size(20.dp),
             )
           }
           Column {
@@ -161,7 +142,7 @@ fun HinduPanchangTodayCard(
               text = "${strings.panchangTodayTitle} • $panchangDateLabel",
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary,
+              color = MaterialTheme.colorScheme.tertiary,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -186,15 +167,27 @@ fun HinduPanchangTodayCard(
           }
         }
 
-        IconButton(
-          onClick = { onListenPanchang(info) },
-          modifier = Modifier.minimumInteractiveComponentSize().testTag("listen_panchang_today"),
+        Box(
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable { onListenPanchang(info) }
+              .testTag("listen_panchang_today"),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = strings.panchangListenBtn,
-            tint = MaterialTheme.colorScheme.primary,
-          )
+          ThreeDIconOrb(
+            orbSize = 36.dp,
+            cornerRadius = 999.dp,
+            topColor = Azure3DTop,
+            bottomColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = strings.panchangListenBtn,
+              tint = Color.White,
+              modifier = Modifier.size(18.dp),
+            )
+          }
         }
       }
 
@@ -251,7 +244,7 @@ fun HinduPanchangTodayCard(
         } else {
           Surface(
             shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
           ) {
             Row(
@@ -277,134 +270,147 @@ fun HinduPanchangTodayCard(
 
         val actionBadge = info.primaryBadge
         if (onAddReminderForSpecialDay != null && actionBadge != null) {
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-              Modifier.clip(RoundedCornerShape(999.dp))
-                .clickable {
-                  val targetCal =
-                    Calendar.getInstance().apply {
-                      timeInMillis = info.dateMillis
-                      set(Calendar.HOUR_OF_DAY, morningHour)
-                      set(Calendar.MINUTE, morningMinute)
-                      set(Calendar.SECOND, 0)
-                      set(Calendar.MILLISECOND, 0)
-                      if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
-                        timeInMillis = System.currentTimeMillis() + 30 * 60_000L
-                      }
-                    }
-                  onAddReminderForSpecialDay(actionBadge, targetCal.timeInMillis)
+          ThreeDPushSurface(
+            onClick = {
+              val targetCal =
+                Calendar.getInstance().apply {
+                  timeInMillis = info.dateMillis
+                  set(Calendar.HOUR_OF_DAY, morningHour)
+                  set(Calendar.MINUTE, morningMinute)
+                  set(Calendar.SECOND, 0)
+                  set(Calendar.MILLISECOND, 0)
+                  if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
+                    timeInMillis = System.currentTimeMillis() + 30 * 60_000L
+                  }
                 }
-                .testTag("add_today_panchang_reminder"),
-          ) {
-            Text(
-              text = strings.panchangAddReminderBtn,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-          }
-        }
-
-        // Auspicious & Inauspicious Timings Card (Abhijit Muhurat & Rahu Kalam)
-        Surface(
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-          border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.35f)),
-          modifier = Modifier.fillMaxWidth().testTag("panchang_auspicious_timings_card"),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+              onAddReminderForSpecialDay(actionBadge, targetCal.timeInMillis)
+            },
+            topColor = Azure3DTop,
+            midColor = Azure3DMid,
+            deepColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+            elevation = 5.dp,
+            ledgeHeight = 2.5.dp,
+            modifier = Modifier.testTag("add_today_panchang_reminder"),
           ) {
             Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              Box(
-                modifier =
-                  Modifier.size(26.dp)
-                    .clip(CircleShape)
-                    .background(AmberAccent.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center,
+              Icon(
+                imageVector = Icons.Rounded.AddAlarm,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp),
+              )
+              Text(
+                text = strings.panchangAddReminderBtn,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
+          }
+        }
+      }
+
+      // Auspicious & Inauspicious Timings Card (Abhijit Muhurat & Rahu Kalam)
+      Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.85f else 0.65f),
+        border = threeDBevelBorder(isDark = isDark, accentColor = AmberAccent, width = 1.dp),
+        modifier = Modifier.fillMaxWidth().testTag("panchang_auspicious_timings_card"),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier.size(26.dp)
+                  .clip(CircleShape)
+                  .background(AmberAccent.copy(alpha = 0.2f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(15.dp),
+              )
+            }
+            Text(
+              text = strings.auspiciousTimingsTitle,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.ExtraBold,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            // Abhijit Muhurat Badge
+            Surface(
+              shape = RoundedCornerShape(999.dp),
+              color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f),
+              border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+              modifier = Modifier.weight(1f),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.BrightnessHigh,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                  modifier = Modifier.size(12.dp),
+                )
+                Text(
+                  text = strings.dailyShubhMuhuratLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+
+            // Rahu Kalam Badge
+            Surface(
+              shape = RoundedCornerShape(999.dp),
+              color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+              border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+              modifier = Modifier.weight(1f),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
               ) {
                 Icon(
                   imageVector = Icons.Rounded.Schedule,
                   contentDescription = null,
-                  tint = AmberAccent,
-                  modifier = Modifier.size(15.dp),
+                  tint = MaterialTheme.colorScheme.onErrorContainer,
+                  modifier = Modifier.size(12.dp),
                 )
-              }
-              Text(
-                text = strings.auspiciousTimingsTitle,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-              )
-            }
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              // Abhijit Muhurat Badge
-              Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)),
-                modifier = Modifier.weight(1f),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.BrightnessHigh,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(12.dp),
-                  )
-                  Text(
-                    text = strings.dailyShubhMuhuratLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-              }
-
-              // Rahu Kalam Badge
-              Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
-                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-                modifier = Modifier.weight(1f),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(12.dp),
-                  )
-                  Text(
-                    text = strings.dailyRahuKalamLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
+                Text(
+                  text = strings.dailyRahuKalamLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onErrorContainer,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           }
@@ -421,28 +427,71 @@ fun UpcomingFestivalsSection(
   morningHour: Int,
   morningMinute: Int,
   nowMillis: Long = System.currentTimeMillis(),
+  displayedYear: Int? = null,
+  displayedMonthZeroBased: Int? = null,
   onListenPanchang: (HinduPanchangInfo) -> Unit,
   onAddReminderForFestival: (String, Long) -> Unit,
 ) {
   var selectedFilter by rememberSaveable { mutableStateOf(PanchangListFilter.ALL) }
   val dayAnchor = remember(nowMillis) { startOfDayMillis(nowMillis) }
-  val allUpcoming =
-    remember(language, dayAnchor) {
-      HinduPanchangEngine.upcomingSpecialDays(
-        startMillis = nowMillis,
-        horizonDays = 120,
-        language = language,
-      )
+  val isMonthMode = displayedYear != null && displayedMonthZeroBased != null
+
+  val monthLabel =
+    remember(displayedYear, displayedMonthZeroBased, language) {
+      if (displayedYear != null && displayedMonthZeroBased != null) {
+        val cal =
+          Calendar.getInstance().apply {
+            set(Calendar.YEAR, displayedYear)
+            set(Calendar.MONTH, displayedMonthZeroBased)
+            set(Calendar.DAY_OF_MONTH, 1)
+          }
+        SimpleDateFormat("MMMM yyyy", language.toLocale()).format(cal.time)
+      } else {
+        ""
+      }
+    }
+
+  val baseItems =
+    remember(language, dayAnchor, displayedYear, displayedMonthZeroBased, selectedFilter) {
+      when {
+        selectedFilter == PanchangListFilter.FULL_YEAR_FESTIVALS ->
+          HinduPanchangEngine.upcomingSpecialDays(
+            startMillis = nowMillis,
+            horizonDays = 365,
+            language = language,
+          ).filter { it.info.festivals.isNotEmpty() || it.info.specialType == SpecialTithiType.SHIVRATRI }
+        displayedYear != null && displayedMonthZeroBased != null ->
+          HinduPanchangEngine.specialDaysForMonth(
+            year = displayedYear,
+            monthZeroBased = displayedMonthZeroBased,
+            todayMillis = nowMillis,
+            language = language,
+          )
+        else ->
+          HinduPanchangEngine.upcomingSpecialDays(
+            startMillis = nowMillis,
+            horizonDays = 120,
+            language = language,
+          )
+      }
     }
 
   val filteredItems =
-    remember(allUpcoming, selectedFilter) {
+    remember(baseItems, selectedFilter) {
       when (selectedFilter) {
-        PanchangListFilter.ALL -> allUpcoming
+        PanchangListFilter.ALL -> baseItems
         PanchangListFilter.AMAVASYA_AND_TITHI ->
-          allUpcoming.filter { it.info.specialType != SpecialTithiType.NONE }
-        PanchangListFilter.FESTIVALS -> allUpcoming.filter { it.info.festivals.isNotEmpty() }
+          baseItems.filter { it.info.specialType != SpecialTithiType.NONE }
+        PanchangListFilter.FESTIVALS -> baseItems.filter { it.info.festivals.isNotEmpty() }
+        PanchangListFilter.FULL_YEAR_FESTIVALS -> baseItems
       }
+    }
+
+  val sectionHeading =
+    if (isMonthMode && selectedFilter != PanchangListFilter.FULL_YEAR_FESTIVALS) {
+      strings.calendarMonthFestivalsTitle(monthLabel)
+    } else {
+      strings.panchangUpcomingTitle
     }
 
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -452,10 +501,11 @@ fun UpcomingFestivalsSection(
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        text = strings.panchangUpcomingTitle,
+        text = sectionHeading,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.ExtraBold,
         color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.weight(1f),
       )
     }
 
@@ -464,10 +514,16 @@ fun UpcomingFestivalsSection(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       PanchangFilterPill(
-        label = strings.panchangFilterAll,
+        label = if (isMonthMode) strings.calendarFilterMonthAll else strings.panchangFilterAll,
         selected = selectedFilter == PanchangListFilter.ALL,
         testTag = "panchang_filter_all",
         onClick = { selectedFilter = PanchangListFilter.ALL },
+      )
+      PanchangFilterPill(
+        label = strings.panchangFilterFestivals,
+        selected = selectedFilter == PanchangListFilter.FESTIVALS,
+        testTag = "panchang_filter_festivals",
+        onClick = { selectedFilter = PanchangListFilter.FESTIVALS },
       )
       PanchangFilterPill(
         label = strings.panchangFilterAmavasyaTithi,
@@ -476,24 +532,40 @@ fun UpcomingFestivalsSection(
         onClick = { selectedFilter = PanchangListFilter.AMAVASYA_AND_TITHI },
       )
       PanchangFilterPill(
-        label = strings.panchangFilterFestivals,
-        selected = selectedFilter == PanchangListFilter.FESTIVALS,
-        testTag = "panchang_filter_festivals",
-        onClick = { selectedFilter = PanchangListFilter.FESTIVALS },
+        label = strings.calendarFilterFullYear,
+        selected = selectedFilter == PanchangListFilter.FULL_YEAR_FESTIVALS,
+        testTag = "panchang_filter_full_year",
+        onClick = { selectedFilter = PanchangListFilter.FULL_YEAR_FESTIVALS },
       )
     }
 
-    filteredItems.take(12).forEachIndexed { idx, item ->
-      UpcomingFestivalCard(
-        item = item,
-        language = language,
-        strings = strings,
-        morningHour = morningHour,
-        morningMinute = morningMinute,
-        index = idx,
-        onListen = { onListenPanchang(item.info) },
-        onAddReminder = onAddReminderForFestival,
-      )
+    if (filteredItems.isEmpty()) {
+      ThreeDCardSurface(
+        shape = RoundedCornerShape(18.dp),
+        accentColor = MaterialTheme.colorScheme.primary,
+        elevation = 3.dp,
+        modifier = Modifier.fillMaxWidth().testTag("calendar_no_festivals_card"),
+      ) {
+        Text(
+          text = strings.calendarNoFestivalsInMonth,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
+        )
+      }
+    } else {
+      filteredItems.forEachIndexed { idx, item ->
+        UpcomingFestivalCard(
+          item = item,
+          language = language,
+          strings = strings,
+          morningHour = morningHour,
+          morningMinute = morningMinute,
+          index = idx,
+          onListen = { onListenPanchang(item.info) },
+          onAddReminder = onAddReminderForFestival,
+        )
+      }
     }
   }
 }
@@ -505,32 +577,17 @@ private fun PanchangFilterPill(
   testTag: String,
   onClick: () -> Unit,
 ) {
-  Surface(
-    shape = RoundedCornerShape(999.dp),
-    color =
-      if (selected) MaterialTheme.colorScheme.primaryContainer
-      else MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = if (selected) 1.3.dp else 1.dp,
-        color =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-      ),
-    modifier =
-      Modifier.clip(RoundedCornerShape(999.dp))
-        .clickable(onClick = onClick)
-        .minimumInteractiveComponentSize()
-        .testTag(testTag),
+  ThreeDSoftPill(
+    onClick = onClick,
+    selected = selected,
+    modifier = Modifier.testTag(testTag),
   ) {
     Text(
       text = label,
       style = MaterialTheme.typography.labelMedium,
-      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-      color =
-        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+      color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
     )
   }
 }
@@ -557,30 +614,25 @@ private fun UpcomingFestivalCard(
     else item.info.primaryBadge ?: item.info.tithiName
 
   val daysAwayText =
-    when (item.daysAway) {
-      0 -> strings.panchangTodayBadge
-      1 -> strings.panchangTomorrowBadge
+    when {
+      item.daysAway < 0 -> strings.calendarPastDayBadge(-item.daysAway)
+      item.daysAway == 0 -> strings.panchangTodayBadge
+      item.daysAway == 1 -> strings.panchangTomorrowBadge
       else -> strings.panchangDaysAwayBadge(item.daysAway)
     }
 
-  val badgeBrush =
+  val accentColor =
     when {
-      item.info.isAmavasya -> AmavasyaBadgeBrush
-      item.info.isPurnima -> PurnimaBadgeBrush
-      else -> DefaultFestivalBadgeBrush
+      item.info.isAmavasya -> MaterialTheme.colorScheme.primary
+      item.info.isPurnima -> GoldTertiary
+      else -> CoralAccentStart
     }
 
-  Surface(
+  ThreeDCardSurface(
     shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border =
-      BorderStroke(
-        width = if (item.daysAway <= 1) 1.4.dp else 1.dp,
-        color =
-          if (item.info.isAmavasya) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-      ),
-    shadowElevation = 2.dp,
+    accentColor = accentColor,
+    highlighted = item.daysAway in 0..1,
+    elevation = 6.dp,
     modifier = Modifier.fillMaxWidth().testTag("upcoming_festival_card_$index"),
   ) {
     Row(
@@ -588,9 +640,26 @@ private fun UpcomingFestivalCard(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Box(
-        modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).background(badgeBrush),
-        contentAlignment = Alignment.Center,
+      ThreeDIconOrb(
+        orbSize = 52.dp,
+        cornerRadius = 15.dp,
+        topColor =
+          when {
+            item.info.isAmavasya -> Azure3DTop
+            item.info.isPurnima -> AmberAccent
+            else -> CoralAccentStart
+          },
+        bottomColor =
+          when {
+            item.info.isAmavasya -> Azure3DDeep
+            item.info.isPurnima -> CoralAccentStart
+            else -> CoralAccentEnd
+          },
+        ledgeColor =
+          when {
+            item.info.isAmavasya -> HeroStartLight
+            else -> CoralLedgeDeep
+          },
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
@@ -602,7 +671,7 @@ private fun UpcomingFestivalCard(
           Text(
             text = monthShort,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.9f),
+            color = Color.White.copy(alpha = 0.92f),
             maxLines = 1,
           )
         }
@@ -638,47 +707,49 @@ private fun UpcomingFestivalCard(
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onTertiaryContainer,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
           }
 
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier =
-              Modifier.clip(RoundedCornerShape(999.dp))
-                .clickable {
-                  val targetCal =
-                    Calendar.getInstance().apply {
-                      timeInMillis = item.dateMillis
-                      set(Calendar.HOUR_OF_DAY, morningHour)
-                      set(Calendar.MINUTE, morningMinute)
-                      set(Calendar.SECOND, 0)
-                      set(Calendar.MILLISECOND, 0)
-                      if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
-                        timeInMillis = System.currentTimeMillis() + 30 * 60_000L
-                      }
-                    }
-                  onAddReminder(title, targetCal.timeInMillis)
+          ThreeDPushSurface(
+            onClick = {
+              val targetCal =
+                Calendar.getInstance().apply {
+                  timeInMillis = item.dateMillis
+                  set(Calendar.HOUR_OF_DAY, morningHour)
+                  set(Calendar.MINUTE, morningMinute)
+                  set(Calendar.SECOND, 0)
+                  set(Calendar.MILLISECOND, 0)
+                  if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
+                    timeInMillis = System.currentTimeMillis() + 30 * 60_000L
+                  }
                 }
-                .testTag("add_festival_reminder_$index"),
+              onAddReminder(title, targetCal.timeInMillis)
+            },
+            topColor = Azure3DTop,
+            midColor = Azure3DMid,
+            deepColor = Azure3DDeep,
+            ledgeColor = HeroStartLight,
+            elevation = 4.dp,
+            ledgeHeight = 2.dp,
+            modifier = Modifier.testTag("add_festival_reminder_$index"),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Icon(
                 imageVector = Icons.Rounded.AddAlarm,
                 contentDescription = strings.panchangAddReminderBtn,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = Color.White,
                 modifier = Modifier.size(13.dp),
               )
               Text(
                 text = strings.panchangAddReminderBtn,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = Color.White,
               )
             }
           }
@@ -720,10 +791,11 @@ fun MorningPanchangSettingsCard(
       SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
     }
 
-  Surface(
+  ThreeDCardSurface(
     shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    accentColor = GoldTertiary,
+    highlighted = enabled,
+    elevation = 6.dp,
     modifier = Modifier.fillMaxWidth().testTag("morning_panchang_settings_card"),
   ) {
     Column(
@@ -735,12 +807,12 @@ fun MorningPanchangSettingsCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Box(
-          modifier =
-            Modifier.size(40.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(MorningPanchangIconBrush),
-          contentAlignment = Alignment.Center,
+        ThreeDIconOrb(
+          orbSize = 42.dp,
+          cornerRadius = 13.dp,
+          topColor = AmberAccent,
+          bottomColor = CoralAccentStart,
+          ledgeColor = CoralLedgeDeep,
         ) {
           Icon(
             imageVector = Icons.Rounded.WbTwilight,
@@ -780,19 +852,15 @@ fun MorningPanchangSettingsCard(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = MaterialTheme.colorScheme.surfaceVariant,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-          modifier =
-            Modifier.weight(1f)
-              .clip(RoundedCornerShape(12.dp))
-              .clickable(onClick = onPickTime)
-              .minimumInteractiveComponentSize()
-              .testTag("panchang_time_picker_button"),
+        ThreeDSoftPill(
+          onClick = onPickTime,
+          selected = false,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.weight(1f).testTag("panchang_time_picker_button"),
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
           ) {
@@ -814,31 +882,34 @@ fun MorningPanchangSettingsCard(
           }
         }
 
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = MaterialTheme.colorScheme.primaryContainer,
-          modifier =
-            Modifier.clip(RoundedCornerShape(12.dp))
-              .clickable(onClick = onPreviewMorningVoice)
-              .minimumInteractiveComponentSize()
-              .testTag("panchang_test_voice_button"),
+        ThreeDPushSurface(
+          onClick = onPreviewMorningVoice,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          topColor = Azure3DTop,
+          midColor = Azure3DMid,
+          deepColor = Azure3DDeep,
+          ledgeColor = HeroStartLight,
+          elevation = 5.dp,
+          ledgeHeight = 2.5.dp,
+          modifier = Modifier.testTag("panchang_test_voice_button"),
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
           ) {
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
               contentDescription = strings.panchangListenBtn,
-              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              tint = Color.White,
               modifier = Modifier.size(16.dp),
             )
             Text(
               text = strings.panchangListenBtn,
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onPrimaryContainer,
+              color = Color.White,
             )
           }
         }

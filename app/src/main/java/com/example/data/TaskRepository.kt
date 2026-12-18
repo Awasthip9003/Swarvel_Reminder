@@ -290,6 +290,26 @@ class TaskRepository(
     return result
   }
 
+  suspend fun restoreTaskSnapshot(snapshot: TaskEntity): ScheduleResult {
+    val now = System.currentTimeMillis()
+    val restored =
+      snapshot.copy(
+        isSynced = false,
+        pendingDelete = false,
+        updatedAtMillis = now,
+      )
+    taskDao.upsert(restored)
+    val result =
+      if (!restored.isCompleted && !restored.isSkipped) {
+        alarmScheduler.schedule(restored)
+      } else {
+        ScheduleResult.SkippedPastOrCompleted
+      }
+    syncLinkedMoneyLoanForTask(restored, isReturned = restored.isCompleted, now = now)
+    enqueueImmediateSyncIfConfigured()
+    return result
+  }
+
   suspend fun deleteTask(task: TaskEntity) {
     alarmScheduler.cancel(task.id, task.alarmRequestCode)
     val linkedLoan = moneyLoanDao.getLoanByLinkedTaskId(task.id)
