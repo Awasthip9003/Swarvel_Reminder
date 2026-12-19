@@ -1,10 +1,8 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,13 +12,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.alarm.AvailableVoiceOption
 import com.example.data.SyncSettings
 import com.example.data.VoiceGender
 import com.example.ui.theme.Azure3DDeep
@@ -52,6 +55,7 @@ import com.example.ui.theme.Azure3DTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
 import com.example.ui.theme.CoralLedgeDeep
+import com.example.ui.theme.Emerald3DTop
 import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.ThreeDCardSurface
@@ -62,14 +66,27 @@ import com.example.ui.theme.ThreeDSoftPill
 @Composable
 fun VoiceSettingsDialog(
   settings: SyncSettings,
+  availableVoices: List<AvailableVoiceOption> = emptyList(),
   isSpeaking: Boolean = false,
   statusMessage: String? = null,
+  onDownloadHdVoices: () -> Unit = {},
   onDismiss: () -> Unit,
   onPreview: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
   onSave: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
 ) {
   val strings = AppStrings.forLanguage(settings.language)
+  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   var selectedGender by remember(settings.voiceGender) { mutableStateOf(settings.voiceGender) }
+  var selectedVoiceName by remember(settings.preferredVoiceName) {
+    mutableStateOf(settings.preferredVoiceName)
+  }
+
+  val filteredVoices =
+    remember(availableVoices, selectedGender) {
+      val matching = availableVoices.filter { it.detectedGender == selectedGender }
+      val pool = if (matching.isNotEmpty()) matching else availableVoices
+      pool.take(6)
+    }
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -80,14 +97,14 @@ fun VoiceSettingsDialog(
       accentColor = CoralAccentStart,
       highlighted = true,
       elevation = 12.dp,
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).widthIn(max = 420.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).widthIn(max = 440.dp),
     ) {
       Column(
         modifier =
           Modifier.fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
@@ -147,6 +164,7 @@ fun VoiceSettingsDialog(
             modifier = Modifier.weight(1f).testTag("voice_female_card"),
             onClick = {
               selectedGender = VoiceGender.FEMALE
+              selectedVoiceName = ""
               onPreview(VoiceGender.FEMALE, "")
             },
           )
@@ -159,10 +177,114 @@ fun VoiceSettingsDialog(
             modifier = Modifier.weight(1f).testTag("voice_male_card"),
             onClick = {
               selectedGender = VoiceGender.MALE
+              selectedVoiceName = ""
               onPreview(VoiceGender.MALE, "")
             },
           )
         }
+
+        if (filteredVoices.isNotEmpty()) {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = strings.voiceNaturalListTitle,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+
+            VoiceOptionRow(
+              label = strings.voiceAutoBestLabel,
+              badgeText = strings.voiceNaturalBadge,
+              badgeColor = if (isDark) Color(0xFF34D399) else Emerald3DTop,
+              modeBadgeText = null,
+              selected = selectedVoiceName.isBlank(),
+              testTag = "voice_option_auto",
+              onClick = {
+                selectedVoiceName = ""
+                onPreview(selectedGender, "")
+              },
+            )
+
+            filteredVoices.forEachIndexed { idx, option ->
+              val genderLabel =
+                when (option.detectedGender ?: selectedGender) {
+                  VoiceGender.FEMALE -> strings.voicePillFemale
+                  VoiceGender.MALE -> strings.voicePillMale
+                }
+              val qualityLabel =
+                if (option.isNaturalHd) strings.voiceNaturalBadge else strings.voiceStandardBadge
+              val qualityColor =
+                if (option.isNaturalHd) {
+                  if (isDark) Color(0xFF34D399) else Emerald3DTop
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                }
+              val modeLabel =
+                if (option.isNetworkRequired) strings.voiceOnlineBadge
+                else strings.voiceOfflineBadge
+              VoiceOptionRow(
+                label = strings.voiceOptionLabel(genderLabel, idx + 1),
+                badgeText = qualityLabel,
+                badgeColor = qualityColor,
+                modeBadgeText = modeLabel,
+                selected = selectedVoiceName == option.name,
+                testTag = "voice_option_$idx",
+                onClick = {
+                  selectedVoiceName = option.name
+                  onPreview(selectedGender, option.name)
+                },
+              )
+            }
+          }
+        }
+
+        ThreeDSoftPill(
+          onClick = onDownloadHdVoices,
+          selected = false,
+          accentColor = MaterialTheme.colorScheme.primary,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.fillMaxWidth().testTag("voice_download_hd_button"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Download,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+              text = strings.voiceDownloadHdBtn,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+
+        Text(
+          text = strings.voiceLocalNote,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         if (!statusMessage.isNullOrBlank()) {
           Surface(
@@ -181,7 +303,7 @@ fun VoiceSettingsDialog(
         }
 
         ThreeDSoftPill(
-          onClick = { onPreview(selectedGender, "") },
+          onClick = { onPreview(selectedGender, selectedVoiceName) },
           selected = false,
           accentColor = MaterialTheme.colorScheme.secondary,
           shape = RoundedCornerShape(14.dp),
@@ -232,7 +354,7 @@ fun VoiceSettingsDialog(
           }
           Spacer(Modifier.width(10.dp))
           ThreeDPushSurface(
-            onClick = { onSave(selectedGender, "") },
+            onClick = { onSave(selectedGender, selectedVoiceName) },
             shape = RoundedCornerShape(14.dp),
             cornerRadius = 14.dp,
             topColor = Azure3DTop,
@@ -262,6 +384,103 @@ fun VoiceSettingsDialog(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun VoiceOptionRow(
+  label: String,
+  badgeText: String,
+  badgeColor: Color,
+  modeBadgeText: String?,
+  selected: Boolean,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    shape = RoundedCornerShape(14.dp),
+    color =
+      if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+      else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    border =
+      BorderStroke(
+        width = if (selected) 1.5.dp else 1.dp,
+        color =
+          if (selected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+      ),
+    modifier =
+      Modifier.fillMaxWidth()
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Icon(
+        imageVector =
+          if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+        contentDescription = label,
+        tint =
+          if (selected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+      )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+          color =
+            if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = badgeColor.copy(alpha = 0.16f),
+          ) {
+            Text(
+              text = badgeText,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = badgeColor,
+              modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+          }
+          if (!modeBadgeText.isNullOrBlank()) {
+            Surface(
+              shape = RoundedCornerShape(999.dp),
+              color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            ) {
+              Text(
+                text = modeBadgeText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+              )
+            }
+          }
+        }
+      }
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+        contentDescription = null,
+        tint =
+          if (selected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        modifier = Modifier.size(18.dp),
+      )
     }
   }
 }

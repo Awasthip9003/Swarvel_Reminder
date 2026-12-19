@@ -36,16 +36,17 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -792,6 +793,8 @@ fun MoreTabContent(
   onPickMorningPanchangTime: () -> Unit,
   onPreviewMorningPanchang: () -> Unit,
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
+  onExportLocalBackup: () -> Unit = {},
+  onImportLocalBackup: () -> Unit = {},
   onOpenMoneyLedger: () -> Unit = {},
   onOpenTimelineHistory: () -> Unit = {},
   onOpenHomePreferences: () -> Unit = {},
@@ -942,6 +945,7 @@ fun MoreTabContent(
               "--"
             }
           }
+        val statusOkColor = if (isDark) Color(0xFF34D399) else Emerald3DTop
         ThreeDCardSurface(
           shape = RoundedCornerShape(22.dp),
           accentColor = if (uiState.isOnline) CoralAccentStart else MaterialTheme.colorScheme.primary,
@@ -981,11 +985,8 @@ fun MoreTabContent(
                   else strings.statusOffline,
                 style = MaterialTheme.typography.labelSmall,
                 color =
-                  if (uiState.isOnline) {
-                    if (isDark) Color(0xFF34D399) else Emerald3DTop
-                  } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                  },
+                  if (uiState.isOnline) statusOkColor
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
@@ -994,11 +995,118 @@ fun MoreTabContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-            Switch(
-              checked = uiState.syncSettings.internetAutoSyncAllowed,
-              onCheckedChange = onToggleInternetAutoSync,
-              modifier = Modifier.testTag("internet_auto_sync_switch"),
-            )
+            Surface(
+              shape = RoundedCornerShape(999.dp),
+              color = statusOkColor.copy(alpha = 0.16f),
+              border = BorderStroke(1.dp, statusOkColor.copy(alpha = 0.45f)),
+              modifier = Modifier.testTag("internet_auto_sync_always_on_badge"),
+            ) {
+              Text(
+                text = strings.alwaysOnBadge,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = statusOkColor,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              )
+            }
+          }
+        }
+      }
+
+      // Local JSON Backup & Restore Card (100% offline, zero cloud/Firebase)
+      item(key = "more_local_backup_card") {
+        ThreeDCardSurface(
+          shape = RoundedCornerShape(22.dp),
+          accentColor = MaterialTheme.colorScheme.primary,
+          highlighted = false,
+          elevation = 4.dp,
+          modifier = Modifier.fillMaxWidth().testTag("local_backup_card"),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.SaveAlt,
+                contentDescription = strings.localBackupSectionTitle,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+              )
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = strings.localBackupSectionTitle,
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = strings.localBackupSectionDesc,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              ThreeDSoftPill(
+                onClick = onExportLocalBackup,
+                selected = true,
+                modifier = Modifier.weight(1f).testTag("export_local_backup_btn"),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.SaveAlt,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = strings.exportBackupBtn,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+              ThreeDSoftPill(
+                onClick = onImportLocalBackup,
+                selected = false,
+                modifier = Modifier.weight(1f).testTag("import_local_backup_btn"),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.UploadFile,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = strings.importBackupBtn,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
           }
         }
       }

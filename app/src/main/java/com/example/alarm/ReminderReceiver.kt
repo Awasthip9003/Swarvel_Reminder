@@ -131,29 +131,32 @@ class ReminderReceiver : BroadcastReceiver() {
 
       mainHandler.post {
         if (finished.get()) return@post
-        ttsInstance =
-          TextToSpeech(appContext) { status ->
+        val preferredEngine = VoiceSelector.preferredTtsEnginePackage(appContext)
+        val initListener =
+          TextToSpeech.OnInitListener { status ->
             if (status != TextToSpeech.SUCCESS) {
               Log.e(TAG, "TextToSpeech initialization failed with status=$status")
               cleanup()
-              return@TextToSpeech
+              return@OnInitListener
             }
 
             val engine =
               ttsInstance
                 ?: run {
                   cleanup()
-                  return@TextToSpeech
+                  return@OnInitListener
                 }
 
-            val desiredLocale =
-              when (selectedLanguage) {
-                AppLanguage.MARATHI -> Locale("mr", "IN")
-                AppLanguage.HINDI -> Locale("hi", "IN")
-                AppLanguage.ENGLISH -> Locale.ENGLISH
-              }
+            val desiredLocale = VoiceSelector.targetLocaleForLanguage(selectedLanguage)
 
-            val langResult = engine.setLanguage(desiredLocale)
+            var langResult = engine.setLanguage(desiredLocale)
+            if (
+              selectedLanguage == AppLanguage.ENGLISH &&
+                (langResult == TextToSpeech.LANG_MISSING_DATA ||
+                  langResult == TextToSpeech.LANG_NOT_SUPPORTED)
+            ) {
+              langResult = engine.setLanguage(Locale.ENGLISH)
+            }
             val effectiveLanguage =
               if (
                 selectedLanguage != AppLanguage.ENGLISH &&
@@ -171,12 +174,14 @@ class ReminderReceiver : BroadcastReceiver() {
               }
 
             val announcementText =
-              AnnouncementFormatter.formatForLanguage(
-                context = appContext,
-                language = effectiveLanguage,
-                userName = userName,
-                taskName = taskName,
-                voiceGender = voiceGender,
+              NaturalSpeechFormatter.smoothForSpeech(
+                AnnouncementFormatter.formatForLanguage(
+                  context = appContext,
+                  language = effectiveLanguage,
+                  userName = userName,
+                  taskName = taskName,
+                  voiceGender = voiceGender,
+                )
               )
 
             val alarmAttributes =
@@ -242,6 +247,13 @@ class ReminderReceiver : BroadcastReceiver() {
               Log.e(TAG, "TTS speak() returned ERROR")
               cleanup()
             }
+          }
+        ttsInstance =
+          if (preferredEngine != null) {
+            runCatching { TextToSpeech(appContext, initListener, preferredEngine) }
+              .getOrElse { TextToSpeech(appContext, initListener) }
+          } else {
+            TextToSpeech(appContext, initListener)
           }
       }
     }

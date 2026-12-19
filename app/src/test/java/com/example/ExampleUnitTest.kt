@@ -703,6 +703,15 @@ class ExampleUnitTest {
     assertTrue(com.example.alarm.VoiceSelector.isFemaleVoiceHint("hi-in-x-hia-local"))
     assertTrue(com.example.alarm.VoiceSelector.isMaleVoiceHint("hi-in-x-hid-local"))
     assertFalse(com.example.alarm.VoiceSelector.isMaleVoiceHint("en-us-female-neural"))
+
+    assertTrue(com.example.alarm.VoiceSelector.isNaturalQualityVoice("mr-in-x-mre-network", 300))
+    assertTrue(com.example.alarm.VoiceSelector.isNaturalQualityVoice("en-in-basic", android.speech.tts.Voice.QUALITY_HIGH))
+    assertFalse(com.example.alarm.VoiceSelector.isNaturalQualityVoice("en-us-basic-local", android.speech.tts.Voice.QUALITY_NORMAL))
+
+    assertEquals(
+      "नमस्कार, आज बुधवार आहे. औषध घेणे.",
+      com.example.alarm.NaturalSpeechFormatter.smoothForSpeech("नमस्कार • आज बुधवार आहे\nऔषध घेणे."),
+    )
   }
 
   @Test

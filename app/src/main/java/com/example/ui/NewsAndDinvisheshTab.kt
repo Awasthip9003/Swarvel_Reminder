@@ -106,6 +106,7 @@ fun NewsAndDinvisheshTab(
   onRefreshNews: () -> Unit,
   onListenTopHeadlines: (List<NewsArticle>) -> Unit,
   onListenText: (String) -> Unit,
+  onListenTextWithSpeed: (String, Float) -> Unit = { text, _ -> onListenText(text) },
   onAddNewsReminder: (String) -> Unit,
   onShiftOnThisDayDate: (Int) -> Unit,
   onRefreshOnThisDay: () -> Unit,
@@ -470,6 +471,7 @@ fun NewsAndDinvisheshTab(
           val speech = if (req.summary.isNotBlank()) "${req.title}. ${req.summary}" else req.title
           onListenText(speech)
         },
+        onListenFullWithSpeed = onListenTextWithSpeed,
         onStopSpeaking = onStopSpeaking,
         onAddReminder =
           if (req.canAddReminder) {

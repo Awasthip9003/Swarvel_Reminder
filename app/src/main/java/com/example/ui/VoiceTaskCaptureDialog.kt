@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -104,6 +106,7 @@ import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun VoiceTaskCaptureDialog(
@@ -116,8 +119,11 @@ fun VoiceTaskCaptureDialog(
   onConfirmText: (String) -> Unit,
 ) {
   val context = LocalContext.current
+  val appContext = remember(context) { context.applicationContext ?: context }
   val focusManager = LocalFocusManager.current
   val keyboardController = LocalSoftwareKeyboardController.current
+  val mainHandler = remember { Handler(Looper.getMainLooper()) }
+  val isDisposedRef = remember { mutableStateOf(false) }
 
   var recognitionLang by remember(initialLanguage) { mutableStateOf(initialLanguage) }
   var spokenText by remember { mutableStateOf("") }
@@ -127,30 +133,63 @@ fun VoiceTaskCaptureDialog(
 
   var hasMicPermission by remember {
     mutableStateOf(
-      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
+      runCatching {
+          ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        }
+        .getOrDefault(false)
     )
   }
 
-  val inAppSupported = remember { SpeechRecognizer.isRecognitionAvailable(context) }
+  val inAppSupported = remember {
+    runCatching { SpeechRecognizer.isRecognitionAvailable(appContext) }
+      .recoverCatching { SpeechRecognizer.isRecognitionAvailable(context) }
+      .getOrDefault(false)
+  }
 
   val recognizerHolder = remember { mutableStateOf<SpeechRecognizer?>(null) }
 
-  fun stopListeningInternal() {
-    runCatching { recognizerHolder.value?.stopListening() }
-    isListening = false
-    rmsLevel = 0f
+  fun postIfActive(block: () -> Unit) {
+    if (isDisposedRef.value) return
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      runCatching { if (!isDisposedRef.value) block() }
+    } else {
+      mainHandler.post { runCatching { if (!isDisposedRef.value) block() } }
+    }
   }
 
-  fun destroyRecognizer() {
-    runCatching { recognizerHolder.value?.destroy() }
+  fun stopListeningInternal() {
+    runCatching { recognizerHolder.value?.stopListening() }
+    if (!isDisposedRef.value) {
+      isListening = false
+      rmsLevel = 0f
+    }
+  }
+
+  fun destroyRecognizer(updateUiState: Boolean = true) {
+    val current = recognizerHolder.value
     recognizerHolder.value = null
-    isListening = false
-    rmsLevel = 0f
+    if (current != null) {
+      val release = {
+        runCatching { current.cancel() }
+        runCatching { current.destroy() }
+      }
+      if (Looper.myLooper() == Looper.getMainLooper()) {
+        release()
+      } else {
+        mainHandler.post { release() }
+      }
+    }
+    if (updateUiState && !isDisposedRef.value) {
+      isListening = false
+      rmsLevel = 0f
+    }
   }
 
   fun startInAppListening(lang: AppLanguage) {
+    if (isDisposedRef.value) return
     if (!hasMicPermission) {
+      errorHint = strings.voiceDialogMicPermNeeded
       return
     }
     if (!inAppSupported) {
@@ -162,91 +201,112 @@ fun VoiceTaskCaptureDialog(
     destroyRecognizer()
 
     val recognizer =
-      runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+      runCatching { SpeechRecognizer.createSpeechRecognizer(appContext) }
+        .recoverCatching { SpeechRecognizer.createSpeechRecognizer(context) }
+        .getOrNull()
     if (recognizer == null) {
       errorHint = strings.voiceNotSupportedMsg
       return
     }
 
-    recognizer.setRecognitionListener(
-      object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {
-          isListening = true
-          errorHint = null
-        }
-
-        override fun onBeginningOfSpeech() {
-          isListening = true
-        }
-
-        override fun onRmsChanged(rmsdB: Float) {
-          rmsLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-        }
-
-        override fun onBufferReceived(buffer: ByteArray?) = Unit
-
-        override fun onEndOfSpeech() {
-          isListening = false
-          rmsLevel = 0f
-        }
-
-        override fun onError(error: Int) {
-          isListening = false
-          rmsLevel = 0f
-          if (error != SpeechRecognizer.ERROR_CLIENT) {
-            errorHint =
-              if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                strings.voiceDialogMicPermNeeded
-              } else {
-                strings.voiceDialogErrorHint
+    val listenerAttached =
+      runCatching {
+          recognizer.setRecognitionListener(
+            object : RecognitionListener {
+              override fun onReadyForSpeech(params: Bundle?) {
+                postIfActive {
+                  isListening = true
+                  errorHint = null
+                }
               }
-          }
-        }
 
-        override fun onResults(results: Bundle?) {
-          isListening = false
-          rmsLevel = 0f
-          val best =
-            results
-              ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-              ?.firstOrNull()
-              ?.trim()
-              .orEmpty()
-          if (best.isNotEmpty()) {
-            spokenText = best
-            errorHint = null
-          } else {
-            errorHint = strings.voiceDialogErrorHint
-          }
-        }
+              override fun onBeginningOfSpeech() {
+                postIfActive { isListening = true }
+              }
 
-        override fun onPartialResults(partialResults: Bundle?) {
-          val partial =
-            partialResults
-              ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-              ?.firstOrNull()
-              ?.trim()
-              .orEmpty()
-          if (partial.isNotEmpty()) {
-            spokenText = partial
-          }
-        }
+              override fun onRmsChanged(rmsdB: Float) {
+                postIfActive { rmsLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
+              }
 
-        override fun onEvent(eventType: Int, params: Bundle?) = Unit
-      }
-    )
+              override fun onBufferReceived(buffer: ByteArray?) = Unit
+
+              override fun onEndOfSpeech() {
+                postIfActive {
+                  isListening = false
+                  rmsLevel = 0f
+                }
+              }
+
+              override fun onError(error: Int) {
+                postIfActive {
+                  isListening = false
+                  rmsLevel = 0f
+                  if (error != SpeechRecognizer.ERROR_CLIENT) {
+                    errorHint =
+                      if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        strings.voiceDialogMicPermNeeded
+                      } else {
+                        strings.voiceDialogErrorHint
+                      }
+                  }
+                }
+              }
+
+              override fun onResults(results: Bundle?) {
+                postIfActive {
+                  isListening = false
+                  rmsLevel = 0f
+                  val best =
+                    results
+                      ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                      ?.firstOrNull()
+                      ?.trim()
+                      .orEmpty()
+                  if (best.isNotEmpty()) {
+                    spokenText = best
+                    errorHint = null
+                  } else {
+                    errorHint = strings.voiceDialogErrorHint
+                  }
+                }
+              }
+
+              override fun onPartialResults(partialResults: Bundle?) {
+                postIfActive {
+                  val partial =
+                    partialResults
+                      ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                      ?.firstOrNull()
+                      ?.trim()
+                      .orEmpty()
+                  if (partial.isNotEmpty()) {
+                    spokenText = partial
+                  }
+                }
+              }
+
+              override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            }
+          )
+        }
+        .isSuccess
+
+    if (!listenerAttached) {
+      runCatching { recognizer.destroy() }
+      errorHint = strings.voiceNotSupportedMsg
+      return
+    }
 
     recognizerHolder.value = recognizer
     val intent =
-      VoiceTaskParser.createSpeechIntent(recognitionLang, title).apply {
+      VoiceTaskParser.createSpeechIntent(lang, title).apply {
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
       }
     try {
       isListening = true
       recognizer.startListening(intent)
     } catch (_: Throwable) {
-      isListening = false
+      destroyRecognizer()
       errorHint = strings.voiceDialogErrorHint
     }
   }
@@ -255,6 +315,7 @@ fun VoiceTaskCaptureDialog(
     rememberLauncherForActivityResult(
       contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+      if (isDisposedRef.value) return@rememberLauncherForActivityResult
       hasMicPermission = granted
       if (granted && inAppSupported) {
         startInAppListening(recognitionLang)
@@ -263,10 +324,18 @@ fun VoiceTaskCaptureDialog(
       }
     }
 
+  fun requestMicPermissionSafely() {
+    runCatching { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+      .onFailure {
+        errorHint = strings.voiceDialogMicPermNeeded
+      }
+  }
+
   val systemSpeechLauncher =
     rememberLauncherForActivityResult(
       contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+      if (isDisposedRef.value) return@rememberLauncherForActivityResult
       if (result.resultCode == Activity.RESULT_OK) {
         val spoken =
           result.data
@@ -284,30 +353,37 @@ fun VoiceTaskCaptureDialog(
   fun launchSystemSpeechDialog() {
     stopListeningInternal()
     val intent = VoiceTaskParser.createSpeechIntent(recognitionLang, title)
+    val canHandle =
+      runCatching { intent.resolveActivity(context.packageManager) != null }
+        .getOrDefault(true)
+    if (!canHandle) {
+      errorHint = strings.voiceNotSupportedMsg
+      return
+    }
     try {
       systemSpeechLauncher.launch(intent)
     } catch (_: ActivityNotFoundException) {
       errorHint = strings.voiceNotSupportedMsg
     } catch (_: SecurityException) {
       errorHint = strings.voiceDialogMicPermNeeded
+    } catch (_: Throwable) {
+      errorHint = strings.voiceNotSupportedMsg
     }
   }
 
   LaunchedEffect(Unit) {
-    if (hasMicPermission) {
-      if (inAppSupported) {
-        startInAppListening(recognitionLang)
-      } else {
-        launchSystemSpeechDialog()
-      }
-    } else {
-      permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    // Allow the Dialog window to attach cleanly before starting SpeechRecognizer.
+    delay(220L)
+    if (!isDisposedRef.value && hasMicPermission && inAppSupported) {
+      startInAppListening(recognitionLang)
     }
   }
 
   DisposableEffect(Unit) {
     onDispose {
-      destroyRecognizer()
+      isDisposedRef.value = true
+      mainHandler.removeCallbacksAndMessages(null)
+      destroyRecognizer(updateUiState = false)
     }
   }
 
@@ -340,12 +416,6 @@ fun VoiceTaskCaptureDialog(
       targetValue = if (isListening) (1.0f + rmsLevel * 0.24f) else 1.0f,
       animationSpec = tween(durationMillis = 120),
       label = "voice_rms_scale",
-    )
-  val activeMicBrush =
-    remember { Brush.linearGradient(listOf(CoralAccentStart, CoralAccentEnd)) }
-  val readyMicBrush =
-    Brush.linearGradient(
-      listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
     )
 
   Dialog(
@@ -489,7 +559,7 @@ fun VoiceTaskCaptureDialog(
               keyboardController?.hide()
               focusManager.clearFocus()
               if (!hasMicPermission) {
-                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                requestMicPermissionSafely()
               } else if (isListening) {
                 stopListeningInternal()
               } else if (inAppSupported) {
@@ -554,7 +624,7 @@ fun VoiceTaskCaptureDialog(
         ) {
           if (!hasMicPermission) {
             Button(
-              onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+              onClick = { requestMicPermissionSafely() },
               shape = RoundedCornerShape(999.dp),
               contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
               modifier = Modifier.minimumInteractiveComponentSize().testTag("voice_grant_mic_btn"),

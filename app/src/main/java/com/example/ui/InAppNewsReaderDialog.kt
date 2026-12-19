@@ -131,6 +131,7 @@ fun InAppNewsReaderDialog(
   isOnline: Boolean,
   isSpeaking: Boolean,
   onListen: () -> Unit,
+  onListenFullWithSpeed: (String, Float) -> Unit = { _, _ -> onListen() },
   onStopSpeaking: () -> Unit,
   onAddReminder: (() -> Unit)?,
   onDismiss: () -> Unit,
@@ -145,6 +146,40 @@ fun InAppNewsReaderDialog(
   var isLoading by remember { mutableStateOf(safeUrl != null && isOnline) }
   var hasLoadError by remember { mutableStateOf(false) }
   var displayTitle by remember(article.title) { mutableStateOf(article.title) }
+  var selectedSpeed by remember { mutableStateOf(1.0f) }
+  val speedOptions = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f) }
+
+  val fallbackSpeechText =
+    remember(article.title, article.summary) {
+      if (article.summary.isNotBlank()) "${article.title}. ${article.summary}" else article.title
+    }
+
+  fun readFullArticleAloud(speed: Float) {
+    val wv = webViewRef
+    if (wv != null && safeUrl != null && isOnline && !hasLoadError) {
+      val js =
+        "(function(){try{var els=document.querySelectorAll('article p, main p, p');var out=[];for(var i=0;i<els.length;i++){var t=(els[i].innerText||'').trim();if(t.length>25){out.push(t);}}var txt=out.join(' ').slice(0,3500);if(txt.length>80)return txt;return (document.body&&document.body.innerText||'').trim().slice(0,3500);}catch(e){return '';}})();"
+      runCatching {
+          wv.evaluateJavascript(js) { rawResult ->
+            val decoded =
+              runCatching {
+                  if (rawResult.isNullOrBlank() || rawResult == "null") {
+                    ""
+                  } else {
+                    org.json.JSONTokener(rawResult).nextValue()?.toString().orEmpty().trim()
+                  }
+                }
+                .getOrDefault("")
+            val toSpeak =
+              if (decoded.length >= 80) "${article.title}. $decoded" else fallbackSpeechText
+            onListenFullWithSpeed(toSpeak, speed)
+          }
+        }
+        .onFailure { onListenFullWithSpeed(fallbackSpeechText, speed) }
+    } else {
+      onListenFullWithSpeed(fallbackSpeechText, speed)
+    }
+  }
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -216,14 +251,14 @@ fun InAppNewsReaderDialog(
             }
 
             IconButton(
-              onClick = { if (isSpeaking) onStopSpeaking() else onListen() },
+              onClick = { if (isSpeaking) onStopSpeaking() else readFullArticleAloud(selectedSpeed) },
               modifier = Modifier.minimumInteractiveComponentSize().testTag("reader_listen_button"),
             ) {
               Icon(
                 imageVector =
                   if (isSpeaking) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription =
-                  if (isSpeaking) strings.stopVoiceBtn else strings.announceNow,
+                  if (isSpeaking) strings.stopVoiceBtn else strings.readerListenFullBtn,
                 tint = Color.White,
               )
             }
@@ -277,6 +312,90 @@ fun InAppNewsReaderDialog(
                   contentDescription = strings.newsReaderOpenExternalDesc,
                   tint = Color.White,
                 )
+              }
+            }
+          }
+        }
+
+        // Audio Listen & Playback Speed Bar
+        Surface(
+          color = MaterialTheme.colorScheme.surface,
+          tonalElevation = 1.dp,
+          modifier = Modifier.fillMaxWidth().testTag("reader_audio_bar"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            ThreeDSoftPill(
+              onClick = { if (isSpeaking) onStopSpeaking() else readFullArticleAloud(selectedSpeed) },
+              selected = isSpeaking,
+              accentColor = CoralAccentStart,
+              modifier = Modifier.testTag("reader_audio_play_pill"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  imageVector =
+                    if (isSpeaking) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp,
+                  contentDescription = null,
+                  tint = if (isSpeaking) Color.White else MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(16.dp),
+                )
+                Text(
+                  text = if (isSpeaking) strings.stopVoiceBtn else strings.readerListenFullBtn,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = if (isSpeaking) Color.White else MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
+                )
+              }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              speedOptions.forEach { rate ->
+                val isSelected = selectedSpeed == rate
+                val label =
+                  when (rate) {
+                    0.75f -> "0.75x"
+                    1.0f -> "1x"
+                    1.25f -> "1.25x"
+                    else -> "1.5x"
+                  }
+                Surface(
+                  shape = RoundedCornerShape(999.dp),
+                  color =
+                    if (isSelected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                  onClick = {
+                    selectedSpeed = rate
+                    if (isSpeaking) {
+                      readFullArticleAloud(rate)
+                    }
+                  },
+                  modifier =
+                    Modifier.minimumInteractiveComponentSize()
+                      .testTag("reader_speed_${label.replace(".", "_")}"),
+                ) {
+                  Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color =
+                      if (isSelected) MaterialTheme.colorScheme.onPrimary
+                      else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                  )
+                }
               }
             }
           }
@@ -406,7 +525,9 @@ fun InAppNewsReaderDialog(
                     }
 
                     ThreeDSoftPill(
-                      onClick = { if (isSpeaking) onStopSpeaking() else onListen() },
+                      onClick = {
+                        if (isSpeaking) onStopSpeaking() else readFullArticleAloud(selectedSpeed)
+                      },
                       selected = false,
                       accentColor = CoralAccentStart,
                     ) {

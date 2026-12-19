@@ -61,6 +61,7 @@ class SmaranApp : Application(), Configuration.Provider {
     applicationScope.launch {
       container.taskRepository.initializeBackgroundSync()
       container.taskRepository.ensureMorningPanchangScheduled()
+      container.taskRepository.ensureAllLoanAlarmsScheduled()
     }
   }
 }

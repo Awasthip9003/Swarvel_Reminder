@@ -37,4 +37,16 @@ interface MoneyLoanDao {
 
   @Query("DELETE FROM money_transactions WHERE loanId = :loanId")
   suspend fun deleteTransactionsForLoan(loanId: String)
+
+  @Query("SELECT * FROM money_loans ORDER BY dueAtMillis ASC")
+  suspend fun getAllLoansSnapshot(): List<MoneyLoanEntity>
+
+  @Query("SELECT * FROM money_transactions ORDER BY timestampMillis ASC")
+  suspend fun getAllTransactionsSnapshot(): List<MoneyTransactionEntity>
+
+  @Query("DELETE FROM money_loans")
+  suspend fun deleteAllLoans()
+
+  @Query("DELETE FROM money_transactions")
+  suspend fun deleteAllTransactions()
 }

@@ -89,6 +89,48 @@ class AlarmScheduler(private val context: Context) {
     return scheduledCount
   }
 
+  fun scheduleLoanHeadsUp(
+    loanId: String,
+    title: String,
+    notes: String,
+    dueAtMillis: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+  ): ScheduleResult {
+    val headsUpMillis = computeLoanHeadsUpTriggerMillis(dueAtMillis, nowMillis)
+    if (headsUpMillis == null) {
+      cancelLoanHeadsUp(loanId)
+      return ScheduleResult.SkippedPastOrCompleted
+    }
+    if (!canScheduleExactAlarms()) {
+      return ScheduleResult.ExactAlarmPermissionRequired
+    }
+    val requestCode = loanHeadsUpRequestCode(loanId)
+    val pendingIntent =
+      buildPendingIntent(
+        taskId = "money_pre_$loanId",
+        taskTitle = title,
+        taskNotes = notes,
+        requestCode = requestCode,
+      )
+    return try {
+      alarmManager.setExactAndAllowWhileIdle(
+        AlarmManager.RTC_WAKEUP,
+        headsUpMillis,
+        pendingIntent,
+      )
+      Log.d(TAG, "Scheduled loan heads-up alarm for '$title' at $headsUpMillis")
+      ScheduleResult.Scheduled
+    } catch (se: SecurityException) {
+      ScheduleResult.ExactAlarmPermissionRequired
+    } catch (t: Throwable) {
+      ScheduleResult.Failed(t)
+    }
+  }
+
+  fun cancelLoanHeadsUp(loanId: String) {
+    cancel("money_pre_$loanId", loanHeadsUpRequestCode(loanId))
+  }
+
   private fun buildPendingIntent(
     taskId: String,
     taskTitle: String,
@@ -112,5 +154,32 @@ class AlarmScheduler(private val context: Context) {
 
   companion object {
     private const val TAG = "AlarmScheduler"
+
+    fun loanHeadsUpRequestCode(loanId: String): Int = ("money_pre_$loanId").hashCode()
+
+    /**
+     * Computes a 9:00 AM reminder timestamp one calendar day before the loan due date.
+     * Returns null when the due date is already within 24h (so only the main due-date alarm fires).
+     */
+    fun computeLoanHeadsUpTriggerMillis(
+      dueAtMillis: Long,
+      nowMillis: Long = System.currentTimeMillis(),
+    ): Long? {
+      val cal =
+        java.util.Calendar.getInstance().apply {
+          timeInMillis = dueAtMillis
+          add(java.util.Calendar.DAY_OF_MONTH, -1)
+          set(java.util.Calendar.HOUR_OF_DAY, 9)
+          set(java.util.Calendar.MINUTE, 0)
+          set(java.util.Calendar.SECOND, 0)
+          set(java.util.Calendar.MILLISECOND, 0)
+        }
+      val candidate = cal.timeInMillis
+      return if (candidate > nowMillis + 60_000L && candidate < dueAtMillis - 3_600_000L) {
+        candidate
+      } else {
+        null
+      }
+    }
   }
 }

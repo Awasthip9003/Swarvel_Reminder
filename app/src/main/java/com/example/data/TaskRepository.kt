@@ -384,6 +384,12 @@ class TaskRepository(
           category = TaskCategory.MONEY,
           isDailyRepeat = false,
         )
+      alarmScheduler.scheduleLoanHeadsUp(
+        loanId = id,
+        title = "${loanHeadsUpPrefix(settings.language)} $taskTitle",
+        notes = taskNotes,
+        dueAtMillis = dueAtMillis,
+      )
     } else if (linkedTaskId.isNotBlank()) {
       val prevTask = taskDao.getTaskById(linkedTaskId)
       if (prevTask != null) {
@@ -396,6 +402,9 @@ class TaskRepository(
         }
       }
       linkedTaskId = ""
+      alarmScheduler.cancelLoanHeadsUp(id)
+    } else {
+      alarmScheduler.cancelLoanHeadsUp(id)
     }
 
     val entity =
@@ -632,6 +641,12 @@ class TaskRepository(
           category = TaskCategory.MONEY,
           isDailyRepeat = false,
         )
+      alarmScheduler.scheduleLoanHeadsUp(
+        loanId = existing.id,
+        title = "${loanHeadsUpPrefix(settings.language)} $taskTitle",
+        notes = taskNotes,
+        dueAtMillis = newDueAtMillis,
+      )
     }
 
     val updatedLoan =
@@ -726,16 +741,27 @@ class TaskRepository(
         taskDao.upsert(taskUpdated)
         if (markReturned) {
           alarmScheduler.cancel(taskUpdated.id, taskUpdated.alarmRequestCode)
+          alarmScheduler.cancelLoanHeadsUp(updated.id)
         } else if (updated.reminderEnabled) {
           alarmScheduler.schedule(taskUpdated)
+          val lang = settingsPreferences.getCurrentSettings().language
+          alarmScheduler.scheduleLoanHeadsUp(
+            loanId = updated.id,
+            title = "${loanHeadsUpPrefix(lang)} ${taskUpdated.title}",
+            notes = taskUpdated.notes,
+            dueAtMillis = updated.dueAtMillis,
+          )
         }
         enqueueImmediateSyncIfConfigured()
       }
+    } else if (markReturned) {
+      alarmScheduler.cancelLoanHeadsUp(updated.id)
     }
     return updated
   }
 
   suspend fun deleteMoneyLoan(loan: MoneyLoanEntity) {
+    alarmScheduler.cancelLoanHeadsUp(loan.id)
     if (loan.linkedTaskId.isNotBlank()) {
       val linkedTask = taskDao.getTaskById(loan.linkedTaskId)
       if (linkedTask != null) {
@@ -760,9 +786,91 @@ class TaskRepository(
   }
 
   suspend fun rescheduleAllUpcoming(): Int {
-    val upcoming = taskDao.getUpcomingAlarms(System.currentTimeMillis())
-    return alarmScheduler.rescheduleAll(upcoming)
+    val now = System.currentTimeMillis()
+    val upcoming = taskDao.getUpcomingAlarms(now)
+    var count = alarmScheduler.rescheduleAll(upcoming)
+    count += ensureAllLoanAlarmsScheduled(now)
+    return count
   }
+
+  suspend fun ensureAllLoanAlarmsScheduled(nowMillis: Long = System.currentTimeMillis()): Int {
+    val lang = settingsPreferences.getCurrentSettings().language
+    val loans = moneyLoanDao.getAllLoansSnapshot()
+    var count = 0
+    for (loan in loans) {
+      if (loan.isReturned || !loan.reminderEnabled) {
+        alarmScheduler.cancelLoanHeadsUp(loan.id)
+        continue
+      }
+      val title =
+        MoneyLoanSmsHelper.buildReminderTaskTitle(
+          personName = loan.personName,
+          amountRupees = loan.amountRupees,
+          language = lang,
+        )
+      val notes =
+        buildString {
+          if (loan.phoneNumber.isNotBlank()) append(loan.phoneNumber)
+          if (loan.phoneNumber.isNotBlank() && loan.notes.isNotBlank()) append(" • ")
+          if (loan.notes.isNotBlank()) append(loan.notes)
+        }
+      if (
+        alarmScheduler.scheduleLoanHeadsUp(
+          loanId = loan.id,
+          title = "${loanHeadsUpPrefix(lang)} $title",
+          notes = notes,
+          dueAtMillis = loan.dueAtMillis,
+          nowMillis = nowMillis,
+        ) is ScheduleResult.Scheduled
+      ) {
+        count++
+      }
+    }
+    return count
+  }
+
+  private fun loanHeadsUpPrefix(language: AppLanguage): String =
+    when (language) {
+      AppLanguage.MARATHI -> "उद्या परतफेड:"
+      AppLanguage.HINDI -> "कल वापसी:"
+      AppLanguage.ENGLISH -> "Due tomorrow:"
+    }
+
+  suspend fun exportLocalBackupJson(): Pair<String, Pair<Int, Int>> {
+    val tasks = taskDao.getAllActiveTasksSnapshot()
+    val loans = moneyLoanDao.getAllLoansSnapshot()
+    val txns = moneyLoanDao.getAllTransactionsSnapshot()
+    val settings = settingsPreferences.getCurrentSettings()
+    val json = LocalBackupManager.serialize(tasks, loans, txns, settings)
+    return json to (tasks.size to loans.size)
+  }
+
+  suspend fun importLocalBackupJson(rawJson: String): Result<Pair<Int, Int>> =
+    runCatching {
+      val parsed = LocalBackupManager.deserialize(rawJson)
+      if (parsed.tasks.isNotEmpty()) {
+        taskDao.upsertAll(parsed.tasks)
+      }
+      for (loan in parsed.loans) {
+        moneyLoanDao.upsert(loan)
+      }
+      for (txn in parsed.transactions) {
+        moneyLoanDao.upsertTransaction(txn)
+      }
+      parsed.settings?.let { s ->
+        settingsPreferences.saveUserProfile(
+          name = s.userName,
+          birthDay = s.birthDay,
+          birthMonth = s.birthMonth,
+          birthYear = s.birthYear,
+          selectedRashiIndex = s.selectedRashiIndex,
+        )
+        settingsPreferences.setLanguage(s.language)
+        settingsPreferences.setThemeMode(s.themeMode)
+      }
+      rescheduleAllUpcoming()
+      parsed.tasks.size to parsed.loans.size
+    }
 
   suspend fun saveUserProfile(
     name: String,
@@ -896,6 +1004,7 @@ class TaskRepository(
   fun scheduleDailyMorningSync() {
     val wm = workManagerProvider() ?: return
     scheduleDailyMorningWork(wm)
+    schedulePeriodicBackgroundInternetWork(wm)
   }
 
   fun enqueueMorningCatchUpSync() {
@@ -914,27 +1023,13 @@ class TaskRepository(
   fun cancelDailyMorningSync() {
     val wm = workManagerProvider() ?: return
     wm.cancelUniqueWork(PERIODIC_MORNING_SYNC_WORK_NAME)
+    wm.cancelUniqueWork(PERIODIC_BACKGROUND_INTERNET_WORK_NAME)
     wm.cancelUniqueWork(MORNING_CATCHUP_WORK_NAME)
   }
 
   fun schedulePeriodicSync() {
     val wm = workManagerProvider() ?: return
-    val constraints =
-      Constraints.Builder()
-        .setRequiredNetworkType(NetworkType.CONNECTED)
-        .setRequiresBatteryNotLow(true)
-        .build()
-    val request =
-      PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
-        .addTag(TAG_GOOGLE_SHEET_SYNC)
-        .setConstraints(constraints)
-        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-        .build()
-    wm.enqueueUniquePeriodicWork(
-      PERIODIC_SYNC_WORK_NAME,
-      ExistingPeriodicWorkPolicy.KEEP,
-      request,
-    )
+    schedulePeriodicSheetWork(wm)
   }
 
   fun enqueueImmediateSync(expedited: Boolean = false) {
@@ -1088,6 +1183,8 @@ class TaskRepository(
       return (target.timeInMillis - nowMillis).coerceAtLeast(1_000L)
     }
 
+    const val PERIODIC_BACKGROUND_INTERNET_WORK_NAME = "smaran_periodic_24h_internet_sync"
+
     fun scheduleDailyMorningWork(workManager: WorkManager) {
       val initialDelay = computeInitialDelayToMorningMillis()
       val constraints =
@@ -1103,6 +1200,44 @@ class TaskRepository(
           .build()
       workManager.enqueueUniquePeriodicWork(
         PERIODIC_MORNING_SYNC_WORK_NAME,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request,
+      )
+    }
+
+    /** Schedules a lightweight 6-hour background internet refresh so data stays fresh 24/7. */
+    fun schedulePeriodicBackgroundInternetWork(workManager: WorkManager) {
+      val constraints =
+        Constraints.Builder()
+          .setRequiredNetworkType(NetworkType.CONNECTED)
+          .build()
+      val request =
+        PeriodicWorkRequestBuilder<DailyMorningSyncWorker>(6, TimeUnit.HOURS)
+          .addTag(TAG_MORNING_INTERNET_SYNC)
+          .setConstraints(constraints)
+          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+          .build()
+      workManager.enqueueUniquePeriodicWork(
+        PERIODIC_BACKGROUND_INTERNET_WORK_NAME,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request,
+      )
+    }
+
+    /** Schedules 15-minute Google Sheets sync without pausing on low battery. */
+    fun schedulePeriodicSheetWork(workManager: WorkManager) {
+      val constraints =
+        Constraints.Builder()
+          .setRequiredNetworkType(NetworkType.CONNECTED)
+          .build()
+      val request =
+        PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+          .addTag(TAG_GOOGLE_SHEET_SYNC)
+          .setConstraints(constraints)
+          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+          .build()
+      workManager.enqueueUniquePeriodicWork(
+        PERIODIC_SYNC_WORK_NAME,
         ExistingPeriodicWorkPolicy.KEEP,
         request,
       )

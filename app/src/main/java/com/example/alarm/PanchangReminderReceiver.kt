@@ -135,20 +135,23 @@ class PanchangReminderReceiver : BroadcastReceiver() {
 
       mainHandler.post {
         if (finished.get()) return@post
-        ttsInstance =
-          TextToSpeech(appContext) { status ->
+        val preferredEngine = VoiceSelector.preferredTtsEnginePackage(appContext)
+        val initListener =
+          TextToSpeech.OnInitListener { status ->
             if (status != TextToSpeech.SUCCESS) {
               cleanup()
-              return@TextToSpeech
+              return@OnInitListener
             }
-            val engine = ttsInstance ?: run { cleanup(); return@TextToSpeech }
-            val desiredLocale =
-              when (language) {
-                AppLanguage.MARATHI -> Locale("mr", "IN")
-                AppLanguage.HINDI -> Locale("hi", "IN")
-                AppLanguage.ENGLISH -> Locale.ENGLISH
-              }
-            val langRes = engine.setLanguage(desiredLocale)
+            val engine = ttsInstance ?: run { cleanup(); return@OnInitListener }
+            val desiredLocale = VoiceSelector.targetLocaleForLanguage(language)
+            var langRes = engine.setLanguage(desiredLocale)
+            if (
+              language == AppLanguage.ENGLISH &&
+                (langRes == TextToSpeech.LANG_MISSING_DATA ||
+                  langRes == TextToSpeech.LANG_NOT_SUPPORTED)
+            ) {
+              langRes = engine.setLanguage(Locale.ENGLISH)
+            }
             val effectiveLanguage =
               if (
                 language != AppLanguage.ENGLISH &&
@@ -174,8 +177,10 @@ class PanchangReminderReceiver : BroadcastReceiver() {
                 ""
               }
             val finalAnnouncement =
-              if (effectiveBirthday.isNotEmpty()) "$effectiveBirthday $effectiveBase"
-              else effectiveBase
+              NaturalSpeechFormatter.smoothForSpeech(
+                if (effectiveBirthday.isNotEmpty()) "$effectiveBirthday $effectiveBase"
+                else effectiveBase
+              )
 
             val alarmAttributes =
               AudioAttributes.Builder()
@@ -230,6 +235,13 @@ class PanchangReminderReceiver : BroadcastReceiver() {
             if (res == TextToSpeech.ERROR) {
               cleanup()
             }
+          }
+        ttsInstance =
+          if (preferredEngine != null) {
+            runCatching { TextToSpeech(appContext, initListener, preferredEngine) }
+              .getOrElse { TextToSpeech(appContext, initListener) }
+          } else {
+            TextToSpeech(appContext, initListener)
           }
       }
     }

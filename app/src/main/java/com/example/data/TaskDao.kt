@@ -38,4 +38,10 @@ interface TaskDao {
 
   @Query("DELETE FROM tasks WHERE id = :id")
   suspend fun hardDeleteById(id: String)
+
+  @Query("SELECT * FROM tasks WHERE pendingDelete = 0 ORDER BY isCompleted ASC, triggerAtMillis ASC")
+  suspend fun getAllActiveTasksSnapshot(): List<TaskEntity>
+
+  @Query("DELETE FROM tasks")
+  suspend fun deleteAllTasks()
 }

@@ -179,6 +179,7 @@ fun SmaranScreen(
   onRefreshNews: () -> Unit,
   onListenTopHeadlines: (List<NewsArticle>) -> Unit,
   onListenNewsText: (String) -> Unit,
+  onListenNewsTextWithSpeed: (String, Float) -> Unit = { text, _ -> onListenNewsText(text) },
   onAddNewsReminder: (String) -> Unit,
   onShiftOnThisDayDate: (Int) -> Unit,
   onRefreshOnThisDay: () -> Unit,
@@ -198,6 +199,8 @@ fun SmaranScreen(
   speakingLabel: String? = null,
   onStopSpeaking: () -> Unit = {},
   onToggleInternetAutoSync: (Boolean) -> Unit = {},
+  onExportLocalBackup: () -> Unit = {},
+  onImportLocalBackup: () -> Unit = {},
   onEnsureOnlineContentLoaded: () -> Unit = {},
   onAddMoneyLoan: () -> Unit = {},
   onEditMoneyLoan: (MoneyLoanEntity) -> Unit = {},
@@ -395,6 +398,14 @@ fun SmaranScreen(
               onListenPanchang(todayInfo)
             },
             onToggleInternetAutoSync = onToggleInternetAutoSync,
+            onExportLocalBackup = {
+              drawerScope.launch { drawerState.close() }
+              onExportLocalBackup()
+            },
+            onImportLocalBackup = {
+              drawerScope.launch { drawerState.close() }
+              onImportLocalBackup()
+            },
             onOpenMoneyLedger = {
               showTimelineAndHistory = false
               drawerScope.launch {
@@ -888,6 +899,7 @@ fun SmaranScreen(
                   onRefreshNews = onRefreshNews,
                   onListenTopHeadlines = onListenTopHeadlines,
                   onListenText = onListenNewsText,
+                  onListenTextWithSpeed = onListenNewsTextWithSpeed,
                   onAddNewsReminder = onAddNewsReminder,
                   onShiftOnThisDayDate = onShiftOnThisDayDate,
                   onRefreshOnThisDay = onRefreshOnThisDay,

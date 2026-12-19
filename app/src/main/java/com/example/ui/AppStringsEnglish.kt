@@ -63,14 +63,23 @@ internal object EnglishUiStrings : UiStrings {
   override val continueBtn = "Continue"
   override val saveBtn = "Save"
   override val voiceSettingsTitle = "Reminder Voice"
-  override val voiceSettingsDesc = "Choose only the best Female or Male voice in your selected language."
+  override val voiceSettingsDesc = "Pick the best natural (Google / HD) Female or Male voice in your selected language."
   override val femaleVoiceTitle = "Female Voice"
-  override val femaleVoiceSubtitle = "Clear & warm (Offline)"
+  override val femaleVoiceSubtitle = "Clear & natural tone"
   override val maleVoiceTitle = "Male Voice"
-  override val maleVoiceSubtitle = "Deep & steady (Offline)"
+  override val maleVoiceSubtitle = "Deep & natural tone"
   override val previewVoiceBtn = "Preview Voice"
   override val voicePillFemale = "Female"
   override val voicePillMale = "Male"
+  override val voiceNaturalListTitle = "Available Natural Voices"
+  override val voiceAutoBestLabel = "Auto (Best Natural Voice)"
+  override val voiceNaturalBadge = "Natural HD"
+  override val voiceOnlineBadge = "Online"
+  override val voiceOfflineBadge = "Offline"
+  override val voiceStandardBadge = "Standard"
+  override val voiceDownloadHdBtn = "Download More HD Voices"
+  override val voiceLocalNote = "Uses your device's best Google / HD natural voices."
+  override val voiceOptionLabel: (String, Int) -> String = { gender, index -> "$gender $index" }
   override val chooseLanguageTitle = "Choose App & Voice Language"
   override val speakTaskTitle = "Speak Your Task"
   override val speakTaskSubtitle = "Tap mic & speak (e.g., Take medicine in 10 mins)"
@@ -270,7 +279,8 @@ internal object EnglishUiStrings : UiStrings {
   override val internetAllowBtn = "Allow Auto-Sync"
   override val internetDenyBtn = "Not Now"
   override val internetAutoSyncToggle = "Internet Auto-Sync"
-  override val internetAutoSyncToggleDesc = "Auto-update news, On This Day & Sheets daily at 5:30 AM and when online"
+  override val internetAutoSyncToggleDesc = "Always ON • Auto-syncs whenever you open the app and daily at 5:30 AM"
+  override val alwaysOnBadge = "Always ON"
   override val statusOnlineSynced: (String) -> String = { time -> "Online • Synced $time" }
   override val statusOffline = "Offline • Waiting for internet"
   override val lastUpdatedLabel: (String) -> String = { time -> "Updated: $time" }
@@ -432,4 +442,20 @@ internal object EnglishUiStrings : UiStrings {
   override val overdueHoursAgo: (Int) -> String = { hrs -> "${hrs}h overdue" }
   override val overdueDaysAgo: (Int) -> String = { days -> "${days}d overdue" }
   override val moneyDueBeforeGivenWarning = "Return date is before given date"
+  override val quickRoutinesTitle = "Quick Daily Routines"
+  override val readerSpeedLabel = "Speed"
+  override val readerListenFullBtn = "Listen Full News"
+  override val localBackupSectionTitle = "Local Backup & Restore"
+  override val localBackupSectionDesc =
+    "Save or restore all tasks and Money Given records locally — no cloud needed"
+  override val exportBackupBtn = "Export Backup"
+  override val importBackupBtn = "Restore"
+  override val backupExportSuccessMsg: (Int, Int) -> String = { tasks, loans ->
+    "Backup saved: $tasks tasks, $loans loans"
+  }
+  override val backupImportSuccessMsg: (Int, Int) -> String = { tasks, loans ->
+    "Restored: $tasks tasks, $loans loans"
+  }
+  override val backupErrorMsg = "Could not process backup file"
+  override val loanHeadsUpPrefix = "Due tomorrow:"
 }

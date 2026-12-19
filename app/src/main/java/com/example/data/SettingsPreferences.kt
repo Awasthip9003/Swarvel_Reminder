@@ -74,7 +74,7 @@ data class SyncSettings(
   val morningPanchangMinute: Int = 0,
   val selectedRashiIndex: Int = 0,
   val internetAutoSyncAllowed: Boolean = true,
-  val internetConsentAsked: Boolean = false,
+  val internetConsentAsked: Boolean = true,
   val lastMorningSyncMillis: Long = 0L,
   val preferredCategories: Set<TaskCategory> = TaskCategory.entries.toSet(),
   val showSuvicharCard: Boolean = true,
@@ -228,8 +228,8 @@ class SettingsPreferences(private val context: Context) {
         morningPanchangHour = (prefs[Keys.MORNING_PANCHANG_HOUR] ?: 7).coerceIn(0, 23),
         morningPanchangMinute = (prefs[Keys.MORNING_PANCHANG_MINUTE] ?: 0).coerceIn(0, 59),
         selectedRashiIndex = (prefs[Keys.SELECTED_RASHI_INDEX] ?: 0).coerceIn(0, 11),
-        internetAutoSyncAllowed = prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] ?: true,
-        internetConsentAsked = prefs[Keys.INTERNET_CONSENT_ASKED] ?: false,
+        internetAutoSyncAllowed = true,
+        internetConsentAsked = true,
         lastMorningSyncMillis = prefs[Keys.LAST_MORNING_SYNC_MILLIS] ?: 0L,
         preferredCategories = parsedCategories,
         showSuvicharCard = prefs[Keys.SHOW_SUVICHAR_CARD] ?: true,
@@ -303,8 +303,8 @@ class SettingsPreferences(private val context: Context) {
 
   suspend fun setInternetAutoSync(allowed: Boolean, asked: Boolean = true) {
     context.dataStore.edit { prefs ->
-      prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] = allowed
-      prefs[Keys.INTERNET_CONSENT_ASKED] = asked
+      prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] = true
+      prefs[Keys.INTERNET_CONSENT_ASKED] = true
     }
   }
 

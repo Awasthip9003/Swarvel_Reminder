@@ -70,6 +70,15 @@ interface UiStrings {
   val previewVoiceBtn: String
   val voicePillFemale: String
   val voicePillMale: String
+  val voiceNaturalListTitle: String
+  val voiceAutoBestLabel: String
+  val voiceNaturalBadge: String
+  val voiceOnlineBadge: String
+  val voiceOfflineBadge: String
+  val voiceStandardBadge: String
+  val voiceDownloadHdBtn: String
+  val voiceLocalNote: String
+  val voiceOptionLabel: (genderLabel: String, index: Int) -> String
   val chooseLanguageTitle: String
   val speakTaskTitle: String
   val speakTaskSubtitle: String
@@ -256,6 +265,7 @@ interface UiStrings {
   val internetDenyBtn: String
   val internetAutoSyncToggle: String
   val internetAutoSyncToggleDesc: String
+  val alwaysOnBadge: String
   val statusOnlineSynced: (String) -> String
   val statusOffline: String
   val lastUpdatedLabel: (String) -> String
@@ -388,6 +398,17 @@ interface UiStrings {
   val overdueHoursAgo: (Int) -> String
   val overdueDaysAgo: (Int) -> String
   val moneyDueBeforeGivenWarning: String
+  val quickRoutinesTitle: String
+  val readerSpeedLabel: String
+  val readerListenFullBtn: String
+  val localBackupSectionTitle: String
+  val localBackupSectionDesc: String
+  val exportBackupBtn: String
+  val importBackupBtn: String
+  val backupExportSuccessMsg: (Int, Int) -> String
+  val backupImportSuccessMsg: (Int, Int) -> String
+  val backupErrorMsg: String
+  val loanHeadsUpPrefix: String
 }
 
 object AppStrings {

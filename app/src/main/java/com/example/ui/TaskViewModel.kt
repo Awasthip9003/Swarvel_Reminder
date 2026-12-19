@@ -129,6 +129,7 @@ class TaskViewModel(
   val newsUiState: StateFlow<NewsUiState> = _newsUiState.asStateFlow()
 
   private var lastKnownDayKey: Int = dayKeyFor(System.currentTimeMillis())
+  private var lastAppOpenSyncMillis: Long = 0L
   private var isNetworkCallbackRegistered = false
   private val fullSyncMutex = Mutex()
 
@@ -142,11 +143,8 @@ class TaskViewModel(
           viewModelScope.launch {
             val settings = repository.settingsFlow.first()
             if (settings.internetAutoSyncAllowed) {
-              val needRefresh =
-                settings.isMorningSyncNeededForToday() ||
-                  _newsUiState.value.articles.isEmpty() ||
-                  _newsUiState.value.onThisDayFeed == null
-              synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
+              lastAppOpenSyncMillis = System.currentTimeMillis()
+              synchronizeAllData(forceRefresh = true, showCompletionBanner = false)
             }
           }
         }
@@ -165,11 +163,8 @@ class TaskViewModel(
           viewModelScope.launch {
             val settings = repository.settingsFlow.first()
             if (settings.internetAutoSyncAllowed) {
-              val needRefresh =
-                settings.isMorningSyncNeededForToday() ||
-                  _newsUiState.value.articles.isEmpty() ||
-                  _newsUiState.value.onThisDayFeed == null
-              synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
+              lastAppOpenSyncMillis = System.currentTimeMillis()
+              synchronizeAllData(forceRefresh = true, showCompletionBanner = false)
             }
           }
         }
@@ -189,6 +184,13 @@ class TaskViewModel(
         if (latest > lastFullSyncMillisFlow.value) {
           lastFullSyncMillisFlow.value = latest
         }
+      }
+    }
+
+    // Keep any placed Home screen widget updated whenever reminders change.
+    viewModelScope.launch {
+      repository.tasksFlow.collect {
+        com.example.widget.SmaranHomeWidgetProvider.requestRefresh(appContext)
       }
     }
 
@@ -329,11 +331,17 @@ class TaskViewModel(
       viewModelScope.launch {
         val settings = repository.settingsFlow.first()
         if (settings.internetAutoSyncAllowed) {
-          val needRefresh =
-            settings.isMorningSyncNeededForToday() ||
+          val now = System.currentTimeMillis()
+          val shouldForceSync =
+            lastAppOpenSyncMillis == 0L ||
+              (now - lastAppOpenSyncMillis) >= APP_OPEN_SYNC_COOLDOWN_MS ||
+              settings.isMorningSyncNeededForToday(now) ||
               _newsUiState.value.articles.isEmpty() ||
               _newsUiState.value.onThisDayFeed == null
-          synchronizeAllData(forceRefresh = needRefresh, showCompletionBanner = false)
+          if (shouldForceSync) {
+            lastAppOpenSyncMillis = now
+            synchronizeAllData(forceRefresh = true, showCompletionBanner = false)
+          }
         }
       }
     }
@@ -1034,6 +1042,28 @@ class TaskViewModel(
     return succeeded
   }
 
+  fun exportLocalBackup(onReady: (String, Int, Int) -> Unit, onError: () -> Unit) {
+    viewModelScope.launch {
+      runCatching { repository.exportLocalBackupJson() }
+        .onSuccess { (json, counts) -> onReady(json, counts.first, counts.second) }
+        .onFailure { onError() }
+    }
+  }
+
+  fun importLocalBackup(rawJson: String) {
+    viewModelScope.launch {
+      val strings = AppStrings.forLanguage(repository.settingsFlow.first().language)
+      val result = repository.importLocalBackupJson(rawJson)
+      result
+        .onSuccess { (tasks, loans) ->
+          bannerMessageFlow.value = strings.backupImportSuccessMsg(tasks, loans)
+        }
+        .onFailure {
+          bannerMessageFlow.value = strings.backupErrorMsg
+        }
+    }
+  }
+
   private fun checkIsOnline(): Boolean {
     val cm = connectivityManager ?: return true
     val network = cm.activeNetwork ?: return false
@@ -1060,6 +1090,10 @@ class TaskViewModel(
       hasNotificationPermission = hasNotifications,
       canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
     )
+  }
+
+  private companion object {
+    const val APP_OPEN_SYNC_COOLDOWN_MS = 30_000L
   }
 
   class Factory(

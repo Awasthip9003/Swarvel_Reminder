@@ -18,6 +18,7 @@ class BootReceiver : BroadcastReceiver() {
     val action = intent?.action ?: return
     if (
       action != Intent.ACTION_BOOT_COMPLETED &&
+        action != Intent.ACTION_MY_PACKAGE_REPLACED &&
         action != AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
     ) {
       return
@@ -27,17 +28,47 @@ class BootReceiver : BroadcastReceiver() {
     val pendingResult = goAsync()
     CoroutineScope(Dispatchers.IO).launch {
       try {
-        val dao = AppDatabase.getInstance(appContext).taskDao()
-        val upcoming = dao.getUpcomingAlarms(System.currentTimeMillis())
-        val count = AlarmScheduler(appContext).rescheduleAll(upcoming)
+        val db = AppDatabase.getInstance(appContext)
+        val dao = db.taskDao()
+        val now = System.currentTimeMillis()
+        val upcoming = dao.getUpcomingAlarms(now)
+        val scheduler = AlarmScheduler(appContext)
+        val count = scheduler.rescheduleAll(upcoming)
         val settings = SettingsPreferences(appContext).getCurrentSettings()
+        val headsUpPrefix =
+          when (settings.language) {
+            com.example.data.AppLanguage.MARATHI -> "उद्या परतफेड:"
+            com.example.data.AppLanguage.HINDI -> "कल वापसी:"
+            com.example.data.AppLanguage.ENGLISH -> "Due tomorrow:"
+          }
+        db.moneyLoanDao().getAllLoansSnapshot().forEach { loan ->
+          if (!loan.isReturned && loan.reminderEnabled) {
+            val title =
+              com.example.data.MoneyLoanSmsHelper.buildReminderTaskTitle(
+                personName = loan.personName,
+                amountRupees = loan.amountRupees,
+                language = settings.language,
+              )
+            scheduler.scheduleLoanHeadsUp(
+              loanId = loan.id,
+              title = "$headsUpPrefix $title",
+              notes = loan.notes,
+              dueAtMillis = loan.dueAtMillis,
+              nowMillis = now,
+            )
+          }
+        }
         if (settings.morningPanchangEnabled) {
           PanchangAlarmScheduler(appContext)
             .scheduleDaily(settings.morningPanchangHour, settings.morningPanchangMinute)
         }
-        if (settings.internetAutoSyncAllowed) {
-          runCatching { WorkManager.getInstance(appContext) }.getOrNull()?.let { wm ->
+        runCatching { WorkManager.getInstance(appContext) }.getOrNull()?.let { wm ->
+          if (settings.internetAutoSyncAllowed) {
             TaskRepository.scheduleDailyMorningWork(wm)
+            TaskRepository.schedulePeriodicBackgroundInternetWork(wm)
+          }
+          if (settings.sheetWebAppUrl.isNotBlank() && settings.autoSyncEnabled) {
+            TaskRepository.schedulePeriodicSheetWork(wm)
           }
         }
         Log.d(TAG, "Rescheduled $count upcoming exact alarms on $action")

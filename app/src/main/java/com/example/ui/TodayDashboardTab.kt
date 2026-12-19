@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -275,6 +276,58 @@ fun TodayDashboardTab(
           onSelectCategory = onSelectCategory,
           onOpenHomePreferences = onOpenHomePreferences,
         )
+      }
+
+      // 2b. Compact One-Tap Daily Routine Templates
+      item(key = "quick_routine_templates") {
+        val templates =
+          remember(uiState.syncSettings.language) {
+            RoutineTemplateCatalog.forLanguage(uiState.syncSettings.language)
+          }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = strings.quickRoutinesTitle,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+          )
+          LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth().testTag("quick_routine_templates_row"),
+          ) {
+            items(templates, key = { it.id }) { template ->
+              ThreeDSoftPill(
+                onClick = {
+                  onAddFestivalReminder(template.title, template.computeNextTriggerMillis())
+                },
+                selected = false,
+                modifier = Modifier.testTag("routine_template_${template.id}"),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = template.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = template.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                  )
+                }
+              }
+            }
+          }
+        }
       }
 
       // 3. Three Metric Summary Cards (Adherence / Completed / Overdue)

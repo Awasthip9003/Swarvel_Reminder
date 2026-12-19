@@ -2,6 +2,7 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,7 +22,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,11 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alarm.VoiceSelector
 import com.example.alarm.VoiceSpeaker
 import com.example.alarm.VoiceTaskParser
 import com.example.data.AppLanguage
@@ -140,14 +142,23 @@ class MainActivity : ComponentActivity() {
         var showExitConfirmDialog by remember { mutableStateOf(false) }
         var voiceDialogStatus by remember { mutableStateOf<String?>(null) }
         var pendingPdfWriter by remember { mutableStateOf<((OutputStream) -> Unit)?>(null) }
+        var pendingBackupPayload by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+        var pendingWidgetAction by rememberSaveable {
+          mutableStateOf(
+            intent?.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
+          )
+        }
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
         val speakingLabel by voiceSpeaker.speakingLabel.collectAsStateWithLifecycle()
+        val availableVoices by voiceSpeaker.availableVoices.collectAsStateWithLifecycle()
         DisposableEffect(Unit) { onDispose { voiceSpeaker.shutdown() } }
 
-        LaunchedEffect(showVoiceDialog) {
-          if (!showVoiceDialog) {
+        LaunchedEffect(showVoiceDialog, uiState.syncSettings.language) {
+          if (showVoiceDialog) {
+            voiceSpeaker.refreshAvailableVoices(uiState.syncSettings.language)
+          } else {
             voiceDialogStatus = null
           }
         }
@@ -175,6 +186,14 @@ class MainActivity : ComponentActivity() {
             } else {
               viewModel.showMessage(strings.msgNotifDenied)
             }
+          }
+
+        // Runtime permission launcher for RECORD_AUDIO requested before opening the voice Dialog.
+        val voiceMicPermissionLauncher =
+          rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+          ) {
+            showVoiceCaptureDialog = true
           }
 
         // Settings launcher for SCHEDULE_EXACT_ALARM (Android 12+).
@@ -205,6 +224,53 @@ class MainActivity : ComponentActivity() {
             }
           }
 
+        // Zero-permission SAF Local JSON Backup exporter.
+        val exportBackupLauncher =
+          rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json")
+          ) { uri ->
+            val payload = pendingBackupPayload
+            pendingBackupPayload = null
+            if (uri != null && payload != null) {
+              val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+              val saved =
+                runCatching {
+                    contentResolver.openOutputStream(uri)?.use { stream ->
+                      stream.write(payload.first.toByteArray(Charsets.UTF_8))
+                      stream.flush()
+                    } ?: error("Unable to open backup stream")
+                    true
+                  }
+                  .getOrDefault(false)
+              viewModel.showMessage(
+                if (saved) strings.backupExportSuccessMsg(payload.second, payload.third)
+                else strings.backupErrorMsg
+              )
+            }
+          }
+
+        // Zero-permission SAF Local JSON Backup importer.
+        val importBackupLauncher =
+          rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+          ) { uri ->
+            if (uri != null) {
+              val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+              val rawJson =
+                runCatching {
+                    contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                      it.readText()
+                    }
+                  }
+                  .getOrNull()
+              if (!rawJson.isNullOrBlank()) {
+                viewModel.importLocalBackup(rawJson)
+              } else {
+                viewModel.showMessage(strings.backupErrorMsg)
+              }
+            }
+          }
+
         val entryStage =
           when {
             showSplash || !uiState.isSettingsLoaded -> EntryStage.SPLASH
@@ -212,6 +278,40 @@ class MainActivity : ComponentActivity() {
             showContactPage -> EntryStage.CONTACT
             else -> EntryStage.HOME
           }
+
+        LaunchedEffect(entryStage, pendingWidgetAction) {
+          if (entryStage == EntryStage.HOME && !pendingWidgetAction.isNullOrBlank()) {
+            val action = pendingWidgetAction
+            pendingWidgetAction = null
+            intent?.removeExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
+            when (action) {
+              com.example.widget.SmaranHomeWidgetProvider.ACTION_ADD_TASK -> {
+                editingTask = null
+                prefilledTitle = ""
+                prefilledTriggerAtMillis = null
+                showAddSheet = true
+              }
+              com.example.widget.SmaranHomeWidgetProvider.ACTION_VOICE_ADD -> {
+                val hasMic =
+                  runCatching {
+                      ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.RECORD_AUDIO,
+                      ) == PackageManager.PERMISSION_GRANTED
+                    }
+                    .getOrDefault(false)
+                if (hasMic) {
+                  showVoiceCaptureDialog = true
+                } else {
+                  runCatching {
+                      voiceMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    .onFailure { showVoiceCaptureDialog = true }
+                }
+              }
+            }
+          }
+        }
 
         BackHandler(
           enabled =
@@ -285,7 +385,24 @@ class MainActivity : ComponentActivity() {
                   showAddSheet = true
                 },
                 onVoiceCreateClick = {
-                  showVoiceCaptureDialog = true
+                  val hasMic =
+                    runCatching {
+                        ContextCompat.checkSelfPermission(
+                          this@MainActivity,
+                          Manifest.permission.RECORD_AUDIO,
+                        ) == PackageManager.PERMISSION_GRANTED
+                      }
+                      .getOrDefault(false)
+                  if (hasMic) {
+                    showVoiceCaptureDialog = true
+                  } else {
+                    runCatching {
+                        voiceMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                      }
+                      .onFailure {
+                        showVoiceCaptureDialog = true
+                      }
+                  }
                 },
                 onEditTask = { task ->
                   editingTask = task
@@ -382,6 +499,16 @@ class MainActivity : ComponentActivity() {
                     label = text.take(45),
                   ) { status -> viewModel.showMessage(status) }
                 },
+                onListenNewsTextWithSpeed = { text, speed ->
+                  voiceSpeaker.speakRawText(
+                    rawText = text,
+                    language = uiState.syncSettings.language,
+                    voiceGender = uiState.syncSettings.voiceGender,
+                    preferredVoiceName = uiState.syncSettings.preferredVoiceName,
+                    label = text.take(45),
+                    speechRateOverride = speed,
+                  ) { status -> viewModel.showMessage(status) }
+                },
                 onAddNewsReminder = { headline ->
                   editingTask = null
                   prefilledTitle = headline.take(90)
@@ -422,8 +549,29 @@ class MainActivity : ComponentActivity() {
                 isSpeaking = isSpeaking,
                 speakingLabel = speakingLabel,
                 onStopSpeaking = voiceSpeaker::stop,
-                onToggleInternetAutoSync = { allowed ->
-                  viewModel.setInternetAutoSync(allowed = allowed, asked = true)
+                onToggleInternetAutoSync = {
+                  viewModel.setInternetAutoSync(allowed = true, asked = true)
+                },
+                onExportLocalBackup = {
+                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+                  viewModel.exportLocalBackup(
+                    onReady = { json, tasksCount, loansCount ->
+                      pendingBackupPayload = Triple(json, tasksCount, loansCount)
+                      runCatching { exportBackupLauncher.launch("swarvel_backup.json") }
+                        .onFailure {
+                          pendingBackupPayload = null
+                          viewModel.showMessage(strings.backupErrorMsg)
+                        }
+                    },
+                    onError = { viewModel.showMessage(strings.backupErrorMsg) },
+                  )
+                },
+                onImportLocalBackup = {
+                  val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+                  runCatching {
+                      importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                    }
+                    .onFailure { viewModel.showMessage(strings.backupErrorMsg) }
                 },
                 onEnsureOnlineContentLoaded = viewModel::ensureOnlineContentLoaded,
                 onAddMoneyLoan = {
@@ -636,42 +784,6 @@ class MainActivity : ComponentActivity() {
                 onUndoTaskAction = viewModel::undoLastTaskAction,
               )
 
-              if (!uiState.syncSettings.internetConsentAsked) {
-                val strings = AppStrings.forLanguage(uiState.syncSettings.language)
-                AlertDialog(
-                  onDismissRequest = {
-                    viewModel.setInternetAutoSync(allowed = true, asked = true)
-                  },
-                  icon = {
-                    Icon(
-                      imageVector = Icons.Rounded.Wifi,
-                      contentDescription = null,
-                      tint = MaterialTheme.colorScheme.primary,
-                    )
-                  },
-                  title = {
-                    Text(text = strings.internetSyncTitle, fontWeight = FontWeight.Bold)
-                  },
-                  text = { Text(text = strings.internetSyncDesc) },
-                  confirmButton = {
-                    Button(
-                      onClick = { viewModel.setInternetAutoSync(allowed = true, asked = true) },
-                      modifier = Modifier.testTag("allow_internet_sync_button"),
-                    ) {
-                      Text(strings.internetAllowBtn)
-                    }
-                  },
-                  dismissButton = {
-                    TextButton(
-                      onClick = { viewModel.setInternetAutoSync(allowed = false, asked = true) },
-                      modifier = Modifier.testTag("deny_internet_sync_button"),
-                    ) {
-                      Text(strings.internetDenyBtn)
-                    }
-                  },
-                )
-              }
-
               if (showVoiceCaptureDialog) {
                 val strings = AppStrings.forLanguage(uiState.syncSettings.language)
                 VoiceTaskCaptureDialog(
@@ -841,8 +953,12 @@ class MainActivity : ComponentActivity() {
               if (showVoiceDialog) {
                 VoiceSettingsDialog(
                   settings = uiState.syncSettings,
+                  availableVoices = availableVoices,
                   isSpeaking = isSpeaking,
                   statusMessage = voiceDialogStatus,
+                  onDownloadHdVoices = {
+                    VoiceSelector.openInstallVoiceDataOrSettings(this@MainActivity)
+                  },
                   onDismiss = { showVoiceDialog = false },
                   onPreview = { gender, preferredVoiceName ->
                     val sampleTask =

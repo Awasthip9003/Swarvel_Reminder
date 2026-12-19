@@ -62,14 +62,23 @@ internal object MarathiUiStrings : UiStrings {
   override val continueBtn = "पुढे जा"
   override val saveBtn = "सेव्ह करा"
   override val voiceSettingsTitle = "रिमाइंडर आवाज निवडा"
-  override val voiceSettingsDesc = "निवडलेल्या भाषेतील फक्त सर्वोत्तम महिला किंवा पुरुष आवाज निवडा."
+  override val voiceSettingsDesc = "निवडलेल्या भाषेतील सर्वोत्तम नैसर्गिक (Google / HD) महिला किंवा पुरुष आवाज निवडा."
   override val femaleVoiceTitle = "महिला आवाज"
-  override val femaleVoiceSubtitle = "स्पष्ट व मधुर स्वर (ऑफलाइन)"
+  override val femaleVoiceSubtitle = "स्पष्ट व मधुर नैसर्गिक स्वर"
   override val maleVoiceTitle = "पुरुष आवाज"
-  override val maleVoiceSubtitle = "गंभीर व स्पष्ट स्वर (ऑफलाइन)"
+  override val maleVoiceSubtitle = "गंभीर व स्पष्ट नैसर्गिक स्वर"
   override val previewVoiceBtn = "आवाज ऐका"
   override val voicePillFemale = "महिला आवाज"
   override val voicePillMale = "पुरुष आवाज"
+  override val voiceNaturalListTitle = "उपलब्ध नैसर्गिक आवाज"
+  override val voiceAutoBestLabel = "स्वयंचलित (सर्वोत्तम नैसर्गिक आवाज)"
+  override val voiceNaturalBadge = "नैसर्गिक HD"
+  override val voiceOnlineBadge = "ऑनलाइन"
+  override val voiceOfflineBadge = "ऑफलाइन"
+  override val voiceStandardBadge = "स्टँडर्ड"
+  override val voiceDownloadHdBtn = "अधिक HD नैसर्गिक आवाज डाउनलोड करा"
+  override val voiceLocalNote = "टीप: येथे फोनमधील सर्वोत्तम Google / HD नैसर्गिक आवाज वापरले जातात."
+  override val voiceOptionLabel: (String, Int) -> String = { gender, index -> "$gender $index" }
   override val chooseLanguageTitle = "अॅप आणि व्हॉइस भाषा निवडा"
   override val speakTaskTitle = "बोलून काम जोडा"
   override val speakTaskSubtitle = "माइक दाबा आणि काम व वेळ सांगा (उदा. १० मिनिटांनी औषध घेणे)"
@@ -270,7 +279,8 @@ internal object MarathiUiStrings : UiStrings {
   override val internetAllowBtn = "परवानगी द्या"
   override val internetDenyBtn = "आत्ता नको"
   override val internetAutoSyncToggle = "इंटरनेट ऑटो-सिंक"
-  override val internetAutoSyncToggleDesc = "दररोज सकाळी ५:३० वा. व ऑनलाइन असताना बातम्या, दिनविशेष व सर्व डेटा आपोआप अपडेट करा"
+  override val internetAutoSyncToggleDesc = "कायम ऑन • अॅप ओपन करताच व दररोज सकाळी ५:३० वा. सर्व डेटा आपोआप अपडेट होतो"
+  override val alwaysOnBadge = "कायम ऑन"
   override val statusOnlineSynced: (String) -> String = { time -> "ऑनलाइन • अपडेट $time" }
   override val statusOffline = "ऑफलाइन • इंटरनेट उपलब्ध नाही"
   override val lastUpdatedLabel: (String) -> String = { time -> "अपडेट: $time" }
@@ -432,4 +442,20 @@ internal object MarathiUiStrings : UiStrings {
   override val overdueHoursAgo: (Int) -> String = { hrs -> "$hrs ता. उशीर" }
   override val overdueDaysAgo: (Int) -> String = { days -> "$days दि. उशीर" }
   override val moneyDueBeforeGivenWarning = "परतफेड तारीख दिलेल्या तारखेपूर्वी आहे"
+  override val quickRoutinesTitle = "दैनंदिन जलद कामे"
+  override val readerSpeedLabel = "वेग"
+  override val readerListenFullBtn = "पूर्ण बातमी ऐका"
+  override val localBackupSectionTitle = "लोकल बॅकअप व रिस्टोअर"
+  override val localBackupSectionDesc =
+    "क्लाउडशिवाय सर्व कामे व दिलेले पैसे फाइलमध्ये सेव्ह किंवा रिस्टोअर करा"
+  override val exportBackupBtn = "बॅकअप सेव्ह करा"
+  override val importBackupBtn = "रिस्टोअर करा"
+  override val backupExportSuccessMsg: (Int, Int) -> String = { tasks, loans ->
+    "बॅकअप सेव्ह झाला: $tasks कामे, $loans नोंदी"
+  }
+  override val backupImportSuccessMsg: (Int, Int) -> String = { tasks, loans ->
+    "रिस्टोअर पूर्ण: $tasks कामे, $loans नोंदी"
+  }
+  override val backupErrorMsg = "बॅकअप फाइल प्रक्रिया पूर्ण झाली नाही"
+  override val loanHeadsUpPrefix = "उद्या परतफेड:"
 }
