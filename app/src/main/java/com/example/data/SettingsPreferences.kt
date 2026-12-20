@@ -45,16 +45,6 @@ enum class VoiceGender(val code: String) {
   }
 }
 
-enum class VoiceProvider(val code: String) {
-  SYSTEM("system"),
-  ELEVENLABS("elevenlabs");
-
-  companion object {
-    fun fromCode(code: String?): VoiceProvider =
-      entries.firstOrNull { it.code == code } ?: SYSTEM
-  }
-}
-
 enum class AppThemeMode(val code: String) {
   SYSTEM("system"),
   LIGHT("light"),
@@ -78,8 +68,6 @@ data class SyncSettings(
   val language: AppLanguage = AppLanguage.MARATHI,
   val voiceGender: VoiceGender = VoiceGender.FEMALE,
   val preferredVoiceName: String = "",
-  val voiceProvider: VoiceProvider = VoiceProvider.SYSTEM,
-  val elevenLabsVoiceId: String = "",
   val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
   val morningPanchangEnabled: Boolean = true,
   val morningPanchangHour: Int = 7,
@@ -193,8 +181,6 @@ class SettingsPreferences(private val context: Context) {
     val APP_LANGUAGE = stringPreferencesKey("app_language")
     val VOICE_GENDER = stringPreferencesKey("voice_gender")
     val PREFERRED_VOICE_NAME = stringPreferencesKey("preferred_voice_name")
-    val VOICE_PROVIDER = stringPreferencesKey("voice_provider")
-    val ELEVENLABS_VOICE_ID = stringPreferencesKey("elevenlabs_voice_id")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val MORNING_PANCHANG_ENABLED = booleanPreferencesKey("morning_panchang_enabled")
     val MORNING_PANCHANG_HOUR = androidx.datastore.preferences.core.intPreferencesKey("morning_panchang_hour")
@@ -237,8 +223,6 @@ class SettingsPreferences(private val context: Context) {
         language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
         voiceGender = VoiceGender.fromCode(prefs[Keys.VOICE_GENDER]),
         preferredVoiceName = prefs[Keys.PREFERRED_VOICE_NAME] ?: "",
-        voiceProvider = VoiceProvider.fromCode(prefs[Keys.VOICE_PROVIDER]),
-        elevenLabsVoiceId = prefs[Keys.ELEVENLABS_VOICE_ID] ?: "",
         themeMode = AppThemeMode.fromCode(prefs[Keys.THEME_MODE]),
         morningPanchangEnabled = prefs[Keys.MORNING_PANCHANG_ENABLED] ?: true,
         morningPanchangHour = (prefs[Keys.MORNING_PANCHANG_HOUR] ?: 7).coerceIn(0, 23),
@@ -292,17 +276,10 @@ class SettingsPreferences(private val context: Context) {
     context.dataStore.edit { prefs -> prefs[Keys.APP_LANGUAGE] = language.code }
   }
 
-  suspend fun setVoicePreference(
-    gender: VoiceGender,
-    preferredVoiceName: String = "",
-    voiceProvider: VoiceProvider = VoiceProvider.SYSTEM,
-    elevenLabsVoiceId: String = "",
-  ) {
+  suspend fun setVoicePreference(gender: VoiceGender, preferredVoiceName: String = "") {
     context.dataStore.edit { prefs ->
       prefs[Keys.VOICE_GENDER] = gender.code
       prefs[Keys.PREFERRED_VOICE_NAME] = preferredVoiceName.trim()
-      prefs[Keys.VOICE_PROVIDER] = voiceProvider.code
-      prefs[Keys.ELEVENLABS_VOICE_ID] = elevenLabsVoiceId.trim()
     }
   }
 

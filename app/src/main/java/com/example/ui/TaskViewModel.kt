@@ -659,17 +659,8 @@ class TaskViewModel(
   fun setVoicePreference(
     gender: com.example.data.VoiceGender,
     preferredVoiceName: String = "",
-    voiceProvider: com.example.data.VoiceProvider = com.example.data.VoiceProvider.SYSTEM,
-    elevenLabsVoiceId: String = "",
   ) {
-    viewModelScope.launch {
-      repository.setVoicePreference(
-        gender = gender,
-        preferredVoiceName = preferredVoiceName,
-        voiceProvider = voiceProvider,
-        elevenLabsVoiceId = elevenLabsVoiceId,
-      )
-    }
+    viewModelScope.launch { repository.setVoicePreference(gender, preferredVoiceName) }
   }
 
   fun setThemeMode(themeMode: com.example.data.AppThemeMode) {

@@ -156,23 +156,11 @@ class MainActivity : ComponentActivity() {
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
         val speakingLabel by voiceSpeaker.speakingLabel.collectAsStateWithLifecycle()
         val availableVoices by voiceSpeaker.availableVoices.collectAsStateWithLifecycle()
-        val elevenLabsVoices by voiceSpeaker.elevenLabsVoices.collectAsStateWithLifecycle()
         DisposableEffect(Unit) { onDispose { voiceSpeaker.shutdown() } }
-
-        LaunchedEffect(
-          uiState.syncSettings.voiceProvider,
-          uiState.syncSettings.elevenLabsVoiceId,
-        ) {
-          voiceSpeaker.updateExternalVoiceConfig(
-            voiceProvider = uiState.syncSettings.voiceProvider,
-            elevenLabsVoiceId = uiState.syncSettings.elevenLabsVoiceId,
-          )
-        }
 
         LaunchedEffect(showVoiceDialog, uiState.syncSettings.language) {
           if (showVoiceDialog) {
             voiceSpeaker.refreshAvailableVoices(uiState.syncSettings.language)
-            voiceSpeaker.refreshElevenLabsVoices()
           } else {
             voiceDialogStatus = null
           }
@@ -907,15 +895,13 @@ class MainActivity : ComponentActivity() {
                 VoiceSettingsDialog(
                   settings = uiState.syncSettings,
                   availableVoices = availableVoices,
-                  elevenLabsVoices = elevenLabsVoices,
-                  isElevenLabsConfigured = voiceSpeaker.isElevenLabsConfigured,
                   isSpeaking = isSpeaking,
                   statusMessage = voiceDialogStatus,
                   onDownloadHdVoices = {
                     VoiceSelector.openInstallVoiceDataOrSettings(this@MainActivity)
                   },
                   onDismiss = { showVoiceDialog = false },
-                  onPreview = { gender, preferredVoiceName, voiceProvider, elevenLabsVoiceId ->
+                  onPreview = { gender, preferredVoiceName ->
                     val sampleTask =
                       uiState.nextUpcomingTask?.title
                         ?: when (uiState.syncSettings.language) {
@@ -929,18 +915,11 @@ class MainActivity : ComponentActivity() {
                       language = uiState.syncSettings.language,
                       voiceGender = gender,
                       preferredVoiceName = preferredVoiceName,
-                      voiceProviderOverride = voiceProvider,
-                      elevenLabsVoiceIdOverride = elevenLabsVoiceId,
                       onStatus = { status -> voiceDialogStatus = status },
                     )
                   },
-                  onSave = { gender, preferredVoiceName, voiceProvider, elevenLabsVoiceId ->
-                    viewModel.setVoicePreference(
-                      gender = gender,
-                      preferredVoiceName = preferredVoiceName,
-                      voiceProvider = voiceProvider,
-                      elevenLabsVoiceId = elevenLabsVoiceId,
-                    )
+                  onSave = { gender, preferredVoiceName ->
+                    viewModel.setVoicePreference(gender, preferredVoiceName)
                     showVoiceDialog = false
                   },
                 )

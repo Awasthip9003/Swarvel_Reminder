@@ -78,14 +78,6 @@ interface UiStrings {
   val voiceStandardBadge: String
   val voiceDownloadHdBtn: String
   val voiceLocalNote: String
-  val voiceProviderSectionTitle: String
-  val voiceProviderSystemLabel: String
-  val voiceProviderElevenLabsLabel: String
-  val elevenLabsVoicesTitle: String
-  val elevenLabsReadyBadge: String
-  val elevenLabsKeyMissingMsg: String
-  val elevenLabsAiBadge: String
-  val elevenLabsFallbackNote: String
   val voiceOptionLabel: (genderLabel: String, index: Int) -> String
   val chooseLanguageTitle: String
   val speakTaskTitle: String

@@ -17,11 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,10 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.alarm.AvailableVoiceOption
-import com.example.alarm.ElevenLabsVoiceOption
 import com.example.data.SyncSettings
 import com.example.data.VoiceGender
-import com.example.data.VoiceProvider
 import com.example.ui.theme.Azure3DDeep
 import com.example.ui.theme.Azure3DMid
 import com.example.ui.theme.Azure3DTop
@@ -69,49 +65,30 @@ import com.example.ui.theme.ThreeDSoftPill
 fun VoiceSettingsDialog(
   settings: SyncSettings,
   availableVoices: List<AvailableVoiceOption> = emptyList(),
-  elevenLabsVoices: List<ElevenLabsVoiceOption> = emptyList(),
-  isElevenLabsConfigured: Boolean = false,
   isSpeaking: Boolean = false,
   statusMessage: String? = null,
   onDownloadHdVoices: () -> Unit = {},
   onDismiss: () -> Unit,
-  onPreview: (
-    gender: VoiceGender,
-    preferredVoiceName: String,
-    voiceProvider: VoiceProvider,
-    elevenLabsVoiceId: String,
-  ) -> Unit,
-  onSave: (
-    gender: VoiceGender,
-    preferredVoiceName: String,
-    voiceProvider: VoiceProvider,
-    elevenLabsVoiceId: String,
-  ) -> Unit,
+  onPreview: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
+  onSave: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
 ) {
   val strings = AppStrings.forLanguage(settings.language)
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  var selectedProvider by remember(settings.voiceProvider) { mutableStateOf(settings.voiceProvider) }
   var selectedGender by remember(settings.voiceGender) { mutableStateOf(settings.voiceGender) }
-  var selectedVoiceName by remember(settings.preferredVoiceName) {
-    mutableStateOf(settings.preferredVoiceName)
-  }
-  var selectedElevenVoiceId by remember(settings.elevenLabsVoiceId) {
-    mutableStateOf(settings.elevenLabsVoiceId)
-  }
 
-  val filteredVoices =
-    remember(availableVoices, selectedGender) {
-      val matching = availableVoices.filter { it.detectedGender == selectedGender }
-      val pool = if (matching.isNotEmpty()) matching else availableVoices
-      pool.take(6)
+  val bestFemaleVoice =
+    remember(availableVoices) {
+      availableVoices.firstOrNull { it.detectedGender == VoiceGender.FEMALE }
+        ?: availableVoices.firstOrNull()
+    }
+  val bestMaleVoice =
+    remember(availableVoices) {
+      availableVoices.firstOrNull { it.detectedGender == VoiceGender.MALE }
+        ?: availableVoices.getOrNull(1)
+        ?: availableVoices.firstOrNull()
     }
 
-  val filteredElevenVoices =
-    remember(elevenLabsVoices, selectedGender) {
-      val matching = elevenLabsVoices.filter { it.gender == selectedGender }
-      val pool = if (matching.isNotEmpty()) matching else elevenLabsVoices
-      pool.take(8)
-    }
+  val badgeGreen = if (isDark) Color(0xFF34D399) else Emerald3DTop
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -177,129 +154,6 @@ fun VoiceSettingsDialog(
           )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = strings.voiceProviderSectionTitle,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            ThreeDSoftPill(
-              onClick = { selectedProvider = VoiceProvider.SYSTEM },
-              selected = selectedProvider == VoiceProvider.SYSTEM,
-              accentColor = MaterialTheme.colorScheme.primary,
-              shape = RoundedCornerShape(14.dp),
-              cornerRadius = 14.dp,
-              modifier = Modifier.weight(1f).testTag("voice_provider_system_button"),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.RecordVoiceOver,
-                  contentDescription = null,
-                  tint =
-                    if (selectedProvider == VoiceProvider.SYSTEM) Color.White
-                    else MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                  text = strings.voiceProviderSystemLabel,
-                  style = MaterialTheme.typography.labelMedium,
-                  fontWeight = FontWeight.Bold,
-                  color =
-                    if (selectedProvider == VoiceProvider.SYSTEM) Color.White
-                    else MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-            }
-
-            ThreeDSoftPill(
-              onClick = { selectedProvider = VoiceProvider.ELEVENLABS },
-              selected = selectedProvider == VoiceProvider.ELEVENLABS,
-              accentColor = CoralAccentStart,
-              shape = RoundedCornerShape(14.dp),
-              cornerRadius = 14.dp,
-              modifier = Modifier.weight(1f).testTag("voice_provider_elevenlabs_button"),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.AutoAwesome,
-                  contentDescription = null,
-                  tint =
-                    if (selectedProvider == VoiceProvider.ELEVENLABS) Color.White
-                    else CoralAccentStart,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                  text = strings.voiceProviderElevenLabsLabel,
-                  style = MaterialTheme.typography.labelMedium,
-                  fontWeight = FontWeight.Bold,
-                  color =
-                    if (selectedProvider == VoiceProvider.ELEVENLABS) Color.White
-                    else MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-            }
-          }
-        }
-
-        if (selectedProvider == VoiceProvider.ELEVENLABS) {
-          Surface(
-            shape = RoundedCornerShape(12.dp),
-            color =
-              if (isElevenLabsConfigured) {
-                (if (isDark) Color(0xFF34D399) else Emerald3DTop).copy(alpha = 0.14f)
-              } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-              },
-            border =
-              BorderStroke(
-                1.dp,
-                if (isElevenLabsConfigured) {
-                  (if (isDark) Color(0xFF34D399) else Emerald3DTop).copy(alpha = 0.35f)
-                } else {
-                  MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                },
-              ),
-            modifier = Modifier.fillMaxWidth().testTag("elevenlabs_status_banner"),
-          ) {
-            Text(
-              text =
-                if (isElevenLabsConfigured) {
-                  "${strings.voiceProviderElevenLabsLabel} • ${strings.elevenLabsReadyBadge} (${elevenLabsVoices.size})"
-                } else {
-                  strings.elevenLabsKeyMissingMsg
-                },
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.SemiBold,
-              color =
-                if (isElevenLabsConfigured) {
-                  if (isDark) Color(0xFF34D399) else Emerald3DTop
-                } else {
-                  MaterialTheme.colorScheme.onErrorContainer
-                },
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-          }
-        }
-
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -307,197 +161,84 @@ fun VoiceSettingsDialog(
           VoiceGenderCard(
             title = strings.femaleVoiceTitle,
             subtitle = strings.femaleVoiceSubtitle,
+            qualityBadge =
+              if (bestFemaleVoice?.isNaturalHd == true) strings.voiceNaturalBadge
+              else strings.voiceAutoBestLabel,
+            modeBadge =
+              bestFemaleVoice?.let {
+                if (it.isNetworkRequired) strings.voiceOnlineBadge else strings.voiceOfflineBadge
+              },
+            badgeColor =
+              if (bestFemaleVoice?.isNaturalHd == true) badgeGreen
+              else MaterialTheme.colorScheme.primary,
             icon = Icons.Rounded.RecordVoiceOver,
             selected = selectedGender == VoiceGender.FEMALE,
             modifier = Modifier.weight(1f).testTag("voice_female_card"),
             onClick = {
               selectedGender = VoiceGender.FEMALE
-              selectedVoiceName = ""
-              selectedElevenVoiceId = ""
-              onPreview(VoiceGender.FEMALE, "", selectedProvider, "")
+              onPreview(VoiceGender.FEMALE, "")
             },
           )
 
           VoiceGenderCard(
             title = strings.maleVoiceTitle,
             subtitle = strings.maleVoiceSubtitle,
+            qualityBadge =
+              if (bestMaleVoice?.isNaturalHd == true) strings.voiceNaturalBadge
+              else strings.voiceAutoBestLabel,
+            modeBadge =
+              bestMaleVoice?.let {
+                if (it.isNetworkRequired) strings.voiceOnlineBadge else strings.voiceOfflineBadge
+              },
+            badgeColor =
+              if (bestMaleVoice?.isNaturalHd == true) badgeGreen
+              else MaterialTheme.colorScheme.primary,
             icon = Icons.Rounded.Person,
             selected = selectedGender == VoiceGender.MALE,
             modifier = Modifier.weight(1f).testTag("voice_male_card"),
             onClick = {
               selectedGender = VoiceGender.MALE
-              selectedVoiceName = ""
-              selectedElevenVoiceId = ""
-              onPreview(VoiceGender.MALE, "", selectedProvider, "")
+              onPreview(VoiceGender.MALE, "")
             },
           )
         }
 
-        if (selectedProvider == VoiceProvider.ELEVENLABS) {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = CoralAccentStart,
-                modifier = Modifier.size(16.dp),
-              )
-              Text(
-                text = strings.elevenLabsVoicesTitle,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-            }
-
-            VoiceOptionRow(
-              label = strings.voiceAutoBestLabel,
-              badgeText = strings.elevenLabsAiBadge,
-              badgeColor = CoralAccentStart,
-              modeBadgeText = strings.voiceOnlineBadge,
-              selected = selectedElevenVoiceId.isBlank(),
-              testTag = "elevenlabs_voice_auto",
-              onClick = {
-                selectedElevenVoiceId = ""
-                onPreview(selectedGender, selectedVoiceName, VoiceProvider.ELEVENLABS, "")
-              },
-            )
-
-            filteredElevenVoices.forEachIndexed { idx, voice ->
-              val subtitleBadge =
-                if (voice.accent.isNotBlank()) voice.accent else strings.elevenLabsAiBadge
-              VoiceOptionRow(
-                label = voice.name,
-                badgeText = strings.elevenLabsAiBadge,
-                badgeColor = CoralAccentStart,
-                modeBadgeText = subtitleBadge,
-                selected = selectedElevenVoiceId == voice.voiceId,
-                testTag = "elevenlabs_voice_$idx",
-                onClick = {
-                  selectedElevenVoiceId = voice.voiceId
-                  onPreview(
-                    selectedGender,
-                    selectedVoiceName,
-                    VoiceProvider.ELEVENLABS,
-                    voice.voiceId,
-                  )
-                },
-              )
-            }
-          }
-
-          Text(
-            text = strings.elevenLabsFallbackNote,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        } else {
-          if (filteredVoices.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.AutoAwesome,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(16.dp),
-                )
-                Text(
-                  text = strings.voiceNaturalListTitle,
-                  style = MaterialTheme.typography.labelLarge,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-              }
-
-              VoiceOptionRow(
-                label = strings.voiceAutoBestLabel,
-                badgeText = strings.voiceNaturalBadge,
-                badgeColor = if (isDark) Color(0xFF34D399) else Emerald3DTop,
-                modeBadgeText = null,
-                selected = selectedVoiceName.isBlank(),
-                testTag = "voice_option_auto",
-                onClick = {
-                  selectedVoiceName = ""
-                  onPreview(selectedGender, "", VoiceProvider.SYSTEM, selectedElevenVoiceId)
-                },
-              )
-
-              filteredVoices.forEachIndexed { idx, option ->
-                val genderLabel =
-                  when (option.detectedGender ?: selectedGender) {
-                    VoiceGender.FEMALE -> strings.voicePillFemale
-                    VoiceGender.MALE -> strings.voicePillMale
-                  }
-                val qualityLabel =
-                  if (option.isNaturalHd) strings.voiceNaturalBadge else strings.voiceStandardBadge
-                val qualityColor =
-                  if (option.isNaturalHd) {
-                    if (isDark) Color(0xFF34D399) else Emerald3DTop
-                  } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                  }
-                val modeLabel =
-                  if (option.isNetworkRequired) strings.voiceOnlineBadge
-                  else strings.voiceOfflineBadge
-                VoiceOptionRow(
-                  label = strings.voiceOptionLabel(genderLabel, idx + 1),
-                  badgeText = qualityLabel,
-                  badgeColor = qualityColor,
-                  modeBadgeText = modeLabel,
-                  selected = selectedVoiceName == option.name,
-                  testTag = "voice_option_$idx",
-                  onClick = {
-                    selectedVoiceName = option.name
-                    onPreview(selectedGender, option.name, VoiceProvider.SYSTEM, selectedElevenVoiceId)
-                  },
-                )
-              }
-            }
-          }
-
-          ThreeDSoftPill(
-            onClick = onDownloadHdVoices,
-            selected = false,
-            accentColor = MaterialTheme.colorScheme.primary,
-            shape = RoundedCornerShape(14.dp),
-            cornerRadius = 14.dp,
-            modifier = Modifier.fillMaxWidth().testTag("voice_download_hd_button"),
+        ThreeDSoftPill(
+          onClick = onDownloadHdVoices,
+          selected = false,
+          accentColor = MaterialTheme.colorScheme.primary,
+          shape = RoundedCornerShape(14.dp),
+          cornerRadius = 14.dp,
+          modifier = Modifier.fillMaxWidth().testTag("voice_download_hd_button"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(Modifier.width(8.dp))
-              Text(
-                text = strings.voiceDownloadHdBtn,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
+            Icon(
+              imageVector = Icons.Rounded.Download,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+              text = strings.voiceDownloadHdBtn,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
-
-          Text(
-            text = strings.voiceLocalNote,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
         }
+
+        Text(
+          text = strings.voiceLocalNote,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         if (!statusMessage.isNullOrBlank()) {
           Surface(
@@ -516,9 +257,7 @@ fun VoiceSettingsDialog(
         }
 
         ThreeDSoftPill(
-          onClick = {
-            onPreview(selectedGender, selectedVoiceName, selectedProvider, selectedElevenVoiceId)
-          },
+          onClick = { onPreview(selectedGender, "") },
           selected = false,
           accentColor = MaterialTheme.colorScheme.secondary,
           shape = RoundedCornerShape(14.dp),
@@ -569,9 +308,7 @@ fun VoiceSettingsDialog(
           }
           Spacer(Modifier.width(10.dp))
           ThreeDPushSurface(
-            onClick = {
-              onSave(selectedGender, selectedVoiceName, selectedProvider, selectedElevenVoiceId)
-            },
+            onClick = { onSave(selectedGender, "") },
             shape = RoundedCornerShape(14.dp),
             cornerRadius = 14.dp,
             topColor = Azure3DTop,
@@ -606,106 +343,12 @@ fun VoiceSettingsDialog(
 }
 
 @Composable
-private fun VoiceOptionRow(
-  label: String,
-  badgeText: String,
-  badgeColor: Color,
-  modeBadgeText: String?,
-  selected: Boolean,
-  testTag: String,
-  onClick: () -> Unit,
-) {
-  Surface(
-    shape = RoundedCornerShape(14.dp),
-    color =
-      if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-      else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-    border =
-      BorderStroke(
-        width = if (selected) 1.5.dp else 1.dp,
-        color =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-      ),
-    modifier =
-      Modifier.fillMaxWidth()
-        .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick)
-        .testTag(testTag),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Icon(
-        imageVector =
-          if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-        contentDescription = label,
-        tint =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp),
-      )
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-          text = label,
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-          color =
-            if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurface,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = badgeColor.copy(alpha = 0.16f),
-          ) {
-            Text(
-              text = badgeText,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = badgeColor,
-              modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            )
-          }
-          if (!modeBadgeText.isNullOrBlank()) {
-            Surface(
-              shape = RoundedCornerShape(999.dp),
-              color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            ) {
-              Text(
-                text = modeBadgeText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-              )
-            }
-          }
-        }
-      }
-      Icon(
-        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-        contentDescription = null,
-        tint =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.size(18.dp),
-      )
-    }
-  }
-}
-
-@Composable
 private fun VoiceGenderCard(
   title: String,
   subtitle: String,
+  qualityBadge: String,
+  modeBadge: String?,
+  badgeColor: Color,
   icon: ImageVector,
   selected: Boolean,
   modifier: Modifier = Modifier,
@@ -755,6 +398,40 @@ private fun VoiceGenderCard(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
+      Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = badgeColor.copy(alpha = 0.14f),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = null,
+            tint = badgeColor,
+            modifier = Modifier.size(12.dp),
+          )
+          Text(
+            text = qualityBadge,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = badgeColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      if (!modeBadge.isNullOrBlank()) {
+        Text(
+          text = modeBadge,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
     }
   }
 }

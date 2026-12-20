@@ -189,7 +189,7 @@ object MoneyPdfExporter {
     val cleanName =
       loan.personName
         .trim()
-        .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
+        .replace(Regex("[^\\p{L}\\p{M}\\p{N}_-]+"), "_")
         .trim('_')
         .ifBlank { "Account" }
     val dateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
