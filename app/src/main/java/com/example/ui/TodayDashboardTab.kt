@@ -1,6 +1,18 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -436,22 +448,24 @@ fun TodayDashboardTab(
             )
           }
           items(dueNowTasks, key = { "due_${it.id}" }) { task ->
-            ScreenshotReminderCard(
-              task = task,
-              isDueNow = true,
-              isLaterDay = false,
-              userName = uiState.syncSettings.userName,
-              language = uiState.syncSettings.language,
-              voiceGender = uiState.syncSettings.voiceGender,
-              strings = strings,
-              nowMillis = now,
-              onMarkDone = { onMarkDone(task) },
-              onSnooze = { onSnooze(task) },
-              onSkip = { onSkip(task) },
-              onEdit = { onEditTask(task) },
-              onSpeakPreview = { onSpeakPreview(task.title) },
-              onDelete = { onDeleteTask(task) },
-            )
+            Box(modifier = Modifier.animateItem()) {
+              ScreenshotReminderCard(
+                task = task,
+                isDueNow = true,
+                isLaterDay = false,
+                userName = uiState.syncSettings.userName,
+                language = uiState.syncSettings.language,
+                voiceGender = uiState.syncSettings.voiceGender,
+                strings = strings,
+                nowMillis = now,
+                onMarkDone = { onMarkDone(task) },
+                onSnooze = { onSnooze(task) },
+                onSkip = { onSkip(task) },
+                onEdit = { onEditTask(task) },
+                onSpeakPreview = { onSpeakPreview(task.title) },
+                onDelete = { onDeleteTask(task) },
+              )
+            }
           }
         }
 
@@ -465,21 +479,23 @@ fun TodayDashboardTab(
             )
           }
           items(upcomingTodayTasks, key = { "today_${it.id}" }) { task ->
-            ScreenshotReminderCard(
-              task = task,
-              isDueNow = false,
-              isLaterDay = false,
-              userName = uiState.syncSettings.userName,
-              language = uiState.syncSettings.language,
-              voiceGender = uiState.syncSettings.voiceGender,
-              strings = strings,
-              onMarkDone = { onMarkDone(task) },
-              onSnooze = { onSnooze(task) },
-              onSkip = { onSkip(task) },
-              onEdit = { onEditTask(task) },
-              onSpeakPreview = { onSpeakPreview(task.title) },
-              onDelete = { onDeleteTask(task) },
-            )
+            Box(modifier = Modifier.animateItem()) {
+              ScreenshotReminderCard(
+                task = task,
+                isDueNow = false,
+                isLaterDay = false,
+                userName = uiState.syncSettings.userName,
+                language = uiState.syncSettings.language,
+                voiceGender = uiState.syncSettings.voiceGender,
+                strings = strings,
+                onMarkDone = { onMarkDone(task) },
+                onSnooze = { onSnooze(task) },
+                onSkip = { onSkip(task) },
+                onEdit = { onEditTask(task) },
+                onSpeakPreview = { onSpeakPreview(task.title) },
+                onDelete = { onDeleteTask(task) },
+              )
+            }
           }
         }
 
@@ -493,21 +509,23 @@ fun TodayDashboardTab(
             )
           }
           items(upcomingLaterTasks, key = { "later_${it.id}" }) { task ->
-            ScreenshotReminderCard(
-              task = task,
-              isDueNow = false,
-              isLaterDay = true,
-              userName = uiState.syncSettings.userName,
-              language = uiState.syncSettings.language,
-              voiceGender = uiState.syncSettings.voiceGender,
-              strings = strings,
-              onMarkDone = { onMarkDone(task) },
-              onSnooze = { onSnooze(task) },
-              onSkip = { onSkip(task) },
-              onEdit = { onEditTask(task) },
-              onSpeakPreview = { onSpeakPreview(task.title) },
-              onDelete = { onDeleteTask(task) },
-            )
+            Box(modifier = Modifier.animateItem()) {
+              ScreenshotReminderCard(
+                task = task,
+                isDueNow = false,
+                isLaterDay = true,
+                userName = uiState.syncSettings.userName,
+                language = uiState.syncSettings.language,
+                voiceGender = uiState.syncSettings.voiceGender,
+                strings = strings,
+                onMarkDone = { onMarkDone(task) },
+                onSnooze = { onSnooze(task) },
+                onSkip = { onSkip(task) },
+                onEdit = { onEditTask(task) },
+                onSpeakPreview = { onSpeakPreview(task.title) },
+                onDelete = { onDeleteTask(task) },
+              )
+            }
           }
         }
         if (filteredHistoryMatches.isNotEmpty()) {
@@ -1066,13 +1084,22 @@ private fun MetricSummaryCard(
         )
       }
       Column {
-        Text(
-          text = value,
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.ExtraBold,
-          color = valueColor,
-          maxLines = 1,
-        )
+        AnimatedContent(
+          targetState = value,
+          transitionSpec = {
+            (slideInVertically(animationSpec = tween(220)) { it / 2 } + fadeIn(tween(180))) togetherWith
+              (slideOutVertically(animationSpec = tween(180)) { -it / 2 } + fadeOut(tween(140)))
+          },
+          label = "metric_value_roll",
+        ) { animatedValue ->
+          Text(
+            text = animatedValue,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = valueColor,
+            maxLines = 1,
+          )
+        }
         Text(
           text = label,
           style = MaterialTheme.typography.labelSmall,
@@ -1092,12 +1119,41 @@ private fun SectionHeaderRow(
   count: Int,
   titleColor: Color,
 ) {
+  val isUrgent = dotColor == CoralSecondary
+  val pulseScale =
+    if (isUrgent) {
+      val transition = rememberInfiniteTransition(label = "due_now_dot_pulse")
+      transition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.85f,
+        animationSpec =
+          infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+          ),
+        label = "due_now_ring_scale",
+      ).value
+    } else {
+      1.0f
+    }
+
   Row(
     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+    Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+      if (isUrgent) {
+        val alpha = (1.85f - pulseScale).coerceIn(0f, 0.55f)
+        Box(
+          modifier =
+            Modifier.size((8f * pulseScale).dp)
+              .clip(CircleShape)
+              .background(dotColor.copy(alpha = alpha))
+        )
+      }
+      Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+    }
     Text(
       text = title,
       style = MaterialTheme.typography.labelLarge,
@@ -1108,13 +1164,19 @@ private fun SectionHeaderRow(
       shape = CircleShape,
       color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-      Text(
-        text = count.toString(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = titleColor,
-        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
-      )
+      AnimatedContent(
+        targetState = count,
+        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+        label = "section_count_anim",
+      ) { animatedCount ->
+        Text(
+          text = animatedCount.toString(),
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = titleColor,
+          modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+        )
+      }
     }
   }
 }

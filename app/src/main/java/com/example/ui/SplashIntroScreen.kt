@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,17 +56,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.R
 import com.example.data.AppLanguage
 import com.example.ui.theme.AmberAccent
@@ -83,13 +83,6 @@ fun SplashIntroScreen(
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val strings = AppStrings.forLanguage(language)
-  val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.smaran_intro))
-  val lottieProgress by
-    animateLottieCompositionAsState(
-      composition = composition,
-      iterations = 1,
-      speed = 1.0f,
-    )
 
   var emblemVisible by remember { mutableStateOf(false) }
   var textVisible by remember { mutableStateOf(false) }
@@ -130,20 +123,26 @@ fun SplashIntroScreen(
       label = "splash_ripple_phase",
     )
 
+  val spinTransition = rememberInfiniteTransition(label = "splash_damaru_spin")
+  val damaruRotation by
+    spinTransition.animateFloat(
+      initialValue = 0f,
+      targetValue = 360f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 3600, easing = LinearEasing),
+          repeatMode = RepeatMode.Restart,
+        ),
+      label = "splash_damaru_rotation",
+    )
+
   LaunchedEffect(Unit) {
     emblemVisible = true
     loadingTarget = 1f
     delay(180L)
     textVisible = true
-    delay(2100L)
+    delay(2350L)
     finishOnce()
-  }
-
-  LaunchedEffect(composition, lottieProgress) {
-    if (composition != null && lottieProgress >= 0.99f) {
-      delay(350L)
-      finishOnce()
-    }
   }
 
   val ringBrush =
@@ -176,9 +175,9 @@ fun SplashIntroScreen(
           verticalArrangement = Arrangement.Center,
           modifier = Modifier.widthIn(max = 380.dp),
         ) {
-          // Animated Emblem with Soft Concentric Soundwave Halo
+          // Animated Damaru Medallion with Gentle Left-Right Sway & Soundwave Halo
           Box(
-            modifier = Modifier.size(210.dp).scale(emblemScale),
+            modifier = Modifier.size(236.dp).scale(emblemScale),
             contentAlignment = Alignment.Center,
           ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -188,7 +187,7 @@ fun SplashIntroScreen(
               for (i in 0 until 2) {
                 val p = (ripplePhase + i * 0.5f) % 1f
                 val radius = minRadius + (maxRadius - minRadius) * p
-                val alpha = (1f - p) * if (isDark) 0.32f else 0.24f
+                val alpha = (1f - p) * if (isDark) 0.34f else 0.26f
                 val ringColor = if (i == 0) AmberAccent else HeroMidLight
                 drawCircle(
                   color = ringColor.copy(alpha = alpha),
@@ -201,26 +200,27 @@ fun SplashIntroScreen(
 
             Surface(
               shape = CircleShape,
-              color =
-                if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                else Color.White.copy(alpha = 0.96f),
+              color = Color.Transparent,
               border = BorderStroke(2.dp, ringBrush),
               modifier =
-                Modifier.size(144.dp)
+                Modifier.size(156.dp)
+                  .graphicsLayer {
+                    rotationZ = damaruRotation
+                  }
                   .shadow(
                     elevation = 14.dp,
                     shape = CircleShape,
-                    ambientColor = HeroEndLight.copy(alpha = 0.28f),
-                    spotColor = HeroStartLight.copy(alpha = 0.34f),
-                  ),
+                    ambientColor = HeroEndLight.copy(alpha = 0.34f),
+                    spotColor = HeroStartLight.copy(alpha = 0.38f),
+                  )
+                  .testTag("splash_damaru_emblem"),
             ) {
-              Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                LottieAnimation(
-                  composition = composition,
-                  progress = { lottieProgress },
-                  modifier = Modifier.size(116.dp),
-                )
-              }
+              Image(
+                painter = painterResource(id = R.drawable.img_splash_damaru),
+                contentDescription = strings.appTitle,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+              )
             }
           }
 

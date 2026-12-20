@@ -12,10 +12,17 @@ import android.util.Log
 import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.VoiceGender
+import com.example.data.VoiceProvider
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class AvailableVoiceOption(
   val name: String,
@@ -414,6 +421,13 @@ class VoiceSpeaker(context: Context) {
   private var attemptedGoogleEngine = false
   private var lastRequestedLanguage: AppLanguage = AppLanguage.MARATHI
 
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val elevenLabsClient = ElevenLabsTtsClient(appContext)
+  private var elevenLabsJob: Job? = null
+
+  @Volatile private var defaultVoiceProvider: VoiceProvider = VoiceProvider.SYSTEM
+  @Volatile private var defaultElevenLabsVoiceId: String = ""
+
   private val _isSpeaking = MutableStateFlow(false)
   val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
@@ -423,8 +437,30 @@ class VoiceSpeaker(context: Context) {
   private val _availableVoices = MutableStateFlow<List<AvailableVoiceOption>>(emptyList())
   val availableVoices: StateFlow<List<AvailableVoiceOption>> = _availableVoices.asStateFlow()
 
+  private val _elevenLabsVoices =
+    MutableStateFlow<List<ElevenLabsVoiceOption>>(ElevenLabsTtsClient.CURATED_VOICES)
+  val elevenLabsVoices: StateFlow<List<ElevenLabsVoiceOption>> = _elevenLabsVoices.asStateFlow()
+
   private val _activeEngineName = MutableStateFlow<String?>(null)
   val activeEngineName: StateFlow<String?> = _activeEngineName.asStateFlow()
+
+  val isElevenLabsConfigured: Boolean
+    get() = elevenLabsClient.isConfigured()
+
+  fun updateExternalVoiceConfig(voiceProvider: VoiceProvider, elevenLabsVoiceId: String) {
+    defaultVoiceProvider = voiceProvider
+    defaultElevenLabsVoiceId = elevenLabsVoiceId.trim()
+  }
+
+  fun refreshElevenLabsVoices() {
+    if (!elevenLabsClient.isConfigured()) {
+      _elevenLabsVoices.value = ElevenLabsTtsClient.CURATED_VOICES
+      return
+    }
+    scope.launch {
+      _elevenLabsVoices.value = elevenLabsClient.fetchAvailableVoices()
+    }
+  }
 
   private data class PendingSpeech(
     val title: String,
@@ -515,9 +551,66 @@ class VoiceSpeaker(context: Context) {
     voiceGender: VoiceGender = VoiceGender.FEMALE,
     preferredVoiceName: String = "",
     label: String = taskTitle,
+    voiceProviderOverride: VoiceProvider? = null,
+    elevenLabsVoiceIdOverride: String? = null,
     onStatus: ((String) -> Unit)? = null,
   ) {
     lastRequestedLanguage = language
+    val effectiveProvider = voiceProviderOverride ?: defaultVoiceProvider
+    val effectiveElevenId = elevenLabsVoiceIdOverride ?: defaultElevenLabsVoiceId
+    val formattedText =
+      AnnouncementFormatter.formatForLanguage(
+        context = appContext,
+        language = language,
+        userName = userName,
+        taskName = taskTitle,
+        voiceGender = voiceGender,
+      )
+    if (effectiveProvider == VoiceProvider.ELEVENLABS) {
+      speakWithElevenLabsOrFallback(
+        rawText = formattedText,
+        language = language,
+        voiceGender = voiceGender,
+        preferredVoiceName = preferredVoiceName,
+        elevenLabsVoiceId = effectiveElevenId,
+        label = label.ifBlank { taskTitle },
+        speechRateOverride = null,
+        onStatus = onStatus,
+        fallbackTask = {
+          speakTaskWithSystemTts(
+            taskTitle = taskTitle,
+            userName = userName,
+            language = language,
+            voiceGender = voiceGender,
+            preferredVoiceName = preferredVoiceName,
+            label = label,
+            onStatus = onStatus,
+          )
+        },
+      )
+      return
+    }
+    stopElevenLabsPlayback()
+    speakTaskWithSystemTts(
+      taskTitle = taskTitle,
+      userName = userName,
+      language = language,
+      voiceGender = voiceGender,
+      preferredVoiceName = preferredVoiceName,
+      label = label,
+      onStatus = onStatus,
+    )
+  }
+
+  private fun speakTaskWithSystemTts(
+    taskTitle: String,
+    userName: String,
+    language: AppLanguage,
+    voiceGender: VoiceGender,
+    preferredVoiceName: String,
+    label: String,
+    onStatus: ((String) -> Unit)?,
+  ) {
     if (!isReady) {
       pendingSpeech =
         PendingSpeech(
@@ -563,9 +656,58 @@ class VoiceSpeaker(context: Context) {
     preferredVoiceName: String = "",
     label: String = "",
     speechRateOverride: Float? = null,
+    voiceProviderOverride: VoiceProvider? = null,
+    elevenLabsVoiceIdOverride: String? = null,
     onStatus: ((String) -> Unit)? = null,
   ) {
     lastRequestedLanguage = language
+    val effectiveProvider = voiceProviderOverride ?: defaultVoiceProvider
+    val effectiveElevenId = elevenLabsVoiceIdOverride ?: defaultElevenLabsVoiceId
+    if (effectiveProvider == VoiceProvider.ELEVENLABS) {
+      speakWithElevenLabsOrFallback(
+        rawText = rawText,
+        language = language,
+        voiceGender = voiceGender,
+        preferredVoiceName = preferredVoiceName,
+        elevenLabsVoiceId = effectiveElevenId,
+        label = label.ifBlank { rawText.take(40) },
+        speechRateOverride = speechRateOverride,
+        onStatus = onStatus,
+        fallbackTask = {
+          speakRawTextWithSystemTts(
+            rawText = rawText,
+            language = language,
+            voiceGender = voiceGender,
+            preferredVoiceName = preferredVoiceName,
+            label = label,
+            speechRateOverride = speechRateOverride,
+            onStatus = onStatus,
+          )
+        },
+      )
+      return
+    }
+    stopElevenLabsPlayback()
+    speakRawTextWithSystemTts(
+      rawText = rawText,
+      language = language,
+      voiceGender = voiceGender,
+      preferredVoiceName = preferredVoiceName,
+      label = label,
+      speechRateOverride = speechRateOverride,
+      onStatus = onStatus,
+    )
+  }
+
+  private fun speakRawTextWithSystemTts(
+    rawText: String,
+    language: AppLanguage,
+    voiceGender: VoiceGender,
+    preferredVoiceName: String,
+    label: String,
+    speechRateOverride: Float?,
+    onStatus: ((String) -> Unit)?,
+  ) {
     if (!isReady) {
       pendingSpeech =
         PendingSpeech(
@@ -598,12 +740,127 @@ class VoiceSpeaker(context: Context) {
     )
   }
 
+  private fun speakWithElevenLabsOrFallback(
+    rawText: String,
+    language: AppLanguage,
+    voiceGender: VoiceGender,
+    preferredVoiceName: String,
+    elevenLabsVoiceId: String,
+    label: String,
+    speechRateOverride: Float?,
+    onStatus: ((String) -> Unit)?,
+    fallbackTask: () -> Unit,
+  ) {
+    val smoothedText = NaturalSpeechFormatter.smoothForSpeech(rawText)
+    if (smoothedText.isBlank()) return
+
+    if (!elevenLabsClient.isConfigured()) {
+      onStatus?.invoke(elevenLabsFallbackMessage(language, keyMissing = true))
+      fallbackTask()
+      return
+    }
+
+    stop()
+    _speakingLabel.value = label
+    _isSpeaking.value = true
+    onStatus?.invoke(elevenLabsGeneratingMessage(language))
+
+    val job =
+      scope.launch {
+        val result =
+          elevenLabsClient.synthesize(
+            text = smoothedText,
+            voiceId = elevenLabsVoiceId,
+            gender = voiceGender,
+            speechRate = speechRateOverride,
+          )
+        when (result) {
+          is ElevenLabsResult.Success -> {
+            elevenLabsClient.playAudioFile(
+              file = result.audioFile,
+              onStarted = {
+                _speakingLabel.value = label
+                _isSpeaking.value = true
+                onStatus?.invoke(elevenLabsPlayingMessage(language, voiceGender))
+              },
+              onCompleted = {
+                _isSpeaking.value = false
+                _speakingLabel.value = null
+              },
+              onError = {
+                onStatus?.invoke(elevenLabsFallbackMessage(language, keyMissing = false))
+                fallbackTask()
+              },
+            )
+          }
+          is ElevenLabsResult.Failure -> {
+            if (result.reason == "CANCELLED") {
+              _isSpeaking.value = false
+              _speakingLabel.value = null
+            } else {
+              onStatus?.invoke(
+                elevenLabsFallbackMessage(
+                  language = language,
+                  keyMissing = result.reason == "API_KEY_MISSING",
+                )
+              )
+              fallbackTask()
+            }
+          }
+        }
+      }
+    elevenLabsJob = job
+  }
+
+  private fun stopElevenLabsPlayback() {
+    elevenLabsJob?.cancel()
+    elevenLabsJob = null
+    elevenLabsClient.stop()
+  }
+
   fun stop() {
     pendingSpeech = null
+    stopElevenLabsPlayback()
     runCatching { tts?.stop() }
     _isSpeaking.value = false
     _speakingLabel.value = null
   }
+
+  private fun elevenLabsGeneratingMessage(language: AppLanguage): String =
+    when (language) {
+      AppLanguage.MARATHI -> "ElevenLabs AI आवाज तयार होत आहे…"
+      AppLanguage.HINDI -> "ElevenLabs AI आवाज़ तैयार हो रही है…"
+      AppLanguage.ENGLISH -> "Generating ElevenLabs AI voice…"
+    }
+
+  private fun elevenLabsPlayingMessage(language: AppLanguage, gender: VoiceGender): String =
+    when (language) {
+      AppLanguage.MARATHI -> {
+        val g = if (gender == VoiceGender.MALE) "पुरुष" else "महिला"
+        "ElevenLabs AI आवाज ($g)"
+      }
+      AppLanguage.HINDI -> {
+        val g = if (gender == VoiceGender.MALE) "पुरुष" else "महिला"
+        "ElevenLabs AI आवाज़ ($g)"
+      }
+      AppLanguage.ENGLISH -> {
+        val g = if (gender == VoiceGender.MALE) "Male" else "Female"
+        "Speaking with ElevenLabs AI ($g)"
+      }
+    }
+
+  private fun elevenLabsFallbackMessage(language: AppLanguage, keyMissing: Boolean): String =
+    when (language) {
+      AppLanguage.MARATHI ->
+        if (keyMissing) "ELEVENLABS_API_KEY सेट नाही — फोनचा आवाज वापरला जात आहे."
+        else "AI आवाज उपलब्ध नाही — फोनचा आवाज वापरला जात आहे."
+      AppLanguage.HINDI ->
+        if (keyMissing) "ELEVENLABS_API_KEY सेट नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+        else "AI आवाज़ उपलब्ध नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+      AppLanguage.ENGLISH ->
+        if (keyMissing) "ELEVENLABS_API_KEY not set — falling back to device voice."
+        else "AI voice unavailable — falling back to device voice."
+    }
 
   private fun initializingMessage(language: AppLanguage): String =
     when (language) {
@@ -738,6 +995,8 @@ class VoiceSpeaker(context: Context) {
 
   fun shutdown() {
     pendingSpeech = null
+    stopElevenLabsPlayback()
+    scope.cancel()
     runCatching { tts?.stop() }
     _isSpeaking.value = false
     _speakingLabel.value = null

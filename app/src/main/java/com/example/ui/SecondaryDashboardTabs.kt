@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Add
@@ -787,6 +788,7 @@ fun MoreTabContent(
   uiState: TaskUiState,
   strings: UiStrings,
   onOpenVoiceSettings: () -> Unit,
+  onOpenVoiceHelp: () -> Unit = {},
   onEditUserName: () -> Unit,
   onOpenSheetSettings: () -> Unit,
   onToggleMorningPanchang: (Boolean) -> Unit,
@@ -1158,6 +1160,14 @@ fun MoreTabContent(
             icon = Icons.Rounded.RecordVoiceOver,
             badgeColors = listOf(HeroStartLight, HeroMidLight),
             onClick = onOpenVoiceSettings,
+          )
+          MoreActionTile(
+            title = strings.voiceHelpTitle,
+            subtitle = strings.voiceHelpDrawerSubtitle,
+            icon = Icons.AutoMirrored.Rounded.HelpOutline,
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
+            onClick = onOpenVoiceHelp,
+            modifier = Modifier.testTag("drawer_voice_help_tile"),
           )
           MoreActionTile(
             title = strings.sheetDialogTitle,

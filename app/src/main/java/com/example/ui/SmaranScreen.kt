@@ -1,21 +1,34 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -188,6 +201,7 @@ fun SmaranScreen(
   onPickMorningPanchangTime: () -> Unit,
   onOpenSheetSettings: () -> Unit,
   onOpenVoiceSettings: () -> Unit,
+  onOpenVoiceHelp: () -> Unit = {},
   onSelectThemeMode: (AppThemeMode) -> Unit,
   onEditUserName: () -> Unit,
   onOpenContact: () -> Unit,
@@ -375,6 +389,10 @@ fun SmaranScreen(
             onOpenVoiceSettings = {
               drawerScope.launch { drawerState.close() }
               onOpenVoiceSettings()
+            },
+            onOpenVoiceHelp = {
+              drawerScope.launch { drawerState.close() }
+              onOpenVoiceHelp()
             },
             onEditUserName = {
               drawerScope.launch { drawerState.close() }
@@ -657,7 +675,19 @@ fun SmaranScreen(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            // Complementary Warm Sunset Coral Voice Mic Capsule FAB
+            // Complementary Warm Sunset Coral Voice Mic Capsule FAB with subtle breathing pulse
+            val micFabTransition = rememberInfiniteTransition(label = "voice_fab_mic_pulse")
+            val micFabScale by
+              micFabTransition.animateFloat(
+                initialValue = 1.0f,
+                targetValue = 1.14f,
+                animationSpec =
+                  infiniteRepeatable(
+                    animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                  ),
+                label = "voice_fab_icon_scale",
+              )
             ThreeDPushSurface(
               onClick = onVoiceCreateClick,
               shape = RoundedCornerShape(999.dp),
@@ -677,7 +707,11 @@ fun SmaranScreen(
                   imageVector = Icons.Rounded.Mic,
                   contentDescription = strings.speakFabLabel,
                   tint = Color.White,
-                  modifier = Modifier.size(20.dp),
+                  modifier =
+                    Modifier.size(20.dp).graphicsLayer {
+                      scaleX = micFabScale
+                      scaleY = micFabScale
+                    },
                 )
                 Text(
                   text = strings.speakFabLabel,
@@ -783,25 +817,34 @@ fun SmaranScreen(
           )
         }
 
-        if (showTimelineAndHistory) {
-          Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            TimelineAndHistoryTab(
-              uiState = uiState,
-              strings = strings,
-              onVoiceCreateClick = onVoiceCreateClick,
-              onRestoreTask = onRestoreTask,
-              onDeleteTask = { taskPendingDeletion = it },
-              onMarkDone = onToggleComplete,
-              onEditTask = onEditTask,
-            )
-          }
-        } else {
-          HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            key = { page -> DashboardTab.entries[page].name },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-          ) { page ->
+        AnimatedContent(
+          targetState = showTimelineAndHistory,
+          transitionSpec = {
+            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 18 }) togetherWith
+              fadeOut(tween(160))
+          },
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+          label = "main_content_or_timeline",
+        ) { timelineOpen ->
+          if (timelineOpen) {
+            Box(modifier = Modifier.fillMaxSize()) {
+              TimelineAndHistoryTab(
+                uiState = uiState,
+                strings = strings,
+                onVoiceCreateClick = onVoiceCreateClick,
+                onRestoreTask = onRestoreTask,
+                onDeleteTask = { taskPendingDeletion = it },
+                onMarkDone = onToggleComplete,
+                onEditTask = onEditTask,
+              )
+            }
+          } else {
+            HorizontalPager(
+              state = pagerState,
+              beyondViewportPageCount = 1,
+              key = { page -> DashboardTab.entries[page].name },
+              modifier = Modifier.fillMaxSize(),
+            ) { page ->
             when (DashboardTab.entries[page]) {
               DashboardTab.TODAY -> {
                 TodayDashboardTab(
@@ -911,6 +954,7 @@ fun SmaranScreen(
               }
             }
           }
+          }
         }
       }
     }
@@ -1008,12 +1052,33 @@ private fun VoicePlaybackControlBar(
         bottomColor = CoralAccentEnd,
         ledgeColor = CoralLedgeDeep,
       ) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-          contentDescription = strings.voicePlayingLabel,
-          tint = Color.White,
-          modifier = Modifier.size(20.dp),
-        )
+        val eqTransition = rememberInfiniteTransition(label = "mini_tts_equalizer")
+        val eqPhase by
+          eqTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * Math.PI).toFloat(),
+            animationSpec =
+              infiniteRepeatable(
+                animation = tween(durationMillis = 820, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+              ),
+            label = "mini_eq_phase",
+          )
+        Canvas(modifier = Modifier.size(20.dp)) {
+          val bars = 4
+          val gap = size.width * 0.12f
+          val barW = (size.width - gap * (bars - 1)) / bars
+          for (i in 0 until bars) {
+            val wave = kotlin.math.sin(eqPhase + i * 1.1f).toFloat() * 0.5f + 0.5f
+            val h = size.height * (0.28f + wave * 0.68f)
+            drawRoundRect(
+              color = Color.White,
+              topLeft = Offset(i * (barW + gap), (size.height - h) / 2f),
+              size = Size(barW, h),
+              cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+            )
+          }
+        }
       }
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(

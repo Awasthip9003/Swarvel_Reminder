@@ -1,6 +1,6 @@
 {
   "name": "SwarVel",
-  "description": "SwarVel — Exact-time Marathi, Hindi & English voice task reminder app with Google Sheets sync and WorkManager background backup.",
+  "description": "SwarVel — Marathi, Hindi & English exact-time voice reminder app with animated waveform recording, Hindu Panchang, Money Given Khata, live news audio, home widget, and local JSON backup.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

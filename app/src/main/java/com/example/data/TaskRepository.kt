@@ -902,8 +902,18 @@ class TaskRepository(
     settingsPreferences.setLanguage(language)
   }
 
-  suspend fun setVoicePreference(gender: VoiceGender, preferredVoiceName: String = "") {
-    settingsPreferences.setVoicePreference(gender, preferredVoiceName)
+  suspend fun setVoicePreference(
+    gender: VoiceGender,
+    preferredVoiceName: String = "",
+    voiceProvider: VoiceProvider = VoiceProvider.SYSTEM,
+    elevenLabsVoiceId: String = "",
+  ) {
+    settingsPreferences.setVoicePreference(
+      gender = gender,
+      preferredVoiceName = preferredVoiceName,
+      voiceProvider = voiceProvider,
+      elevenLabsVoiceId = elevenLabsVoiceId,
+    )
   }
 
   suspend fun setThemeMode(themeMode: AppThemeMode) {

@@ -78,6 +78,14 @@ interface UiStrings {
   val voiceStandardBadge: String
   val voiceDownloadHdBtn: String
   val voiceLocalNote: String
+  val voiceProviderSectionTitle: String
+  val voiceProviderSystemLabel: String
+  val voiceProviderElevenLabsLabel: String
+  val elevenLabsVoicesTitle: String
+  val elevenLabsReadyBadge: String
+  val elevenLabsKeyMissingMsg: String
+  val elevenLabsAiBadge: String
+  val elevenLabsFallbackNote: String
   val voiceOptionLabel: (genderLabel: String, index: Int) -> String
   val chooseLanguageTitle: String
   val speakTaskTitle: String
@@ -409,6 +417,30 @@ interface UiStrings {
   val backupImportSuccessMsg: (Int, Int) -> String
   val backupErrorMsg: String
   val loanHeadsUpPrefix: String
+  val voiceHelpTitle: String
+  val voiceHelpSubtitle: String
+  val voiceHelpDrawerSubtitle: String
+  val voiceHelpIconDesc: String
+  val voiceHelpFilterBoth: String
+  val voiceHelpFilterMarathi: String
+  val voiceHelpFilterEnglish: String
+  val voiceHelpCatClock: String
+  val voiceHelpCatTomorrow: String
+  val voiceHelpCatMinutes: String
+  val voiceHelpCatHours: String
+  val voiceHelpTipsTitle: String
+  val voiceHelpTapToTryHint: String
+  val voiceHelpTip1: String
+  val voiceHelpTip2: String
+  val voiceHelpTip3: String
+  val voiceHelpTip4: String
+  val voiceScreenReadyHint: String
+  val voiceScreenRecordingBadge: String
+  val voiceScreenParsedTitleLabel: String
+  val voiceScreenParsedTimeLabel: String
+  val voiceScreenNoTimeHint: String
+  val voiceScreenQuickExamplesLabel: String
+  val voiceScreenServiceUnavailable: String
 }
 
 object AppStrings {

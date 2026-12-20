@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -377,6 +381,12 @@ fun ThreeDPushSurface(
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
   val activeElevation = if (!enabled) 0.dp else if (isPressed) 1.dp else elevation
+  val pressScale by
+    animateFloatAsState(
+      targetValue = if (isPressed && enabled) 0.96f else 1.0f,
+      animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+      label = "push_surface_press_scale",
+    )
 
   val capBrush =
     remember(enabled, isDark, topColor, midColor, deepColor) {
@@ -393,6 +403,10 @@ fun ThreeDPushSurface(
     modifier =
       modifier
         .minimumInteractiveComponentSize()
+        .graphicsLayer {
+          scaleX = pressScale
+          scaleY = pressScale
+        }
         .shadow(
           elevation = activeElevation,
           shape = shape,
@@ -490,6 +504,14 @@ fun ThreeDSoftPill(
   content: @Composable BoxScope.() -> Unit,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val pillScale by
+    animateFloatAsState(
+      targetValue = if (isPressed) 0.94f else 1.0f,
+      animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+      label = "soft_pill_press_scale",
+    )
   val brush =
     remember(selected, isDark, accentColor) {
       if (selected) {
@@ -502,19 +524,25 @@ fun ThreeDSoftPill(
         Brush.verticalGradient(listOf(SilkSurfaceVariant, SilkSurfaceVariant))
       }
     }
-  val borderStroke =
-    remember(selected, isDark) {
-      if (selected) {
-        BorderStroke(0.dp, Color.Transparent)
-      } else {
-        BorderStroke(1.dp, if (isDark) DarkOutline else SilkOutline.copy(alpha = 0.8f))
-      }
+  val borderModifier =
+    if (selected) {
+      Modifier
+    } else {
+      Modifier.border(
+        width = 1.dp,
+        color = if (isDark) DarkOutline else SilkOutline.copy(alpha = 0.8f),
+        shape = shape,
+      )
     }
 
   Box(
     modifier =
       modifier
         .minimumInteractiveComponentSize()
+        .graphicsLayer {
+          scaleX = pillScale
+          scaleY = pillScale
+        }
         .shadow(
           elevation = if (selected) 3.dp else 0.dp,
           shape = shape,
@@ -523,8 +551,12 @@ fun ThreeDSoftPill(
         )
         .clip(shape)
         .background(brush)
-        .border(borderStroke, shape)
-        .clickable(onClick = onClick),
+        .then(borderModifier)
+        .clickable(
+          interactionSource = interactionSource,
+          indication = ripple(color = if (selected) Color.White else accentColor),
+          onClick = onClick,
+        ),
     contentAlignment = Alignment.Center,
     content = content,
   )

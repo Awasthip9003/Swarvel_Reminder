@@ -15,4 +15,5 @@
     <string name="sync_notification_title">Backing up reminders to Google Sheets</string>
     <string name="panchang_channel_name">Morning Panchang &amp; Festivals</string>
     <string name="panchang_channel_description">Daily morning Hindu calendar, Vaar, Amavasya, and festival voice reminders</string>
+    <string name="widget_description">View today\'s Panchang tithi, next reminder, and quick Add or Voice actions.</string>
 </resources>

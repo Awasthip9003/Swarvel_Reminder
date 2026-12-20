@@ -76,9 +76,11 @@ import com.example.ui.SplashIntroScreen
 import com.example.ui.TaskViewModel
 import com.example.ui.UserNameOnboardingScreen
 import com.example.ui.UserProfileDialog
+import com.example.ui.VoiceCommandHelpSheet
+import com.example.ui.VoiceRecordingScreen
 import com.example.ui.VoiceSettingsDialog
-import com.example.ui.VoiceTaskCaptureDialog
 import com.example.ui.theme.SmaranTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private enum class EntryStage {
   SPLASH,
@@ -99,8 +101,12 @@ class MainActivity : ComponentActivity() {
     )
   }
 
+  private val widgetActionFlow = MutableStateFlow<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    widgetActionFlow.value =
+      intent?.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
     enableEdgeToEdge()
 
     setContent {
@@ -136,6 +142,7 @@ class MainActivity : ComponentActivity() {
         var showSheetDialog by remember { mutableStateOf(false) }
         var showEditNameDialog by remember { mutableStateOf(false) }
         var showVoiceDialog by remember { mutableStateOf(false) }
+        var showVoiceHelpSheet by remember { mutableStateOf(false) }
         var showVoiceCaptureDialog by remember { mutableStateOf(false) }
         var showHomePreferencesDialog by remember { mutableStateOf(false) }
         var showMorningPanchangTimeDialog by remember { mutableStateOf(false) }
@@ -143,21 +150,29 @@ class MainActivity : ComponentActivity() {
         var voiceDialogStatus by remember { mutableStateOf<String?>(null) }
         var pendingPdfWriter by remember { mutableStateOf<((OutputStream) -> Unit)?>(null) }
         var pendingBackupPayload by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
-        var pendingWidgetAction by rememberSaveable {
-          mutableStateOf(
-            intent?.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
-          )
-        }
+        val pendingWidgetAction by widgetActionFlow.collectAsStateWithLifecycle()
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
         val speakingLabel by voiceSpeaker.speakingLabel.collectAsStateWithLifecycle()
         val availableVoices by voiceSpeaker.availableVoices.collectAsStateWithLifecycle()
+        val elevenLabsVoices by voiceSpeaker.elevenLabsVoices.collectAsStateWithLifecycle()
         DisposableEffect(Unit) { onDispose { voiceSpeaker.shutdown() } }
+
+        LaunchedEffect(
+          uiState.syncSettings.voiceProvider,
+          uiState.syncSettings.elevenLabsVoiceId,
+        ) {
+          voiceSpeaker.updateExternalVoiceConfig(
+            voiceProvider = uiState.syncSettings.voiceProvider,
+            elevenLabsVoiceId = uiState.syncSettings.elevenLabsVoiceId,
+          )
+        }
 
         LaunchedEffect(showVoiceDialog, uiState.syncSettings.language) {
           if (showVoiceDialog) {
             voiceSpeaker.refreshAvailableVoices(uiState.syncSettings.language)
+            voiceSpeaker.refreshElevenLabsVoices()
           } else {
             voiceDialogStatus = null
           }
@@ -186,14 +201,6 @@ class MainActivity : ComponentActivity() {
             } else {
               viewModel.showMessage(strings.msgNotifDenied)
             }
-          }
-
-        // Runtime permission launcher for RECORD_AUDIO requested before opening the voice Dialog.
-        val voiceMicPermissionLauncher =
-          rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
-          ) {
-            showVoiceCaptureDialog = true
           }
 
         // Settings launcher for SCHEDULE_EXACT_ALARM (Android 12+).
@@ -282,7 +289,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(entryStage, pendingWidgetAction) {
           if (entryStage == EntryStage.HOME && !pendingWidgetAction.isNullOrBlank()) {
             val action = pendingWidgetAction
-            pendingWidgetAction = null
+            widgetActionFlow.value = null
             intent?.removeExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
             when (action) {
               com.example.widget.SmaranHomeWidgetProvider.ACTION_ADD_TASK -> {
@@ -292,22 +299,7 @@ class MainActivity : ComponentActivity() {
                 showAddSheet = true
               }
               com.example.widget.SmaranHomeWidgetProvider.ACTION_VOICE_ADD -> {
-                val hasMic =
-                  runCatching {
-                      ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.RECORD_AUDIO,
-                      ) == PackageManager.PERMISSION_GRANTED
-                    }
-                    .getOrDefault(false)
-                if (hasMic) {
-                  showVoiceCaptureDialog = true
-                } else {
-                  runCatching {
-                      voiceMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                    .onFailure { showVoiceCaptureDialog = true }
-                }
+                showVoiceCaptureDialog = true
               }
             }
           }
@@ -385,24 +377,7 @@ class MainActivity : ComponentActivity() {
                   showAddSheet = true
                 },
                 onVoiceCreateClick = {
-                  val hasMic =
-                    runCatching {
-                        ContextCompat.checkSelfPermission(
-                          this@MainActivity,
-                          Manifest.permission.RECORD_AUDIO,
-                        ) == PackageManager.PERMISSION_GRANTED
-                      }
-                      .getOrDefault(false)
-                  if (hasMic) {
-                    showVoiceCaptureDialog = true
-                  } else {
-                    runCatching {
-                        voiceMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                      }
-                      .onFailure {
-                        showVoiceCaptureDialog = true
-                      }
-                  }
+                  showVoiceCaptureDialog = true
                 },
                 onEditTask = { task ->
                   editingTask = task
@@ -539,6 +514,7 @@ class MainActivity : ComponentActivity() {
                 onPickMorningPanchangTime = { showMorningPanchangTimeDialog = true },
                 onOpenSheetSettings = { showSheetDialog = true },
                 onOpenVoiceSettings = { showVoiceDialog = true },
+                onOpenVoiceHelp = { showVoiceHelpSheet = true },
                 onSelectThemeMode = viewModel::setThemeMode,
                 onEditUserName = { showEditNameDialog = true },
                 onOpenContact = { showContactPage = true },
@@ -784,29 +760,6 @@ class MainActivity : ComponentActivity() {
                 onUndoTaskAction = viewModel::undoLastTaskAction,
               )
 
-              if (showVoiceCaptureDialog) {
-                val strings = AppStrings.forLanguage(uiState.syncSettings.language)
-                VoiceTaskCaptureDialog(
-                  title = strings.speakTaskTitle,
-                  subtitle = strings.speakTaskSubtitle,
-                  initialLanguage = uiState.syncSettings.language,
-                  strings = strings,
-                  parseSchedulePreview = true,
-                  onDismiss = { showVoiceCaptureDialog = false },
-                  onConfirmText = { spoken ->
-                    showVoiceCaptureDialog = false
-                    val parsed = VoiceTaskParser.parseSpokenTask(spoken)
-                    editingTask = null
-                    prefilledTitle = parsed.title
-                    prefilledTriggerAtMillis = parsed.triggerAtMillis
-                    showAddSheet = true
-                    if (parsed.triggerAtMillis != null) {
-                      viewModel.showMessage(strings.speakTimeDetectedBanner)
-                    }
-                  },
-                )
-              }
-
               if (showAddSheet) {
                 AddTaskSheet(
                   editingTask = editingTask,
@@ -954,13 +907,15 @@ class MainActivity : ComponentActivity() {
                 VoiceSettingsDialog(
                   settings = uiState.syncSettings,
                   availableVoices = availableVoices,
+                  elevenLabsVoices = elevenLabsVoices,
+                  isElevenLabsConfigured = voiceSpeaker.isElevenLabsConfigured,
                   isSpeaking = isSpeaking,
                   statusMessage = voiceDialogStatus,
                   onDownloadHdVoices = {
                     VoiceSelector.openInstallVoiceDataOrSettings(this@MainActivity)
                   },
                   onDismiss = { showVoiceDialog = false },
-                  onPreview = { gender, preferredVoiceName ->
+                  onPreview = { gender, preferredVoiceName, voiceProvider, elevenLabsVoiceId ->
                     val sampleTask =
                       uiState.nextUpcomingTask?.title
                         ?: when (uiState.syncSettings.language) {
@@ -974,11 +929,18 @@ class MainActivity : ComponentActivity() {
                       language = uiState.syncSettings.language,
                       voiceGender = gender,
                       preferredVoiceName = preferredVoiceName,
+                      voiceProviderOverride = voiceProvider,
+                      elevenLabsVoiceIdOverride = elevenLabsVoiceId,
                       onStatus = { status -> voiceDialogStatus = status },
                     )
                   },
-                  onSave = { gender, preferredVoiceName ->
-                    viewModel.setVoicePreference(gender, preferredVoiceName)
+                  onSave = { gender, preferredVoiceName, voiceProvider, elevenLabsVoiceId ->
+                    viewModel.setVoicePreference(
+                      gender = gender,
+                      preferredVoiceName = preferredVoiceName,
+                      voiceProvider = voiceProvider,
+                      elevenLabsVoiceId = elevenLabsVoiceId,
+                    )
                     showVoiceDialog = false
                   },
                 )
@@ -992,6 +954,49 @@ class MainActivity : ComponentActivity() {
               )
             }
           }
+        }
+
+        if (showVoiceCaptureDialog) {
+          val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+          VoiceRecordingScreen(
+            title = strings.speakTaskTitle,
+            subtitle = strings.speakTaskSubtitle,
+            initialLanguage = uiState.syncSettings.language,
+            strings = strings,
+            parseSchedulePreview = true,
+            onClose = { showVoiceCaptureDialog = false },
+            onConfirmText = { spoken ->
+              showVoiceCaptureDialog = false
+              val parsed = VoiceTaskParser.parseSpokenTask(spoken)
+              editingTask = null
+              prefilledTitle = parsed.title
+              prefilledTriggerAtMillis = parsed.triggerAtMillis
+              showAddSheet = true
+              if (parsed.triggerAtMillis != null) {
+                viewModel.showMessage(strings.speakTimeDetectedBanner)
+              }
+            },
+          )
+        }
+
+        if (showVoiceHelpSheet) {
+          val strings = AppStrings.forLanguage(uiState.syncSettings.language)
+          VoiceCommandHelpSheet(
+            language = uiState.syncSettings.language,
+            strings = strings,
+            onDismiss = { showVoiceHelpSheet = false },
+            onSelectPhrase = { phrase ->
+              showVoiceHelpSheet = false
+              val parsed = VoiceTaskParser.parseSpokenTask(phrase)
+              editingTask = null
+              prefilledTitle = parsed.title
+              prefilledTriggerAtMillis = parsed.triggerAtMillis
+              showAddSheet = true
+              if (parsed.triggerAtMillis != null) {
+                viewModel.showMessage(strings.speakTimeDetectedBanner)
+              }
+            },
+          )
         }
 
         if (showMorningPanchangTimeDialog) {
@@ -1071,6 +1076,16 @@ class MainActivity : ComponentActivity() {
           )
         }
       }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val action =
+      intent.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
+    if (!action.isNullOrBlank()) {
+      widgetActionFlow.value = action
     }
   }
 }
