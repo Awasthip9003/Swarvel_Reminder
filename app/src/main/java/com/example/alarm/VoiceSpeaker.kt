@@ -801,7 +801,7 @@ class VoiceSpeaker(context: Context) {
               onStatus?.invoke(
                 elevenLabsFallbackMessage(
                   language = language,
-                  keyMissing = result.reason == "API_KEY_MISSING",
+                  reason = result.reason,
                 )
               )
               fallbackTask()
@@ -849,18 +849,38 @@ class VoiceSpeaker(context: Context) {
       }
     }
 
-  private fun elevenLabsFallbackMessage(language: AppLanguage, keyMissing: Boolean): String =
-    when (language) {
+  private fun elevenLabsFallbackMessage(
+    language: AppLanguage,
+    keyMissing: Boolean = false,
+    reason: String = "",
+  ): String {
+    val isMissing = keyMissing || reason == "API_KEY_MISSING"
+    val isAuthError = reason == "HTTP_401" || reason == "HTTP_403"
+    val isQuotaError = reason == "HTTP_402" || reason == "HTTP_429"
+    return when (language) {
       AppLanguage.MARATHI ->
-        if (keyMissing) "ELEVENLABS_API_KEY सेट नाही — फोनचा आवाज वापरला जात आहे."
-        else "AI आवाज उपलब्ध नाही — फोनचा आवाज वापरला जात आहे."
+        when {
+          isMissing -> "ELEVENLABS_API_KEY सेट नाही — फोनचा आवाज वापरला जात आहे."
+          isAuthError -> "ElevenLabs API की अमान्य आहे किंवा परवानगी नाही — फोनचा आवाज वापरला जात आहे."
+          isQuotaError -> "ElevenLabs मर्यादा संपली आहे — फोनचा आवाज वापरला जात आहे."
+          else -> "AI आवाज उपलब्ध नाही — फोनचा आवाज वापरला जात आहे."
+        }
       AppLanguage.HINDI ->
-        if (keyMissing) "ELEVENLABS_API_KEY सेट नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
-        else "AI आवाज़ उपलब्ध नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+        when {
+          isMissing -> "ELEVENLABS_API_KEY सेट नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+          isAuthError -> "ElevenLabs API कुंजी अमान्य है या अनुमति नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+          isQuotaError -> "ElevenLabs सीमा समाप्त हो गई है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+          else -> "AI आवाज़ उपलब्ध नहीं है — फ़ोन की आवाज़ का उपयोग हो रहा है।"
+        }
       AppLanguage.ENGLISH ->
-        if (keyMissing) "ELEVENLABS_API_KEY not set — falling back to device voice."
-        else "AI voice unavailable — falling back to device voice."
+        when {
+          isMissing -> "ELEVENLABS_API_KEY not set — falling back to device voice."
+          isAuthError -> "ElevenLabs API key is invalid or unauthorized — using device voice."
+          isQuotaError -> "ElevenLabs quota/rate limit reached — using device voice."
+          else -> "AI voice unavailable — falling back to device voice."
+        }
     }
+  }
 
   private fun initializingMessage(language: AppLanguage): String =
     when (language) {

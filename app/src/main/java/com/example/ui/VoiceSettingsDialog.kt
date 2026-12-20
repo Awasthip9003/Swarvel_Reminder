@@ -283,7 +283,7 @@ fun VoiceSettingsDialog(
             Text(
               text =
                 if (isElevenLabsConfigured) {
-                  "${strings.voiceProviderElevenLabsLabel} • ${strings.elevenLabsReadyBadge}"
+                  "${strings.voiceProviderElevenLabsLabel} • ${strings.elevenLabsReadyBadge} (${elevenLabsVoices.size})"
                 } else {
                   strings.elevenLabsKeyMissingMsg
                 },

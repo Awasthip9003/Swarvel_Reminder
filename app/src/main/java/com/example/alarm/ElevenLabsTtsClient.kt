@@ -51,9 +51,19 @@ class ElevenLabsTtsClient(private val context: Context) {
 
   fun isConfigured(): Boolean = currentApiKey().isNotEmpty()
 
-  private fun currentApiKey(): String {
-    val raw = BuildConfig.ELEVENLABS_API_KEY.trim()
-    return if (raw.isEmpty() || raw == DEFAULT_KEY_PLACEHOLDER) "" else raw
+  private fun currentApiKey(): String = normalizeApiKey(BuildConfig.ELEVENLABS_API_KEY)
+
+  fun normalizeApiKey(rawValue: String?): String {
+    val cleaned = rawValue.orEmpty().trim().trim('"', '\'').trim()
+    return if (
+      cleaned.isEmpty() ||
+        cleaned == DEFAULT_KEY_PLACEHOLDER ||
+        cleaned.equals("null", ignoreCase = true)
+    ) {
+      ""
+    } else {
+      cleaned
+    }
   }
 
   fun resolveVoiceId(voiceId: String, gender: VoiceGender): String {
