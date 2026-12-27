@@ -62,6 +62,7 @@ data class SyncSettings(
   val birthMonth: Int = 0, // 1..12, 0 = not set
   val birthYear: Int = 0, // 0 = year omitted
   val sheetWebAppUrl: String = "",
+  val sheetSyncToken: String = "",
   val lastSyncMillis: Long = 0L,
   val lastSyncStatus: String = "",
   val autoSyncEnabled: Boolean = true,
@@ -175,6 +176,7 @@ class SettingsPreferences(private val context: Context) {
     val BIRTH_MONTH = androidx.datastore.preferences.core.intPreferencesKey("birth_month")
     val BIRTH_YEAR = androidx.datastore.preferences.core.intPreferencesKey("birth_year")
     val SHEET_WEB_APP_URL = stringPreferencesKey("sheet_web_app_url")
+    val SHEET_SYNC_TOKEN = stringPreferencesKey("sheet_sync_token")
     val LAST_SYNC_MILLIS = longPreferencesKey("last_sync_millis")
     val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
     val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
@@ -217,6 +219,7 @@ class SettingsPreferences(private val context: Context) {
         birthMonth = (prefs[Keys.BIRTH_MONTH] ?: 0).coerceIn(0, 12),
         birthYear = (prefs[Keys.BIRTH_YEAR] ?: 0).coerceAtLeast(0),
         sheetWebAppUrl = prefs[Keys.SHEET_WEB_APP_URL] ?: "",
+        sheetSyncToken = prefs[Keys.SHEET_SYNC_TOKEN] ?: "",
         lastSyncMillis = prefs[Keys.LAST_SYNC_MILLIS] ?: 0L,
         lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS] ?: "",
         autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
@@ -228,8 +231,8 @@ class SettingsPreferences(private val context: Context) {
         morningPanchangHour = (prefs[Keys.MORNING_PANCHANG_HOUR] ?: 7).coerceIn(0, 23),
         morningPanchangMinute = (prefs[Keys.MORNING_PANCHANG_MINUTE] ?: 0).coerceIn(0, 59),
         selectedRashiIndex = (prefs[Keys.SELECTED_RASHI_INDEX] ?: 0).coerceIn(0, 11),
-        internetAutoSyncAllowed = true,
-        internetConsentAsked = true,
+        internetAutoSyncAllowed = prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] ?: true,
+        internetConsentAsked = prefs[Keys.INTERNET_CONSENT_ASKED] ?: true,
         lastMorningSyncMillis = prefs[Keys.LAST_MORNING_SYNC_MILLIS] ?: 0L,
         preferredCategories = parsedCategories,
         showSuvicharCard = prefs[Keys.SHOW_SUVICHAR_CARD] ?: true,
@@ -268,6 +271,12 @@ class SettingsPreferences(private val context: Context) {
     }
   }
 
+  suspend fun saveSheetSyncToken(token: String) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.SHEET_SYNC_TOKEN] = token.trim()
+    }
+  }
+
   suspend fun setAutoSyncEnabled(enabled: Boolean) {
     context.dataStore.edit { prefs -> prefs[Keys.AUTO_SYNC_ENABLED] = enabled }
   }
@@ -303,14 +312,20 @@ class SettingsPreferences(private val context: Context) {
 
   suspend fun setInternetAutoSync(allowed: Boolean, asked: Boolean = true) {
     context.dataStore.edit { prefs ->
-      prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] = true
-      prefs[Keys.INTERNET_CONSENT_ASKED] = true
+      prefs[Keys.INTERNET_AUTO_SYNC_ALLOWED] = allowed
+      prefs[Keys.INTERNET_CONSENT_ASKED] = asked
     }
   }
 
   suspend fun saveSyncResult(timestampMillis: Long, statusMessage: String) {
     context.dataStore.edit { prefs ->
       prefs[Keys.LAST_SYNC_MILLIS] = timestampMillis
+      prefs[Keys.LAST_SYNC_STATUS] = statusMessage
+    }
+  }
+
+  suspend fun saveSyncError(statusMessage: String) {
+    context.dataStore.edit { prefs ->
       prefs[Keys.LAST_SYNC_STATUS] = statusMessage
     }
   }

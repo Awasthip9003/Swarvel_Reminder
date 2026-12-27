@@ -448,19 +448,45 @@ class TaskRepository(
             timestampMillis = givenAtMillis,
           )
         )
-      } else if (existing.dueAtMillis != dueAtMillis && dueAtMillis > existing.dueAtMillis) {
-        moneyLoanDao.upsertTransaction(
-          MoneyTransactionEntity(
-            id = UUID.randomUUID().toString(),
-            loanId = id,
-            type = MoneyTransactionType.DUE_EXTENDED.name,
-            amountRupees = 0.0,
-            note = cleanNotes,
-            timestampMillis = now,
-            previousDueAtMillis = existing.dueAtMillis,
-            newDueAtMillis = dueAtMillis,
+      } else {
+        val initId = "init_$id"
+        val initTxn = existingTxns.firstOrNull { it.id == initId }
+        val totalReceived =
+          existingTxns.filter { it.transactionType == MoneyTransactionType.RECEIVED }.sumOf { it.amountRupees }
+        val nonInitGiven =
+          existingTxns
+            .filter { it.transactionType == MoneyTransactionType.GIVEN && it.id != initId }
+            .sumOf { it.amountRupees }
+        if (initTxn != null) {
+          val updatedInitAmount =
+            when {
+              totalReceived <= 0.005 && nonInitGiven <= 0.005 -> amountRupees
+              !isReturned -> (amountRupees + totalReceived - nonInitGiven).coerceAtLeast(0.0)
+              kotlin.math.abs(amountRupees - existing.amountRupees) < 0.005 -> initTxn.amountRupees
+              else -> (amountRupees - nonInitGiven).coerceAtLeast(0.0)
+            }
+          moneyLoanDao.upsertTransaction(
+            initTxn.copy(
+              amountRupees = updatedInitAmount,
+              note = cleanNotes,
+              timestampMillis = givenAtMillis,
+            )
           )
-        )
+        }
+        if (existing.dueAtMillis != dueAtMillis && dueAtMillis > existing.dueAtMillis) {
+          moneyLoanDao.upsertTransaction(
+            MoneyTransactionEntity(
+              id = UUID.randomUUID().toString(),
+              loanId = id,
+              type = MoneyTransactionType.DUE_EXTENDED.name,
+              amountRupees = 0.0,
+              note = cleanNotes,
+              timestampMillis = now,
+              previousDueAtMillis = existing.dueAtMillis,
+              newDueAtMillis = dueAtMillis,
+            )
+          )
+        }
       }
     }
     return MoneyLoanSaveOutcome(loan = entity, scheduleResult = scheduleResult)
@@ -703,14 +729,16 @@ class TaskRepository(
       }
       newAmountForLoan = totalGiven.coerceAtLeast(loan.amountRupees)
     } else {
-      val lastReceived =
-        refreshedTxns.lastOrNull { it.transactionType == MoneyTransactionType.RECEIVED }
-      if (lastReceived != null) {
-        moneyLoanDao.deleteTransactionById(lastReceived.id)
-        val afterDeleteReceived = totalReceived - lastReceived.amountRupees
+      val settlementTxn =
+        refreshedTxns.lastOrNull {
+          it.transactionType == MoneyTransactionType.RECEIVED && it.id.startsWith("settle_")
+        }
+      if (settlementTxn != null) {
+        moneyLoanDao.deleteTransactionById(settlementTxn.id)
+        val afterDeleteReceived = (totalReceived - settlementTxn.amountRupees).coerceAtLeast(0.0)
         newAmountForLoan = (totalGiven - afterDeleteReceived).coerceAtLeast(0.0)
       } else {
-        newAmountForLoan = totalGiven.coerceAtLeast(loan.amountRupees)
+        newAmountForLoan = (totalGiven - totalReceived).coerceAtLeast(0.0)
       }
     }
 
@@ -898,8 +926,13 @@ class TaskRepository(
     }
   }
 
+  suspend fun saveSheetSyncToken(token: String) {
+    settingsPreferences.saveSheetSyncToken(token)
+  }
+
   suspend fun setLanguage(language: AppLanguage) {
     settingsPreferences.setLanguage(language)
+    com.example.widget.SmaranHomeWidgetProvider.requestRefresh(context)
   }
 
   suspend fun setVoicePreference(gender: VoiceGender, preferredVoiceName: String = "") {
@@ -1004,7 +1037,7 @@ class TaskRepository(
   fun scheduleDailyMorningSync() {
     val wm = workManagerProvider() ?: return
     scheduleDailyMorningWork(wm)
-    schedulePeriodicBackgroundInternetWork(wm)
+    wm.cancelUniqueWork(PERIODIC_BACKGROUND_INTERNET_WORK_NAME)
   }
 
   fun enqueueMorningCatchUpSync() {
@@ -1064,11 +1097,9 @@ class TaskRepository(
     syncMutex.withLock {
       val settings = settingsPreferences.getCurrentSettings()
       val url = settings.sheetWebAppUrl.trim()
-      if (url.isBlank()) {
-        settingsPreferences.saveSyncResult(
-          System.currentTimeMillis(),
-          "Local mode — link a Google Sheet URL to sync",
-        )
+      val syncToken = settings.sheetSyncToken.trim()
+       if (url.isBlank()) {
+        settingsPreferences.saveSyncError("Local mode — link a Google Sheet URL to sync")
         return@withLock SyncOutcome.NotConfigured
       }
 
@@ -1077,7 +1108,7 @@ class TaskRepository(
         val pending = taskDao.getPendingSyncTasks()
         for (task in pending) {
           if (task.pendingDelete) {
-            val deleteResult = googleSheetApi.deleteTask(url, task.toSheetDto())
+            val deleteResult = googleSheetApi.deleteTask(url, task.toSheetDto(), syncToken)
             if (deleteResult.isSuccess) {
               taskDao.hardDeleteById(task.id)
               uploadedCount++
@@ -1085,7 +1116,7 @@ class TaskRepository(
               throw deleteResult.exceptionOrNull() ?: IOException("Failed to delete remote row")
             }
           } else {
-            val uploadResult = googleSheetApi.uploadTask(url, task.toSheetDto())
+            val uploadResult = googleSheetApi.uploadTask(url, task.toSheetDto(), syncToken)
             if (uploadResult.isSuccess) {
               taskDao.upsert(task.copy(isSynced = true))
               uploadedCount++
@@ -1095,24 +1126,31 @@ class TaskRepository(
           }
         }
 
-        val fetchResult = googleSheetApi.fetchTasks(url)
+        val fetchResult = googleSheetApi.fetchTasks(url, syncToken)
         val remoteTasks = fetchResult.getOrElse { throw it }
+        val validRemoteTasks = remoteTasks.filter { it.id.isNotBlank() && it.title.isNotBlank() }
 
         val mergedEntities =
-          remoteTasks.mapNotNull { dto ->
+          validRemoteTasks.mapNotNull { dto ->
             val local = taskDao.getTaskById(dto.id)
+            val normalizedDto =
+              if (dto.triggerAtMillis > 0L) dto
+              else dto.copy(triggerAtMillis = local?.triggerAtMillis ?: System.currentTimeMillis())
             when {
-              local == null -> TaskEntity.fromSheetDto(dto)
+              local == null -> TaskEntity.fromSheetDto(normalizedDto)
               local.pendingDelete -> null
-              !local.isSynced && local.updatedAtMillis > dto.updatedAtMillis -> local
+              !local.isSynced && local.updatedAtMillis > normalizedDto.updatedAtMillis -> local
               else ->
-                TaskEntity.fromSheetDto(dto)
+                TaskEntity.fromSheetDto(normalizedDto)
                   .copy(
                     alarmRequestCode = local.alarmRequestCode,
-                    isDailyRepeat = dto.isDailyRepeat || local.isDailyRepeat,
+                    isDailyRepeat = normalizedDto.isDailyRepeat || local.isDailyRepeat,
                     category =
-                      if (dto.category.isNotBlank()) {
-                        TaskCategory.fromStorage(dto.category, "${dto.title} ${dto.notes}").name
+                      if (normalizedDto.category.isNotBlank()) {
+                        TaskCategory.fromStorage(
+                          normalizedDto.category,
+                          "${normalizedDto.title} ${normalizedDto.notes}",
+                        ).name
                       } else {
                         local.category
                       },
@@ -1122,34 +1160,55 @@ class TaskRepository(
 
         if (mergedEntities.isNotEmpty()) {
           taskDao.upsertAll(mergedEntities)
+          for (ent in mergedEntities) {
+            if (ent.isCompleted || ent.isSkipped || ent.pendingDelete) {
+              alarmScheduler.cancel(ent.id, ent.alarmRequestCode)
+            }
+          }
         }
 
         rescheduleAllUpcoming()
+        com.example.widget.SmaranHomeWidgetProvider.requestRefresh(context)
 
         val now = System.currentTimeMillis()
         val message =
-          "Synced ${remoteTasks.size} sheet tasks" +
+          "Synced ${validRemoteTasks.size} sheet tasks" +
             if (uploadedCount > 0) " ($uploadedCount uploaded)" else ""
         settingsPreferences.saveSyncResult(now, message)
         return@withLock SyncOutcome.Success(
           uploadedCount = uploadedCount,
-          fetchedCount = remoteTasks.size,
+          fetchedCount = validRemoteTasks.size,
         )
       } catch (io: IOException) {
         Log.w(TAG, "Network error during Google Sheet sync", io)
         val msg = "Network unavailable — WorkManager will retry"
-        settingsPreferences.saveSyncResult(System.currentTimeMillis(), msg)
+        settingsPreferences.saveSyncError(msg)
         return@withLock SyncOutcome.RetryableError(io.message ?: msg)
       } catch (iae: IllegalArgumentException) {
         Log.e(TAG, "Invalid Google Sheet Web App URL", iae)
         val msg = iae.message ?: "Invalid Web App URL"
-        settingsPreferences.saveSyncResult(System.currentTimeMillis(), msg)
+        settingsPreferences.saveSyncError(msg)
         return@withLock SyncOutcome.PermanentError(msg)
       } catch (t: Throwable) {
         Log.e(TAG, "Unexpected error during Google Sheet sync", t)
-        val msg = t.message ?: "Sync failed"
-        settingsPreferences.saveSyncResult(System.currentTimeMillis(), msg)
-        return@withLock SyncOutcome.RetryableError(msg)
+        val raw = t.message.orEmpty()
+        val isAuthFailure =
+          raw.contains("401") ||
+            raw.contains("403") ||
+            raw.contains("unauthorized", ignoreCase = true) ||
+            raw.contains("token", ignoreCase = true)
+        val msg =
+          if (isAuthFailure) {
+            "Unauthorized — check your sync token"
+          } else {
+            raw.ifBlank { "Sync failed" }
+          }
+        settingsPreferences.saveSyncError(msg)
+        return@withLock if (isAuthFailure) {
+          SyncOutcome.PermanentError(msg)
+        } else {
+          SyncOutcome.RetryableError(msg)
+        }
       }
     }
 

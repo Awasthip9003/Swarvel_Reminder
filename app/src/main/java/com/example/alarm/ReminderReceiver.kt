@@ -99,25 +99,7 @@ class ReminderReceiver : BroadcastReceiver() {
       val voiceGender = settings?.voiceGender ?: VoiceGender.FEMALE
       val preferredVoiceName = settings?.preferredVoiceName.orEmpty()
 
-      if (taskId.isNotBlank()) {
-        runCatching {
-          val dao = AppDatabase.getInstance(appContext).taskDao()
-          val task = dao.getTaskById(taskId)
-          if (task != null && task.isDailyRepeat && !task.pendingDelete) {
-            val nextMillis = TaskEntity.nextDailyTriggerMillis(task.triggerAtMillis)
-            val rolledTask =
-              task.copy(
-                triggerAtMillis = nextMillis,
-                isCompleted = false,
-                isSkipped = false,
-                isSynced = false,
-                updatedAtMillis = System.currentTimeMillis(),
-              )
-            dao.upsert(rolledTask)
-            AlarmScheduler(appContext).schedule(rolledTask)
-          }
-        }
-      }
+
 
       showReminderNotification(
         context = appContext,

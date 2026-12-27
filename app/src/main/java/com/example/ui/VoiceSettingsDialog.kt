@@ -68,6 +68,7 @@ fun VoiceSettingsDialog(
   isSpeaking: Boolean = false,
   statusMessage: String? = null,
   onDownloadHdVoices: () -> Unit = {},
+  onOpenVoiceTest: () -> Unit = {},
   onDismiss: () -> Unit,
   onPreview: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
   onSave: (gender: VoiceGender, preferredVoiceName: String) -> Unit,
@@ -256,39 +257,77 @@ fun VoiceSettingsDialog(
           }
         }
 
-        ThreeDSoftPill(
-          onClick = { onPreview(selectedGender, "") },
-          selected = false,
-          accentColor = MaterialTheme.colorScheme.secondary,
-          shape = RoundedCornerShape(14.dp),
-          cornerRadius = 14.dp,
-          modifier = Modifier.fillMaxWidth().testTag("preview_voice_dialog_button"),
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+          ThreeDSoftPill(
+            onClick = { onPreview(selectedGender, "") },
+            selected = false,
+            accentColor = MaterialTheme.colorScheme.secondary,
+            shape = RoundedCornerShape(14.dp),
+            cornerRadius = 14.dp,
+            modifier = Modifier.weight(1f).testTag("preview_voice_dialog_button"),
           ) {
-            if (isSpeaking) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-              )
-            } else {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (isSpeaking) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(16.dp),
+                  strokeWidth = 2.dp,
+                )
+              } else {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+              Spacer(Modifier.width(6.dp))
+              Text(
+                text = strings.previewVoiceBtn,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
               )
             }
-            Spacer(Modifier.width(8.dp))
-            Text(
-              text = strings.previewVoiceBtn,
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
+          }
+
+          ThreeDSoftPill(
+            onClick = onOpenVoiceTest,
+            selected = false,
+            accentColor = MaterialTheme.colorScheme.secondary,
+            shape = RoundedCornerShape(14.dp),
+            cornerRadius = 14.dp,
+            modifier = Modifier.weight(1f).testTag("open_voice_tester_button"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(Modifier.width(6.dp))
+              Text(
+                text = strings.voiceTestOpenBtn,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
 

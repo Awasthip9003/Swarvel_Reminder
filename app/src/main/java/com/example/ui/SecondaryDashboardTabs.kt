@@ -1,5 +1,10 @@
 package com.example.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,11 +34,16 @@ import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Restore
@@ -82,12 +92,18 @@ import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
 import com.example.ui.theme.CoralLedgeDeep
 import com.example.ui.theme.Emerald3DDeep
+import com.example.ui.theme.Emerald3DMid
 import com.example.ui.theme.Emerald3DTop
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.SlateDoneLight
+import com.example.ui.theme.SlateMutedDark
+import com.example.ui.theme.SlateMutedLight
 import com.example.ui.theme.ThreeDCardSurface
 import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.ThreeDPushSurface
 import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.swarVelColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -614,6 +630,21 @@ fun LazyListScope.historySectionItems(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
               )
+              if (allStoredTasks.isNotEmpty() && selectedFilter != StoredTaskFilter.ALL) {
+                ThreeDSoftPill(
+                  onClick = { onSelectFilter(StoredTaskFilter.ALL) },
+                  selected = true,
+                  modifier = Modifier.padding(top = 6.dp).testTag("history_clear_filter_btn"),
+                ) {
+                  Text(
+                    text = strings.clearFilterBtn,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                  )
+                }
+              }
             }
           }
         }
@@ -648,20 +679,20 @@ fun LazyListScope.historySectionItems(
                 topColor =
                   when {
                     isPending -> Azure3DTop
-                    task.isSkipped -> Color(0xFF94A3B8)
+                    task.isSkipped -> SlateMutedDark
                     else -> Emerald3DTop
                   },
                 bottomColor =
                   when {
                     isPending -> Azure3DDeep
-                    task.isSkipped -> Color(0xFF64748B)
+                    task.isSkipped -> SlateMutedLight
                     else -> Emerald3DDeep
                   },
                 ledgeColor =
                   when {
                     isPending -> HeroStartLight
-                    task.isSkipped -> Color(0xFF475569)
-                    else -> Color(0xFF065F46)
+                    task.isSkipped -> SlateDoneLight
+                    else -> Emerald3DMid
                   },
               ) {
                 Icon(
@@ -788,6 +819,7 @@ fun MoreTabContent(
   uiState: TaskUiState,
   strings: UiStrings,
   onOpenVoiceSettings: () -> Unit,
+  onOpenVoiceTest: () -> Unit = {},
   onOpenVoiceHelp: () -> Unit = {},
   onEditUserName: () -> Unit,
   onOpenSheetSettings: () -> Unit,
@@ -947,7 +979,7 @@ fun MoreTabContent(
               "--"
             }
           }
-        val statusOkColor = if (isDark) Color(0xFF34D399) else Emerald3DTop
+        val statusOkColor = MaterialTheme.swarVelColors.success
         ThreeDCardSurface(
           shape = RoundedCornerShape(22.dp),
           accentColor = if (uiState.isOnline) CoralAccentStart else MaterialTheme.colorScheme.primary,
@@ -1162,6 +1194,14 @@ fun MoreTabContent(
             onClick = onOpenVoiceSettings,
           )
           MoreActionTile(
+            title = strings.voiceTestTitle,
+            subtitle = strings.voiceTestDrawerSubtitle,
+            icon = Icons.Rounded.GraphicEq,
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
+            onClick = onOpenVoiceTest,
+            modifier = Modifier.testTag("drawer_voice_test_tile"),
+          )
+          MoreActionTile(
             title = strings.voiceHelpTitle,
             subtitle = strings.voiceHelpDrawerSubtitle,
             icon = Icons.AutoMirrored.Rounded.HelpOutline,
@@ -1169,24 +1209,66 @@ fun MoreTabContent(
             onClick = onOpenVoiceHelp,
             modifier = Modifier.testTag("drawer_voice_help_tile"),
           )
+          val context = LocalContext.current
+          MoreActionTile(
+            title = strings.privacyPolicyLabel,
+            subtitle = "https://sites.google.com/view/swarvel-privacy-policy/home",
+            icon = Icons.Rounded.Lock,
+            badgeColors = listOf(HeroStartLight, HeroMidLight),
+            onClick = {
+              val intent =
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://sites.google.com/view/swarvel-privacy-policy/home"))
+              try {
+                context.startActivity(intent)
+              } catch (_: ActivityNotFoundException) {}
+            },
+            modifier = Modifier.testTag("drawer_privacy_policy_tile"),
+          )
+          val sheetVisualState =
+            remember(
+              uiState.syncSettings.sheetWebAppUrl,
+              uiState.syncSettings.lastSyncStatus,
+              uiState.pendingSyncCount,
+              uiState.backgroundSyncState,
+            ) {
+              resolveSheetSyncVisualState(
+                uiState.syncSettings,
+                uiState.pendingSyncCount,
+                uiState.backgroundSyncState,
+              )
+            }
+          val lastSyncFormatted =
+            remember(uiState.syncSettings.lastSyncMillis, uiState.syncSettings.language) {
+              formatSyncTimeLabel(uiState.syncSettings.lastSyncMillis, uiState.syncSettings.language)
+            }
           MoreActionTile(
             title = strings.sheetDialogTitle,
             subtitle =
               when {
                 uiState.isSyncing -> strings.backupInProgressLabel
-                uiState.syncSettings.sheetWebAppUrl.isNotBlank() && uiState.pendingSyncCount > 0 ->
-                  strings.pendingBackupLabel(uiState.pendingSyncCount)
-                uiState.syncSettings.sheetWebAppUrl.isNotBlank() &&
-                  uiState.syncSettings.autoSyncEnabled ->
-                  strings.backupWorkerActiveLabel
-                uiState.syncSettings.sheetWebAppUrl.isNotBlank() -> strings.sheetLinked
-                else -> strings.linkSheet
+                sheetVisualState == SheetSyncVisualState.NOT_LINKED ->
+                  "${strings.syncStateNotLinked} • ${strings.linkSheet}"
+                sheetVisualState == SheetSyncVisualState.UNAUTHORIZED ->
+                  "${strings.syncStateUnauthorized} • ${uiState.syncSettings.lastSyncStatus}"
+                sheetVisualState == SheetSyncVisualState.FAILED ->
+                  "${strings.syncStateFailed} • ${uiState.syncSettings.lastSyncStatus.ifBlank { strings.backupRetryQueuedLabel }}"
+                sheetVisualState == SheetSyncVisualState.PENDING ->
+                  strings.pendingBackupLabel(uiState.pendingSyncCount.coerceAtLeast(1))
+                lastSyncFormatted != null ->
+                  "${strings.syncStateSynced} • ${strings.syncLastSyncedAt(lastSyncFormatted)}"
+                else -> strings.syncStateSynced
               },
             icon =
-              if (uiState.syncSettings.sheetWebAppUrl.isNotBlank()) Icons.Rounded.CloudDone
-              else Icons.Rounded.CloudQueue,
+              when (sheetVisualState) {
+                SheetSyncVisualState.NOT_LINKED -> Icons.Rounded.LinkOff
+                SheetSyncVisualState.SYNCED -> Icons.Rounded.CloudDone
+                SheetSyncVisualState.PENDING -> Icons.Rounded.CloudUpload
+                SheetSyncVisualState.FAILED -> Icons.Rounded.CloudOff
+                SheetSyncVisualState.UNAUTHORIZED -> Icons.Rounded.Lock
+              },
             badgeColors = listOf(HeroStartLight, HeroMidLight),
             onClick = onOpenSheetSettings,
+            modifier = Modifier.testTag("drawer_sheet_sync_tile"),
           )
         }
       }
@@ -1236,7 +1318,7 @@ private fun MoreActionTile(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
         }

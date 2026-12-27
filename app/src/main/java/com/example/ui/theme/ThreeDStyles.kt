@@ -65,8 +65,8 @@ fun Modifier.threeDAuraBackdrop(isDark: Boolean): Modifier =
       Brush.radialGradient(
         colors =
           listOf(
-            if (isDark) HeroStartDark.copy(alpha = 0.28f) else Color(0xFFFFF7ED),
-            if (isDark) HeroMidDark.copy(alpha = 0.16f) else Color(0xFFFFF1F2).copy(alpha = 0.72f),
+            if (isDark) HeroStartDark.copy(alpha = 0.28f) else AuraTopLight,
+            if (isDark) HeroMidDark.copy(alpha = 0.16f) else AuraBlushLight.copy(alpha = 0.72f),
             Color.Transparent,
           ),
         center = Offset(size.width * 0.48f, size.height * 0.05f),
@@ -93,7 +93,7 @@ fun Modifier.threeDAuraBackdrop(isDark: Boolean): Modifier =
  * Subtle top specular sheen for hero ribbons and brand icons.
  */
 fun Modifier.threeDTopGloss(
-  cornerRadius: Dp = 18.dp,
+  cornerRadius: Dp = SwarVelSpacing.topGlossRadius,
   topAlpha: Float = 0.14f,
 ): Modifier =
   this.drawWithContent {
@@ -152,25 +152,25 @@ fun rememberThreeDCardBrush(
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   return remember(surface, isDark, accentColor, highlighted) {
     if (isDark) {
-      val topColor = if (highlighted) Color(0xFF3A2528) else Color(0xFF2B2025)
+      val topColor = if (highlighted) CardHighlightedTopDark else CardTopDark
       Brush.verticalGradient(colors = listOf(topColor, surface))
     } else {
       val bottomTint =
-        if (highlighted) Color(0xFFFFFBF5) else Color(0xFFFFFFFF)
-      Brush.verticalGradient(colors = listOf(Color(0xFFFFFFFF), bottomTint))
+        if (highlighted) CardHighlightedBottomLight else SilkSurface
+      Brush.verticalGradient(colors = listOf(SilkSurface, bottomTint))
     }
   }
 }
 
 /**
  * Clean Reference-Style Card Container:
- * - Standard: Crisp white (`#FFFFFF`) with soft warm outline (`#E9E3E0`) and ultra-subtle elevation
+ * - Standard: Crisp white (`#FFFFFF`) with soft warm outline (`#E0D7D1`) and ultra-subtle elevation
  * - Highlighted: Crisp white with Rose-Coral -> Berry-Magenta gradient border & soft rose shadow
  */
 @Composable
 fun ThreeDCardSurface(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(20.dp),
+  shape: Shape = RoundedCornerShape(SwarVelSpacing.cardRadius),
   accentColor: Color = MaterialTheme.colorScheme.primary,
   highlighted: Boolean = false,
   elevation: Dp = if (highlighted) 5.dp else 1.5.dp,
@@ -222,15 +222,15 @@ fun ThreeDCardSurface(
 @Composable
 fun WarmCreamCard(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(18.dp),
+  shape: Shape = RoundedCornerShape(SwarVelSpacing.warmCardRadius),
   selected: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val bgColor =
     when {
-      selected && isDark -> Color(0xFF3A272D)
-      selected -> Color(0xFFFFFFFF)
+      selected && isDark -> WarmSelectedDark
+      selected -> SilkSurface
       isDark -> DarkSurfaceVariant
       else -> SilkSurfaceVariant
     }
@@ -264,7 +264,7 @@ fun WarmCreamCard(
 @Composable
 fun BrandGradientHighlightCard(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(20.dp),
+  shape: Shape = RoundedCornerShape(SwarVelSpacing.cardRadius),
   topRibbon: (@Composable () -> Unit)? = null,
   bottomFooter: (@Composable () -> Unit)? = null,
   content: @Composable ColumnScope.() -> Unit,
@@ -278,7 +278,7 @@ fun BrandGradientHighlightCard(
 
   Surface(
     shape = shape,
-    color = if (isDark) DarkSurface else Color.White,
+    color = if (isDark) DarkSurface else SilkSurface,
     contentColor = MaterialTheme.colorScheme.onSurface,
     border = borderStroke,
     modifier =
@@ -325,7 +325,7 @@ fun BrandGradientHighlightCard(
 @Composable
 fun DarkHighlightCard(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(22.dp),
+  shape: Shape = RoundedCornerShape(SwarVelSpacing.alertRadius),
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -339,7 +339,7 @@ fun DarkHighlightCard(
 
   Surface(
     shape = shape,
-    color = if (isDark) Color(0xFF2D1B1E) else DarkAlertSurface,
+    color = if (isDark) DarkHighlightSurfaceDark else DarkAlertSurface,
     contentColor = Color.White,
     border = borderStroke,
     modifier =
@@ -351,7 +351,7 @@ fun DarkHighlightCard(
       ),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      modifier = Modifier.fillMaxWidth().padding(SwarVelSpacing.cardPadding),
       verticalArrangement = Arrangement.spacedBy(10.dp),
       content = content,
     )
@@ -393,9 +393,9 @@ fun ThreeDPushSurface(
       if (enabled) {
         Brush.horizontalGradient(listOf(topColor, midColor, deepColor))
       } else if (isDark) {
-        Brush.horizontalGradient(listOf(Color(0xFF3E3136), Color(0xFF32272B)))
+        Brush.horizontalGradient(listOf(DisabledDarkStart, DisabledDarkEnd))
       } else {
-        Brush.horizontalGradient(listOf(Color(0xFFE6DFE2), Color(0xFFD8D0D4)))
+        Brush.horizontalGradient(listOf(DisabledLightStart, DisabledLightEnd))
       }
     }
 
@@ -440,7 +440,7 @@ fun ThreeDPushSurface(
 fun ThreeDIconOrb(
   modifier: Modifier = Modifier,
   orbSize: Dp = 44.dp,
-  cornerRadius: Dp = 14.dp,
+  cornerRadius: Dp = SwarVelSpacing.orbRadius,
   topColor: Color = HeroStartLight,
   bottomColor: Color = HeroEndLight,
   ledgeColor: Color = CoralLedgeDeep,

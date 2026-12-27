@@ -812,4 +812,58 @@ class ExampleUnitTest {
       assertTrue(s.moneyDueBeforeGivenWarning.isNotBlank())
     }
   }
+
+  @Test
+  fun sheetGetResponse_lenientAdapter_handlesNullAndStringSheetCellsWithoutCrash() {
+    val moshi =
+      Moshi.Builder()
+        .add(SheetTaskDto::class.java, com.example.network.LenientSheetTaskDtoAdapter())
+        .addLast(KotlinJsonAdapterFactory())
+        .build()
+    val adapter = moshi.adapter(SheetGetResponse::class.java)
+    val messyJson =
+      """
+      {
+        "status": "success",
+        "tasks": [
+          {
+            "id": "t-1",
+            "title": "Water plants",
+            "notes": null,
+            "triggerAtMillis": null,
+            "isCompleted": "true",
+            "updatedAtMillis": "",
+            "category": null,
+            "isSkipped": 0,
+            "isDailyRepeat": "false"
+          }
+        ]
+      }
+      """.trimIndent()
+
+    val parsed = adapter.fromJson(messyJson)
+    assertNotNull(parsed)
+    assertEquals(1, parsed!!.tasks.size)
+    val item = parsed.tasks.first()
+    assertEquals("t-1", item.id)
+    assertEquals("Water plants", item.title)
+    assertEquals("", item.notes)
+    assertEquals(0L, item.triggerAtMillis)
+    assertEquals(0L, item.updatedAtMillis)
+    assertTrue(item.isCompleted)
+    assertFalse(item.isSkipped)
+  }
+
+  @Test
+  fun googleSheetApi_templateAndRequestSupportSyncToken() {
+    val req =
+      com.example.network.SheetPostRequest(
+        action = "upsert",
+        task = SheetTaskDto(id = "1", title = "Test", triggerAtMillis = 123L),
+        token = "secret-token-123",
+      )
+    assertEquals("secret-token-123", req.token)
+    assertTrue(com.example.network.GoogleSheetApi.APPS_SCRIPT_TEMPLATE.contains("SYNC_TOKEN"))
+    assertTrue(com.example.network.GoogleSheetApi.APPS_SCRIPT_TEMPLATE.contains("isAuthorized_"))
+  }
 }

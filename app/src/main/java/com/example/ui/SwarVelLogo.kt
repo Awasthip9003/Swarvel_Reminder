@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +32,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.SwarVelSpacing
 
 private val WAVE_BAR_FRACTIONS = floatArrayOf(0.45f, 0.78f, 1.0f, 0.72f, 0.48f)
 
@@ -50,13 +56,13 @@ enum class SwarVelColorStyle(
   SPECTRUM(
     lightPalette =
       listOf(
-        Color(0xFFD92D20), // S - Ruby Red
-        Color(0xFFF97316), // w - Vibrant Orange
-        Color(0xFFD97706), // a - Amber Gold
-        Color(0xFF059669), // r - Emerald
-        Color(0xFF0284C7), // V - Sky Blue
-        Color(0xFF7C3AED), // e - Royal Violet
-        Color(0xFFDB2777), // l - Rose Pink
+        Color(0xFFC81E1E), // S - Deep Ruby Red (>= 5.2:1 on light surfaces)
+        Color(0xFFC2410C), // w - Deep Burnt Orange (>= 4.8:1)
+        Color(0xFF9A4A03), // a - Deep Amber Gold (>= 5.6:1)
+        Color(0xFF047857), // r - Deep Emerald (>= 5.1:1)
+        Color(0xFF0369A1), // V - Deep Sky Blue (>= 5.5:1)
+        Color(0xFF6D28D9), // e - Deep Royal Violet (>= 6.7:1)
+        Color(0xFFBE185D), // l - Deep Rose Pink (>= 5.3:1)
       ),
     darkOrHeroPalette =
       listOf(
@@ -72,13 +78,13 @@ enum class SwarVelColorStyle(
   SUNSET(
     lightPalette =
       listOf(
-        Color(0xFFB8291E),
-        Color(0xFFDC2626),
-        Color(0xFFEA580C),
-        Color(0xFFD97706),
+        Color(0xFF9F1239),
+        Color(0xFFB91C1C),
         Color(0xFFC2410C),
-        Color(0xFFE11D48),
+        Color(0xFFA15206),
         Color(0xFF9A3412),
+        Color(0xFFBE185D),
+        Color(0xFF7C2D12),
       ),
     darkOrHeroPalette =
       listOf(
@@ -94,13 +100,13 @@ enum class SwarVelColorStyle(
   PEACOCK(
     lightPalette =
       listOf(
+        Color(0xFF065F46),
+        Color(0xFF0F766E),
+        Color(0xFF0369A1),
+        Color(0xFF1D4ED8),
+        Color(0xFF4338CA),
+        Color(0xFF0E7490),
         Color(0xFF047857),
-        Color(0xFF0D9488),
-        Color(0xFF0284C7),
-        Color(0xFF2563EB),
-        Color(0xFF4F46E5),
-        Color(0xFF0891B2),
-        Color(0xFF059669),
       ),
     darkOrHeroPalette =
       listOf(
@@ -116,13 +122,13 @@ enum class SwarVelColorStyle(
   ROYAL(
     lightPalette =
       listOf(
-        Color(0xFF7C3AED),
-        Color(0xFF9333EA),
-        Color(0xFFC026D3),
-        Color(0xFFDB2777),
-        Color(0xFFE11D48),
         Color(0xFF6D28D9),
-        Color(0xFFD97706),
+        Color(0xFF7E22CE),
+        Color(0xFFA21CAF),
+        Color(0xFFBE185D),
+        Color(0xFFBE123C),
+        Color(0xFF5B21B6),
+        Color(0xFFA15206),
       ),
     darkOrHeroPalette =
       listOf(
@@ -138,13 +144,13 @@ enum class SwarVelColorStyle(
   SAFFRON(
     lightPalette =
       listOf(
-        Color(0xFFEA580C),
-        Color(0xFFF59E0B),
-        Color(0xFFB45309),
-        Color(0xFFDC2626),
-        Color(0xFFD97706),
-        Color(0xFFEAB308),
         Color(0xFFC2410C),
+        Color(0xFFB45309),
+        Color(0xFF92400E),
+        Color(0xFFB91C1C),
+        Color(0xFFA15206),
+        Color(0xFF854D0E),
+        Color(0xFF7C2D12),
       ),
     darkOrHeroPalette =
       listOf(
@@ -185,7 +191,7 @@ fun SwarVelWaveEmblem(
         .clip(RoundedCornerShape(size * 0.32f))
         .background(
           if (onDarkOrHeroBackground) Color.White.copy(alpha = 0.16f)
-          else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+          else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
         ),
     contentAlignment = Alignment.Center,
   ) {
@@ -267,7 +273,13 @@ fun SwarVelMultiColorText(
 
   Text(
     text = annotated,
-    style = TextStyle(fontSize = fontSize, fontWeight = fontWeight, letterSpacing = 0.4.sp),
+    style =
+      TextStyle(
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.25f,
+        fontWeight = fontWeight,
+        letterSpacing = 0.4.sp,
+      ),
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
     modifier = modifier,
@@ -281,6 +293,7 @@ fun SwarVelBrandBadge(
   fontSize: TextUnit = 18.sp,
   emblemSize: Dp = 26.dp,
   showPillBackdrop: Boolean = false,
+  contentDescription: String? = null,
   onClick: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -289,7 +302,7 @@ fun SwarVelBrandBadge(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(7.dp),
       modifier =
-        if (showPillBackdrop) Modifier.padding(horizontal = 10.dp, vertical = 5.dp) else Modifier,
+        if (showPillBackdrop) Modifier.padding(horizontal = 10.dp, vertical = 6.dp) else Modifier,
     ) {
       SwarVelWaveEmblem(
         colorStyle = colorStyle,
@@ -304,50 +317,72 @@ fun SwarVelBrandBadge(
     }
   }
 
+  val interactionModifier =
+    if (onClick != null) {
+      Modifier.minimumInteractiveComponentSize()
+        .clickable(
+          role = Role.Button,
+          onClickLabel = contentDescription,
+          onClick = onClick,
+        )
+        .then(
+          if (!contentDescription.isNullOrBlank()) {
+            Modifier.semantics { this.contentDescription = contentDescription }
+          } else {
+            Modifier
+          }
+        )
+    } else {
+      Modifier
+    }
+
   if (showPillBackdrop) {
     Surface(
-      shape = RoundedCornerShape(999.dp),
+      shape = RoundedCornerShape(SwarVelSpacing.pillRadius),
       color =
-        if (onDarkOrHeroBackground) Color.Black.copy(alpha = 0.24f)
+        if (onDarkOrHeroBackground) Color.Black.copy(alpha = 0.28f)
         else MaterialTheme.colorScheme.surface,
       border =
         BorderStroke(
           1.dp,
           if (onDarkOrHeroBackground) Color.White.copy(alpha = 0.28f)
-          else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+          else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
         ),
       modifier =
         modifier
-          .clip(RoundedCornerShape(999.dp))
-          .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+          .clip(RoundedCornerShape(SwarVelSpacing.pillRadius))
+          .then(interactionModifier),
     ) {
       content()
     }
   } else {
     Box(
+      contentAlignment = Alignment.CenterStart,
       modifier =
         modifier
           .clip(RoundedCornerShape(10.dp))
-          .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+          .then(interactionModifier),
     ) {
       content()
     }
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SwarVelColorPaletteSelector(
   selectedStyle: SwarVelColorStyle,
   onDarkOrHeroBackground: Boolean = false,
   onSelectStyle: (SwarVelColorStyle) -> Unit,
+  paletteLabel: ((Int) -> String)? = null,
   modifier: Modifier = Modifier,
 ) {
-  Row(
+  FlowRow(
     modifier = modifier,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(SwarVelSpacing.sm),
+    verticalArrangement = Arrangement.spacedBy(SwarVelSpacing.xs),
   ) {
-    SwarVelColorStyle.entries.forEach { style ->
+    SwarVelColorStyle.entries.forEachIndexed { idx, style ->
       val selected = style == selectedStyle
       val swatchBrush =
         remember(style, onDarkOrHeroBackground) {
@@ -355,11 +390,13 @@ fun SwarVelColorPaletteSelector(
             if (onDarkOrHeroBackground) style.darkOrHeroPalette else style.lightPalette
           Brush.linearGradient(listOf(palette[0], palette[2], palette[4], palette[6]))
         }
+      val label = paletteLabel?.invoke(idx + 1) ?: "Palette ${idx + 1}"
       Box(
         modifier =
           Modifier.minimumInteractiveComponentSize()
             .clip(CircleShape)
-            .clickable { onSelectStyle(style) }
+            .clickable(role = Role.RadioButton, onClickLabel = label) { onSelectStyle(style) }
+            .semantics { contentDescription = label }
             .testTag("swarvel_color_${style.name.lowercase()}"),
         contentAlignment = Alignment.Center,
       ) {
@@ -373,7 +410,7 @@ fun SwarVelColorPaletteSelector(
                 when {
                   selected && onDarkOrHeroBackground -> Color.White
                   selected -> MaterialTheme.colorScheme.onSurface
-                  onDarkOrHeroBackground -> Color.White.copy(alpha = 0.4f)
+                  onDarkOrHeroBackground -> Color.White.copy(alpha = 0.45f)
                   else -> MaterialTheme.colorScheme.outline
                 },
             ),

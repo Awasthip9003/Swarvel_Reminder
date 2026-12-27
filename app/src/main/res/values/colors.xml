@@ -4,4 +4,11 @@
     <color name="white">#FFFFFFFF</color>
     <color name="splash_bg_light">#FFFFFFFF</color>
     <color name="splash_bg_dark">#FF161114</color>
+    <color name="widget_surface_start">#FFFFFAF7</color>
+    <color name="widget_surface_end">#FFFFF2EB</color>
+    <color name="widget_stroke">#FFDED2CB</color>
+    <color name="widget_title">#FF141110</color>
+    <color name="widget_tithi">#FF9F1946</color>
+    <color name="widget_subtitle">#FF2D2522</color>
+    <color name="widget_muted">#FF534A46</color>
 </resources>

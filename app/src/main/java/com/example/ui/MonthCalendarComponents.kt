@@ -583,7 +583,7 @@ fun SelectedDayPanchangCard(
           ThreeDIconOrb(
             orbSize = 38.dp,
             cornerRadius = 12.dp,
-            topColor = if (info.isAmavasya) Azure3DTop else AmberAccent,
+            topColor = if (info.isAmavasya) Azure3DTop else GoldTertiary,
             bottomColor = if (info.isAmavasya) Azure3DDeep else CoralAccentEnd,
             ledgeColor = if (info.isAmavasya) HeroStartLight else CoralLedgeDeep,
           ) {

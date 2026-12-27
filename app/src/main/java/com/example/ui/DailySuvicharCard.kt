@@ -336,7 +336,7 @@ fun DailySuvicharCard(
           ThreeDIconOrb(
             orbSize = 42.dp,
             cornerRadius = 13.dp,
-            topColor = AmberAccent,
+            topColor = GoldTertiary,
             bottomColor = CoralAccentEnd,
             ledgeColor = CoralLedgeDeep,
           ) {
@@ -390,7 +390,7 @@ fun DailySuvicharCard(
             ThreeDIconOrb(
               orbSize = 36.dp,
               cornerRadius = 999.dp,
-              topColor = AmberAccent,
+              topColor = GoldTertiary,
               bottomColor = CoralAccentStart,
               ledgeColor = CoralLedgeDeep,
             ) {

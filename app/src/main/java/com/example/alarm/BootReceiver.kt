@@ -49,10 +49,16 @@ class BootReceiver : BroadcastReceiver() {
                 amountRupees = loan.amountRupees,
                 language = settings.language,
               )
+            val loanNotes =
+              buildString {
+                if (loan.phoneNumber.isNotBlank()) append(loan.phoneNumber)
+                if (loan.phoneNumber.isNotBlank() && loan.notes.isNotBlank()) append(" • ")
+                if (loan.notes.isNotBlank()) append(loan.notes)
+              }
             scheduler.scheduleLoanHeadsUp(
               loanId = loan.id,
               title = "$headsUpPrefix $title",
-              notes = loan.notes,
+              notes = loanNotes,
               dueAtMillis = loan.dueAtMillis,
               nowMillis = now,
             )
@@ -65,7 +71,7 @@ class BootReceiver : BroadcastReceiver() {
         runCatching { WorkManager.getInstance(appContext) }.getOrNull()?.let { wm ->
           if (settings.internetAutoSyncAllowed) {
             TaskRepository.scheduleDailyMorningWork(wm)
-            TaskRepository.schedulePeriodicBackgroundInternetWork(wm)
+            wm.cancelUniqueWork(TaskRepository.PERIODIC_BACKGROUND_INTERNET_WORK_NAME)
           }
           if (settings.sheetWebAppUrl.isNotBlank() && settings.autoSyncEnabled) {
             TaskRepository.schedulePeriodicSheetWork(wm)

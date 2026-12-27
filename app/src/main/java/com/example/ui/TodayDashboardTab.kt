@@ -22,12 +22,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,6 +73,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,6 +124,9 @@ import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.Azure3DDeep
 import com.example.ui.theme.Azure3DMid
 import com.example.ui.theme.Azure3DTop
+import com.example.ui.theme.BirthdayCtaDeep
+import com.example.ui.theme.BirthdayCtaMid
+import com.example.ui.theme.BirthdayCtaTop
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
 import com.example.ui.theme.CoralLedgeDeep
@@ -129,9 +136,11 @@ import com.example.ui.theme.DarkHighlightCard
 import com.example.ui.theme.Emerald3DDeep
 import com.example.ui.theme.Emerald3DMid
 import com.example.ui.theme.Emerald3DTop
+import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroMidLight
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.SwarVelSpacing
 import com.example.ui.theme.ThreeDCardSurface
 import com.example.ui.theme.ThreeDIconOrb
 import com.example.ui.theme.ThreeDPushSurface
@@ -139,6 +148,7 @@ import com.example.ui.theme.ThreeDSoftPill
 import com.example.ui.theme.VioletAccent
 import com.example.ui.theme.WarmCreamCard
 import com.example.ui.theme.rememberBrandGradientBrush
+import com.example.ui.theme.swarVelColors
 import com.example.ui.theme.threeDBevelBorder
 import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
@@ -178,6 +188,8 @@ fun TodayDashboardTab(
   onToggleMoneyReturned: (MoneyLoanEntity) -> Unit = {},
   onExtendMoneyLoan: (MoneyLoanEntity) -> Unit = {},
   onOpenHomePreferences: () -> Unit = {},
+  onOpenSheetSettings: () -> Unit = {},
+  onAddClick: () -> Unit = {},
 ) {
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val now = uiState.currentTimeMillis
@@ -270,12 +282,25 @@ fun TodayDashboardTab(
         }
       }
 
-      // 1. Active Pill Search Bar
+      // 1. Active Pill Search Bar + At-a-Glance Sync Status Chip
       item(key = "search_bar") {
         ReminderSearchBar(
           query = searchQuery,
           placeholder = strings.searchHint,
+          clearSearchDesc = strings.clearSearchDesc,
           onQueryChange = onSearchQueryChange,
+        )
+      }
+
+      item(key = "dashboard_sync_status") {
+        SyncStatusBadgeChip(
+          settings = uiState.syncSettings,
+          pendingSyncCount = uiState.pendingSyncCount,
+          backgroundSyncState = uiState.backgroundSyncState,
+          isSyncing = uiState.isSyncing,
+          strings = strings,
+          onClick = onOpenSheetSettings,
+          modifier = Modifier.fillMaxWidth(),
         )
       }
 
@@ -357,7 +382,7 @@ fun TodayDashboardTab(
               valueColor = MaterialTheme.colorScheme.tertiary,
               modifier = Modifier.weight(1f).testTag("metric_adherence_card"),
             )
-            val completedAccent = if (isDark) Color(0xFF34D399) else Emerald3DTop
+            val completedAccent = MaterialTheme.swarVelColors.success
             MetricSummaryCard(
               icon = Icons.Rounded.CheckCircleOutline,
               iconTint = completedAccent,
@@ -420,8 +445,34 @@ fun TodayDashboardTab(
         }
       }
 
-      // 4. Primary Focus: Active & Upcoming Reminders right below search/category filters
-      if (
+      // 4. Primary Focus: Loading or Active & Upcoming Reminders right below search/category filters
+      if (!uiState.isSettingsLoaded && allTasks.isEmpty()) {
+        item(key = "today_loading") {
+          ThreeDCardSurface(
+            shape = RoundedCornerShape(SwarVelSpacing.cardRadius),
+            accentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth().testTag("today_loading_card"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(SwarVelSpacing.cardPadding),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(SwarVelSpacing.md),
+            ) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.4.dp,
+                color = MaterialTheme.colorScheme.primary,
+              )
+              Text(
+                text = strings.loadingDataLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      } else if (
         filteredActive.isEmpty() &&
           filteredHistoryMatches.isEmpty() &&
           selectedCategory != TaskCategory.MONEY
@@ -435,6 +486,7 @@ fun TodayDashboardTab(
               onSearchQueryChange("")
               onSelectCategory(null)
             },
+            onCreateReminder = onAddClick,
           )
         }
       } else {
@@ -570,7 +622,7 @@ fun TodayDashboardTab(
                     style = MaterialTheme.typography.labelSmall,
                     color =
                       if (task.isCompleted) {
-                        if (isDark) Color(0xFF34D399) else Emerald3DTop
+                        MaterialTheme.swarVelColors.success
                       } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                       },
@@ -614,6 +666,7 @@ fun TodayDashboardTab(
         item(key = "today_money_given_summary") {
           MoneyGivenTodaySummaryCard(
             loans = activeMoneyReminders,
+            transactions = uiState.moneyTransactions,
             nowMillis = now,
             language = uiState.syncSettings.language,
             strings = strings,
@@ -763,6 +816,7 @@ internal fun CurrentDateAndTimeStrip(
 private fun ReminderSearchBar(
   query: String,
   placeholder: String,
+  clearSearchDesc: String,
   onQueryChange: (String) -> Unit,
 ) {
   val focusRequester = remember { FocusRequester() }
@@ -774,7 +828,7 @@ private fun ReminderSearchBar(
 
   // Warm cream rounded pill matching "Write your message" bar in the chat screen
   Surface(
-    shape = RoundedCornerShape(999.dp),
+    shape = RoundedCornerShape(SwarVelSpacing.pillRadius),
     color =
       if (isFocused) MaterialTheme.colorScheme.surface
       else MaterialTheme.colorScheme.surfaceVariant,
@@ -786,8 +840,8 @@ private fun ReminderSearchBar(
       },
     modifier =
       Modifier.fillMaxWidth()
-        .height(52.dp)
-        .clip(RoundedCornerShape(999.dp))
+        .heightIn(min = 52.dp)
+        .clip(RoundedCornerShape(SwarVelSpacing.pillRadius))
         .clickable(interactionSource = interactionSource, indication = null) {
           focusRequester.requestFocus()
           keyboardController?.show()
@@ -795,13 +849,13 @@ private fun ReminderSearchBar(
         .testTag("reminder_search_input"),
   ) {
     Row(
-      modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       ThreeDIconOrb(
         orbSize = 36.dp,
-        cornerRadius = 999.dp,
+        cornerRadius = SwarVelSpacing.pillRadius,
         topColor = HeroStartLight,
         bottomColor = HeroEndLight,
       ) {
@@ -833,7 +887,7 @@ private fun ReminderSearchBar(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier =
           Modifier.weight(1f)
-            .height(52.dp)
+            .heightIn(min = 44.dp)
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
               isFocused = focusState.isFocused
@@ -843,7 +897,7 @@ private fun ReminderSearchBar(
             },
         decorationBox = { innerTextField ->
           Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
           ) {
             if (query.isEmpty()) {
@@ -852,7 +906,7 @@ private fun ReminderSearchBar(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
               )
             }
@@ -868,7 +922,7 @@ private fun ReminderSearchBar(
         ) {
           Icon(
             imageVector = Icons.Rounded.Close,
-            contentDescription = "Clear",
+            contentDescription = clearSearchDesc,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
           )
@@ -1046,23 +1100,24 @@ private fun MetricSummaryCard(
   valueColor: Color,
   modifier: Modifier = Modifier,
 ) {
+  val semanticSuccess = MaterialTheme.swarVelColors.success
   val topOrb =
     when (iconTint) {
-      TakenCrimson, Emerald3DTop, Color(0xFF34D399) -> Emerald3DTop
+      TakenCrimson, Emerald3DTop, semanticSuccess -> Emerald3DTop
       MaterialTheme.colorScheme.tertiary -> AmberAccent
       MaterialTheme.colorScheme.secondary -> HeroStartLight
       else -> HeroMidLight
     }
   val bottomOrb =
     when (iconTint) {
-      TakenCrimson, Emerald3DTop, Color(0xFF34D399) -> Emerald3DDeep
+      TakenCrimson, Emerald3DTop, semanticSuccess -> Emerald3DDeep
       MaterialTheme.colorScheme.tertiary -> HeroEndLight
       MaterialTheme.colorScheme.secondary -> HeroEndLight
       else -> HeroEndLight
     }
 
   WarmCreamCard(
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(SwarVelSpacing.warmCardRadius),
     modifier = modifier,
   ) {
     Row(
@@ -1097,14 +1152,15 @@ private fun MetricSummaryCard(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color = valueColor,
-            maxLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
         }
         Text(
           text = label,
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
       }
@@ -1188,6 +1244,7 @@ private data class CategoryVisual(
   val categoryLabel: String,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScreenshotReminderCard(
   task: TaskEntity,
@@ -1229,8 +1286,8 @@ fun ScreenshotReminderCard(
       TaskCategory.YOGA ->
         CategoryVisual(
           Icons.Rounded.SelfImprovement,
-          Color(0xFFF59E0B),
-          Color(0xFFD97706),
+          GoldTertiary,
+          HeroEndLight,
           strings.catYoga,
         )
       TaskCategory.MONEY ->
@@ -1292,7 +1349,7 @@ fun ScreenshotReminderCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
           val overdueBadgeText =
@@ -1406,11 +1463,11 @@ fun ScreenshotReminderCard(
         }
       }
 
-      // Action Row inside Dark Card
-      Row(
+      // Action Row inside Dark Card (wraps cleanly at 200% font scale)
+      FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         ThreeDPushSurface(
           onClick = onMarkDone,
@@ -1629,10 +1686,10 @@ fun ScreenshotReminderCard(
             }
           }
 
-          Row(
+          FlowRow(
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             ThreeDPushSurface(
               onClick = onMarkDone,
@@ -1789,14 +1846,15 @@ private fun PermissionBannerCardCompact(
 }
 
 @Composable
-private fun TodayEmptyStateCard(
+internal fun TodayEmptyStateCard(
   hasAnyTasks: Boolean,
   hasActiveFilter: Boolean,
   strings: UiStrings,
   onClearFilter: () -> Unit,
+  onCreateReminder: () -> Unit = {},
 ) {
   ThreeDCardSurface(
-    shape = RoundedCornerShape(22.dp),
+    shape = RoundedCornerShape(SwarVelSpacing.alertRadius),
     accentColor = MaterialTheme.colorScheme.primary,
     elevation = 7.dp,
     modifier = Modifier.fillMaxWidth(),
@@ -1834,7 +1892,7 @@ private fun TodayEmptyStateCard(
           modifier = Modifier.testTag("today_clear_filter_btn"),
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
@@ -1846,6 +1904,31 @@ private fun TodayEmptyStateCard(
             )
             Text(
               text = strings.clearFilterBtn,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+            )
+          }
+        }
+      } else {
+        ThreeDPushSurface(
+          onClick = onCreateReminder,
+          shape = RoundedCornerShape(SwarVelSpacing.pillRadius),
+          modifier = Modifier.testTag("today_empty_create_btn"),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Add,
+              contentDescription = null,
+              tint = Color.White,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              text = strings.createReminderFab,
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
               color = Color.White,
@@ -1925,10 +2008,10 @@ private fun BirthdayWishBannerCard(
       ) {
         ThreeDPushSurface(
           onClick = onListenWish,
-          topColor = Color(0xFFFFE066),
-          midColor = AmberAccent,
-          deepColor = Color(0xFFEA580C),
-          ledgeColor = Color(0xFF9A3412),
+          topColor = BirthdayCtaTop,
+          midColor = BirthdayCtaMid,
+          deepColor = BirthdayCtaDeep,
+          ledgeColor = CoralLedgeDeep,
           modifier = Modifier.testTag("listen_birthday_wish_button"),
         ) {
           Row(

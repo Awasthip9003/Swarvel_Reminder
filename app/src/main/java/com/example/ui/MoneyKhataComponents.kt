@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,7 +81,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -95,7 +96,6 @@ import com.example.data.MoneyLoanEntity
 import com.example.data.MoneyLoanSmsHelper
 import com.example.data.MoneyTransactionEntity
 import com.example.data.MoneyTransactionType
-import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.Azure3DDeep
 import com.example.ui.theme.Azure3DMid
 import com.example.ui.theme.Azure3DTop
@@ -108,11 +108,14 @@ import com.example.ui.theme.Emerald3DMid
 import com.example.ui.theme.Emerald3DTop
 import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroStartLight
+import com.example.ui.theme.LightCtaTop
+import com.example.ui.theme.SilkOnBackground
 import com.example.ui.theme.ThreeDCardSurface
 import com.example.ui.theme.ThreeDIconOrb
 import com.example.ui.theme.ThreeDPushSurface
 import com.example.ui.theme.ThreeDSoftPill
 import com.example.ui.theme.rememberThreeDHeroBrush
+import com.example.ui.theme.swarVelColors
 import com.example.ui.theme.threeDBevelBorder
 import com.example.ui.theme.threeDTopGloss
 import java.text.SimpleDateFormat
@@ -121,16 +124,12 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val KhataGaveColor = Color(0xFFC84309)
-private val KhataGotColor = Color(0xFF047857)
-private val KhataGaveDarkColor = Color(0xFFFFA15C)
-private val KhataGotDarkColor = Color(0xFF34D399)
-
 private data class PassbookRow(
   val transaction: MoneyTransactionEntity,
   val runningBalanceAfter: Double,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoneyKhataPersonDetailView(
   loan: MoneyLoanEntity,
@@ -149,7 +148,8 @@ fun MoneyKhataPersonDetailView(
 ) {
   BackHandler(onBack = onBack)
 
-  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val semantic = MaterialTheme.swarVelColors
+  val isDark = semantic.isDark
   val dateFmt = remember(language) { SimpleDateFormat("dd MMM yyyy", language.toLocale()) }
   val dateTimeFmt = remember(language) { SimpleDateFormat("dd MMM, h:mm a", language.toLocale()) }
   val isOverdue = !loan.isReturned && loan.dueAtMillis <= nowMillis
@@ -330,9 +330,9 @@ fun MoneyKhataPersonDetailView(
                 }
               }
 
-              Row(
+              FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
               ) {
                 Text(
@@ -345,8 +345,8 @@ fun MoneyKhataPersonDetailView(
                   onClick = { onRequestExtendTime(loan) },
                   colors =
                     ButtonDefaults.filledTonalButtonColors(
-                      containerColor = Color.White,
-                      contentColor = Color(0xFF141110),
+                      containerColor = LightCtaTop,
+                      contentColor = SilkOnBackground,
                     ),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                   modifier =
@@ -558,12 +558,9 @@ fun MoneyKhataPersonDetailView(
             val tx = row.transaction
             val accentColor =
               when (tx.transactionType) {
-                MoneyTransactionType.GIVEN ->
-                  if (isDark) KhataGaveDarkColor else KhataGaveColor
-                MoneyTransactionType.RECEIVED ->
-                  if (isDark) KhataGotDarkColor else KhataGotColor
-                MoneyTransactionType.DUE_EXTENDED ->
-                  if (isDark) MaterialTheme.colorScheme.tertiary else GoldTertiary
+                MoneyTransactionType.GIVEN -> semantic.khataGave
+                MoneyTransactionType.RECEIVED -> semantic.khataGot
+                MoneyTransactionType.DUE_EXTENDED -> semantic.goldAccent
               }
             val badgeIcon =
               when (tx.transactionType) {
@@ -600,13 +597,13 @@ fun MoneyKhataPersonDetailView(
                     when (tx.transactionType) {
                       MoneyTransactionType.GIVEN -> CoralAccentStart
                       MoneyTransactionType.RECEIVED -> Emerald3DTop
-                      MoneyTransactionType.DUE_EXTENDED -> AmberAccent
+                      MoneyTransactionType.DUE_EXTENDED -> GoldTertiary
                     },
                   bottomColor =
                     when (tx.transactionType) {
                       MoneyTransactionType.GIVEN -> CoralAccentEnd
                       MoneyTransactionType.RECEIVED -> Emerald3DDeep
-                      MoneyTransactionType.DUE_EXTENDED -> GoldTertiary
+                      MoneyTransactionType.DUE_EXTENDED -> Azure3DDeep
                     },
                   ledgeColor =
                     when (tx.transactionType) {
@@ -1005,17 +1002,11 @@ fun KhataTransactionDialog(
   var sendSms by remember(loan.id, type) { mutableStateOf(false) }
   var showDatePicker by remember { mutableStateOf(false) }
 
-  val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  val semantic = MaterialTheme.swarVelColors
   val dateFmt = remember(language) { SimpleDateFormat("dd MMM yyyy", language.toLocale()) }
   val parsedAmount = amountText.trim().replace(",", "").toDoubleOrNull() ?: 0.0
   val isGave = type == MoneyTransactionType.GIVEN
-  val accentTextColor =
-    when {
-      isGave && isDark -> KhataGaveDarkColor
-      isGave -> KhataGaveColor
-      isDark -> KhataGotDarkColor
-      else -> KhataGotColor
-    }
+  val accentTextColor = if (isGave) semantic.khataGave else semantic.khataGot
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -1141,7 +1132,7 @@ fun KhataTransactionDialog(
         onClick = { onConfirm(parsedAmount, note, txMillis, sendSms) },
         colors =
           ButtonDefaults.buttonColors(
-            containerColor = if (isGave) KhataGaveColor else KhataGotColor,
+            containerColor = if (isGave) CoralAccentStart else Emerald3DTop,
             contentColor = Color.White,
           ),
         modifier = Modifier.testTag("khata_tx_confirm_btn"),

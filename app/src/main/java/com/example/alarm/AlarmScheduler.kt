@@ -32,7 +32,12 @@ class AlarmScheduler(private val context: Context) {
   }
 
   fun schedule(task: TaskEntity): ScheduleResult {
-    if (task.isCompleted || task.pendingDelete || task.triggerAtMillis <= System.currentTimeMillis()) {
+    if (
+      task.isCompleted ||
+        task.isSkipped ||
+        task.pendingDelete ||
+        task.triggerAtMillis <= System.currentTimeMillis()
+    ) {
       cancel(task.id, task.alarmRequestCode)
       return ScheduleResult.SkippedPastOrCompleted
     }

@@ -96,6 +96,7 @@ internal object EnglishUiStrings : UiStrings {
   override val githubLabel = "GitHub"
   override val instagramLabel = "Instagram"
   override val contactFooterDesc = "Reach out directly for feedback, suggestions, or collaboration."
+  override val privacyPolicyLabel = "Privacy Policy"
   override val copiedLabel: (String) -> String = { item -> "Copied $item!" }
   override val themeToggleDesc = "Switch Light or Dark Theme"
   override val currentProgressTitle = "Current Progress"
@@ -483,4 +484,52 @@ internal object EnglishUiStrings : UiStrings {
   override val voiceScreenQuickExamplesLabel = "Try an example"
   override val voiceScreenServiceUnavailable =
     "Live speech service isn't available on this device. Type below or use your keyboard mic."
+  override val voiceTestTitle = "Voice Reminder Tester"
+  override val voiceTestSubtitle = "Test Marathi & English reminders with custom volume"
+  override val voiceTestDrawerSubtitle = "Test voice & custom volume"
+  override val voiceTestOpenBtn = "Voice Tester"
+  override val voiceTestLanguageLabel = "Test Language"
+  override val voiceTestVolumeLabel = "Test Audio Volume"
+  override val voiceTestAlarmMutedWarning = "Your phone's Alarm volume is muted — raise it to hear audio."
+  override val voiceTestDeviceAlarmLevel: (Int) -> String = { pct -> "Device alarm level: $pct%" }
+  override val voiceTestCustomPhraseLabel = "Reminder Message"
+  override val voiceTestCustomPhraseHint = "Type any reminder to hear it spoken…"
+  override val voiceTestSampleLabel = "Quick sample phrases"
+  override val voiceTestPlayBtn = "Test Voice Reminder"
+  override val voiceTestStopBtn = "Stop Audio"
+  override val voiceTestSpeakingBadge = "Playing reminder…"
+  override val voiceTestReadyBadge = "Ready to test"
+  override val syncStateNotLinked = "Not linked"
+  override val syncStateSynced = "Synced"
+  override val syncStatePending = "Pending sync"
+  override val syncStateFailed = "Sync failed"
+  override val syncStateUnauthorized = "Unauthorized"
+  override val syncLastSyncedAt: (String) -> String = { time -> "Last synced: $time" }
+  override val syncNeverSyncedLabel = "Not synced yet"
+  override val syncDashboardChipNotLinked = "Link Sheet"
+  override val syncRetryBtn = "Retry Sync"
+  override val syncStatusHeading = "Backup status"
+  override val sheetTokenLabel = "Sync Security Token"
+  override val sheetTokenPlaceholder = "Paste secret token from Apps Script"
+  override val sheetTokenHelper =
+    "In your Google Sheet, open Extensions → Apps Script and copy the SYNC_TOKEN value here."
+  override val sheetTokenShowDesc = "Show sync token"
+  override val sheetTokenHideDesc = "Hide sync token"
+  override val sheetTokenMissingWarning =
+    "Warning: Sheet URL is saved without a sync token. Your backup endpoint is not protected."
+  override val moneyPrincipalLabel = "Principal"
+  override val moneyReturnedOnLabel: (String) -> String = { date -> "Returned on $date" }
+  override val moneyReminderOnLabel: (String) -> String = { time -> "Reminder ON • $time" }
+  override val moneyReminderOffLabel = "Reminder OFF"
+  override val moneyReminderDueTimeLabel: (String) -> String = { time -> "Due time: $time" }
+  override val clearSearchDesc = "Clear search"
+  override val prevDayDesc = "Previous day"
+  override val nextDayDesc = "Next day"
+  override val newsEmptyTitle = "No headlines available"
+  override val newsEmptyDesc =
+    "Tap refresh to reload the feed or choose another news topic."
+  override val panchangShowFullYearBtn = "View Full Year"
+  override val loadingDataLabel = "Loading your schedule…"
+  override val brandLogoSwitchDesc = "Switch SwarVel logo palette"
+  override val paletteStyleLabel: (Int) -> String = { idx -> "Color palette $idx" }
 }

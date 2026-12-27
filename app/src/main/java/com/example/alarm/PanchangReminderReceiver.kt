@@ -202,6 +202,13 @@ class PanchangReminderReceiver : BroadcastReceiver() {
                   .setAudioAttributes(alarmAttributes)
                   .build()
                   .also { audioManager.requestAudioFocus(it) }
+            } else {
+              @Suppress("DEPRECATION")
+              audioManager.requestAudioFocus(
+                null,
+                AudioManager.STREAM_ALARM,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+              )
             }
 
             engine.setOnUtteranceProgressListener(

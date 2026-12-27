@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppLanguage
 import com.example.data.TaskEntity
@@ -124,6 +126,7 @@ fun WeekCalendarStrip(
             else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
           modifier =
             Modifier.weight(1f)
+              .minimumInteractiveComponentSize()
               .padding(horizontal = 2.5.dp)
               .then(
                 if (isHighlighted) {
@@ -137,10 +140,7 @@ fun WeekCalendarStrip(
                     .background(selectedBrush)
                 } else {
                   Modifier.clip(cellShape)
-                    .background(
-                      if (isDark) MaterialTheme.colorScheme.surfaceVariant
-                      else MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                 }
               )
               .clickable {
@@ -161,6 +161,7 @@ fun WeekCalendarStrip(
                 if (isHighlighted) Color.White.copy(alpha = 0.90f)
                 else MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
             Text(
               text = item.dateNumber,

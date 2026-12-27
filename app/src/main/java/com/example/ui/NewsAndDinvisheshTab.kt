@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -320,12 +322,22 @@ fun NewsAndDinvisheshTab(
               LoadingFeedCard(message = strings.newsLoadingMsg)
             }
           }
-          newsUiState.articles.isEmpty() -> {
+          newsUiState.articles.isEmpty() && newsUiState.newsError != null -> {
             item(key = "news_error") {
               ErrorRetryCard(
                 message = strings.newsErrorMsg,
                 retryLabel = strings.retryBtn,
                 onRetry = onRefreshNews,
+              )
+            }
+          }
+          newsUiState.articles.isEmpty() -> {
+            item(key = "news_empty") {
+              EmptyFeedCard(
+                title = strings.newsEmptyTitle,
+                description = strings.newsEmptyDesc,
+                actionLabel = strings.retryBtn,
+                onAction = onRefreshNews,
               )
             }
           }
@@ -335,6 +347,16 @@ fun NewsAndDinvisheshTab(
                 LinearProgressIndicator(
                   modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
                   color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
+            if (newsUiState.newsError != null && !newsUiState.isLoadingNews) {
+              item(key = "news_inline_error") {
+                InlineFeedErrorBanner(
+                  message = strings.newsErrorMsg,
+                  retryLabel = strings.retryBtn,
+                  onRetry = onRefreshNews,
+                  testTag = "news_inline_error_banner",
                 )
               }
             }
@@ -413,21 +435,27 @@ fun NewsAndDinvisheshTab(
                 )
               }
             }
+            if (newsUiState.onThisDayError != null && !newsUiState.isLoadingOnThisDay) {
+              item(key = "onthisday_inline_error") {
+                InlineFeedErrorBanner(
+                  message = strings.onThisDayErrorMsg,
+                  retryLabel = strings.retryBtn,
+                  onRetry = onRefreshOnThisDay,
+                  testTag = "onthisday_inline_error_banner",
+                )
+              }
+            }
             if (visibleOnThisDayItems.isEmpty()) {
               item(key = "onthisday_empty") {
-                ThreeDCardSurface(
-                  shape = RoundedCornerShape(18.dp),
-                  accentColor = MaterialTheme.colorScheme.outline,
-                  modifier = Modifier.fillMaxWidth(),
-                ) {
-                  Text(
-                    text = strings.onThisDayEmptyMsg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                  )
-                }
+                EmptyFeedCard(
+                  title = strings.onThisDayTitle,
+                  description = strings.onThisDayEmptyMsg,
+                  actionLabel = strings.onThisDayFilterAll,
+                  onAction = {
+                    onThisDayFilter = OnThisDayFilter.ALL
+                    onRefreshOnThisDay()
+                  },
+                )
               }
             } else {
               items(visibleOnThisDayItems, key = { "otd_${it.id}" }) { entry ->
@@ -605,6 +633,7 @@ private fun NewsTopicsFilterRow(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewsArticleCard(
   article: NewsArticle,
@@ -708,10 +737,10 @@ private fun NewsArticleCard(
         )
       }
 
-      Row(
+      FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         ThreeDSoftPill(
           onClick = onListen,
@@ -762,8 +791,6 @@ private fun NewsArticleCard(
             )
           }
         }
-
-        Spacer(Modifier.weight(1f))
 
         if (article.link.isNotBlank() || article.summary.isNotBlank()) {
           TextButton(
@@ -830,7 +857,7 @@ private fun OnThisDayDateHeaderCard(
       ) {
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-          contentDescription = "Previous Day",
+          contentDescription = strings.prevDayDesc,
           tint = MaterialTheme.colorScheme.primary,
         )
       }
@@ -861,7 +888,7 @@ private fun OnThisDayDateHeaderCard(
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = "Next Day",
+            contentDescription = strings.nextDayDesc,
             tint = MaterialTheme.colorScheme.primary,
           )
         }
@@ -1128,7 +1155,7 @@ private fun LoadingFeedCard(message: String) {
 }
 
 @Composable
-private fun ErrorRetryCard(
+internal fun ErrorRetryCard(
   message: String,
   retryLabel: String,
   onRetry: () -> Unit,
@@ -1165,6 +1192,93 @@ private fun ErrorRetryCard(
           fontWeight = FontWeight.Bold,
           color = Color.White,
           modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+internal fun EmptyFeedCard(
+  title: String,
+  description: String,
+  actionLabel: String,
+  onAction: () -> Unit,
+) {
+  ThreeDCardSurface(
+    shape = RoundedCornerShape(20.dp),
+    accentColor = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.fillMaxWidth().testTag("feed_empty_card"),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(22.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+      )
+      Text(
+        text = description,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+      ThreeDSoftPill(
+        onClick = onAction,
+        selected = false,
+        modifier = Modifier.testTag("feed_empty_action_btn"),
+      ) {
+        Text(
+          text = actionLabel,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+internal fun InlineFeedErrorBanner(
+  message: String,
+  retryLabel: String,
+  onRetry: () -> Unit,
+  testTag: String,
+) {
+  Surface(
+    shape = RoundedCornerShape(14.dp),
+    color = MaterialTheme.colorScheme.errorContainer,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+    modifier = Modifier.fillMaxWidth().testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.weight(1f),
+      )
+      TextButton(
+        onClick = onRetry,
+        modifier = Modifier.minimumInteractiveComponentSize(),
+      ) {
+        Text(
+          text = retryLabel,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.error,
         )
       }
     }

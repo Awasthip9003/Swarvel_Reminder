@@ -13,12 +13,15 @@ import com.example.data.AppDatabase
 import com.example.data.AppLanguage
 import com.example.data.SettingsPreferences
 import com.example.panchang.HinduPanchangEngine
+import com.example.ui.AppStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class SmaranHomeWidgetProvider : AppWidgetProvider() {
 
@@ -31,7 +34,9 @@ class SmaranHomeWidgetProvider : AppWidgetProvider() {
     val appContext = context.applicationContext
     CoroutineScope(Dispatchers.IO).launch {
       try {
-        updateWidgetsInternal(appContext, appWidgetManager, appWidgetIds)
+        refreshMutex.withLock {
+          updateWidgetsInternal(appContext, appWidgetManager, appWidgetIds)
+        }
       } finally {
         pendingResult.finish()
       }
@@ -42,6 +47,7 @@ class SmaranHomeWidgetProvider : AppWidgetProvider() {
     const val EXTRA_WIDGET_ACTION = "extra_widget_action"
     const val ACTION_ADD_TASK = "widget_add_task"
     const val ACTION_VOICE_ADD = "widget_voice_add"
+    private val refreshMutex = Mutex()
 
     fun requestRefresh(context: Context) {
       val appContext = context.applicationContext
@@ -49,7 +55,9 @@ class SmaranHomeWidgetProvider : AppWidgetProvider() {
       val ids = manager.getAppWidgetIds(ComponentName(appContext, SmaranHomeWidgetProvider::class.java))
       if (ids.isEmpty()) return
       CoroutineScope(Dispatchers.IO).launch {
-        runCatching { updateWidgetsInternal(appContext, manager, ids) }
+        refreshMutex.withLock {
+          runCatching { updateWidgetsInternal(appContext, manager, ids) }
+        }
       }
     }
 
@@ -66,7 +74,9 @@ class SmaranHomeWidgetProvider : AppWidgetProvider() {
         runCatching { AppDatabase.getInstance(context).taskDao().getUpcomingAlarms(now) }
           .getOrDefault(emptyList())
 
+      val strings = AppStrings.forLanguage(language)
       val timeFmt = SimpleDateFormat("h:mm a", language.toLocale())
+      val updatedLabel = strings.lastUpdatedLabel(timeFmt.format(Date(now)))
       val nextTaskText =
         if (upcoming.isNotEmpty()) {
           val first = upcoming.first()
@@ -98,8 +108,11 @@ class SmaranHomeWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
         views.setTextViewText(R.id.widget_tithi, panchang?.tithiName.orEmpty())
         views.setTextViewText(R.id.widget_next_task, nextTaskText)
+        views.setTextViewText(R.id.widget_updated_at, updatedLabel)
         views.setTextViewText(R.id.widget_btn_add, addBtnLabel)
         views.setTextViewText(R.id.widget_btn_voice, voiceBtnLabel)
+        views.setContentDescription(R.id.widget_btn_add, addBtnLabel)
+        views.setContentDescription(R.id.widget_btn_voice, voiceBtnLabel)
 
         val openAppIntent =
           PendingIntent.getActivity(

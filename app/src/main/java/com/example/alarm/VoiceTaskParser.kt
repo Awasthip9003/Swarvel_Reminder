@@ -106,7 +106,14 @@ object VoiceTaskParser {
         Regex(
           """(?i)(?:(?:at|सकाळी|दुपारी|संध्याकाळी|रात्री|सुबह|दोपहर|शाम|रात)\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|वाजता|बजे)?"""
         )
-      val match = clockRegex.find(working)
+      val matches = clockRegex.findAll(working).toList()
+      val match = matches.firstOrNull { m ->
+        m.groupValues[3].isNotBlank() ||
+          m.value.contains("at ", ignoreCase = true) ||
+          m.value.contains("वाजता") ||
+          m.value.contains("बजे")
+      } ?: matches.firstOrNull()
+
       val hasTimeKeyword =
         match != null &&
           (match.groupValues[3].isNotBlank() ||
@@ -120,17 +127,18 @@ object VoiceTaskParser {
         val suffix = match.groupValues[3].lowercase(Locale.ROOT)
         val fullLower = working.lowercase(Locale.ROOT)
 
-        if (rawHour != null && rawHour in 1..23) {
+        if (rawHour != null && rawHour in 0..23) {
           val hour24 =
             when {
+              suffix.startsWith("a") -> if (rawHour == 12 || rawHour == 0) 0 else rawHour
               suffix.startsWith("p") -> if (rawHour < 12) rawHour + 12 else rawHour
-              suffix.startsWith("a") -> if (rawHour == 12) 0 else rawHour
               fullLower.contains("दुपारी") ||
                 fullLower.contains("संध्याकाळी") ||
                 fullLower.contains("रात्री") ||
                 fullLower.contains("दोपहर") ||
                 fullLower.contains("शाम") ||
-                fullLower.contains("रात") -> if (rawHour in 1..11) rawHour + 12 else rawHour
+                fullLower.contains("रात") ->
+                if (rawHour == 12) 0 else if (rawHour in 1..11) rawHour + 12 else rawHour
               else -> rawHour
             }.coerceIn(0, 23)
 

@@ -164,4 +164,81 @@ class MoneyLoanTest {
     assertTrue(db.moneyLoanDao().observeAllLoans().first().isEmpty())
     assertNull(db.taskDao().getTaskById(outcome.loan.linkedTaskId))
   }
+
+  @Test
+  fun `editing loan updates initial passbook entry and preserves totals consistency`() = runTest {
+    val now = 1_750_000_000_000L
+    val due = now + 5 * 24 * 60 * 60_000L
+    val created =
+      repository.saveMoneyLoan(
+        personName = "महेश जोशी",
+        phoneNumber = "9822098220",
+        amountRupees = 2500.0,
+        notes = "प्रारंभिक नोंद",
+        givenAtMillis = now,
+        dueAtMillis = due,
+        reminderEnabled = false,
+      )
+
+    val edited =
+      repository.saveMoneyLoan(
+        existingId = created.loan.id,
+        personName = "महेश जोशी",
+        phoneNumber = "9822098220",
+        amountRupees = 4000.0,
+        notes = "सुधारित रक्कम",
+        givenAtMillis = now + 1000L,
+        dueAtMillis = due,
+        reminderEnabled = false,
+      )
+
+    val txns = db.moneyLoanDao().getTransactionsForLoan(created.loan.id)
+    val totals = MoneyLoanSmsHelper.computeAccountTotals(edited.loan, txns)
+    assertEquals(4000.0, totals.totalGiven, 0.01)
+    assertEquals(4000.0, totals.pendingBalance, 0.01)
+    assertEquals("सुधारित रक्कम", txns.first { it.id == "init_${created.loan.id}" }.note)
+  }
+
+  @Test
+  fun `reopening loan settled by real installments does not delete user payment history`() = runTest {
+    val now = 1_750_000_000_000L
+    val due = now + 7 * 24 * 60 * 60_000L
+    val created =
+      repository.saveMoneyLoan(
+        personName = "दिनेश पवार",
+        phoneNumber = "9812345678",
+        amountRupees = 5000.0,
+        notes = "",
+        givenAtMillis = now,
+        dueAtMillis = due,
+        reminderEnabled = false,
+      )
+
+    repository.recordMoneyTransaction(
+      loanId = created.loan.id,
+      type = com.example.data.MoneyTransactionType.RECEIVED,
+      amountRupees = 2000.0,
+      note = "पहिला हप्ता",
+      timestampMillis = now + 60_000L,
+    )
+    val fullSettled =
+      repository.recordMoneyTransaction(
+        loanId = created.loan.id,
+        type = com.example.data.MoneyTransactionType.RECEIVED,
+        amountRupees = 3000.0,
+        note = "अंतिम हप्ता",
+        timestampMillis = now + 120_000L,
+      )
+    assertNotNull(fullSettled)
+    assertTrue(fullSettled!!.loan.isReturned)
+
+    val reopened = repository.toggleMoneyLoanReturned(fullSettled.loan)
+    assertFalse(reopened.isReturned)
+
+    val txnsAfterReopen = db.moneyLoanDao().getTransactionsForLoan(created.loan.id)
+    val receivedCount =
+      txnsAfterReopen.count { it.transactionType == com.example.data.MoneyTransactionType.RECEIVED }
+    assertEquals(2, receivedCount)
+    assertEquals(0.0, reopened.amountRupees, 0.01)
+  }
 }

@@ -151,6 +151,7 @@ import com.example.ui.theme.HeroStartLight
 import com.example.ui.theme.ThreeDIconOrb
 import com.example.ui.theme.ThreeDPushSurface
 import com.example.ui.theme.ThreeDSoftPill
+import com.example.ui.theme.WarmFabTopDark
 import com.example.ui.theme.threeDAuraBackdrop
 import com.example.ui.theme.threeDBevelBorder
 import com.example.ui.theme.threeDTopGloss
@@ -201,6 +202,7 @@ fun SmaranScreen(
   onPickMorningPanchangTime: () -> Unit,
   onOpenSheetSettings: () -> Unit,
   onOpenVoiceSettings: () -> Unit,
+  onOpenVoiceTest: () -> Unit = {},
   onOpenVoiceHelp: () -> Unit = {},
   onSelectThemeMode: (AppThemeMode) -> Unit,
   onEditUserName: () -> Unit,
@@ -354,6 +356,7 @@ fun SmaranScreen(
                 onDarkOrHeroBackground = isDarkScreen,
                 fontSize = 18.sp,
                 emblemSize = 24.dp,
+                contentDescription = strings.brandLogoSwitchDesc,
                 onClick = { logoColorStyle = logoColorStyle.next() },
                 modifier = Modifier.testTag("drawer_swarvel_logo"),
               )
@@ -379,6 +382,7 @@ fun SmaranScreen(
             selectedStyle = logoColorStyle,
             onDarkOrHeroBackground = isDarkScreen,
             onSelectStyle = { logoColorStyle = it },
+            paletteLabel = strings.paletteStyleLabel,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
           )
           HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
@@ -389,6 +393,10 @@ fun SmaranScreen(
             onOpenVoiceSettings = {
               drawerScope.launch { drawerState.close() }
               onOpenVoiceSettings()
+            },
+            onOpenVoiceTest = {
+              drawerScope.launch { drawerState.close() }
+              onOpenVoiceTest()
             },
             onOpenVoiceHelp = {
               drawerScope.launch { drawerState.close() }
@@ -547,6 +555,7 @@ fun SmaranScreen(
                       onDarkOrHeroBackground = isDarkScreen,
                       fontSize = 14.sp,
                       emblemSize = 17.dp,
+                      contentDescription = strings.brandLogoSwitchDesc,
                       onClick = { logoColorStyle = logoColorStyle.next() },
                       modifier = Modifier.testTag("topbar_swarvel_logo"),
                     )
@@ -645,6 +654,19 @@ fun SmaranScreen(
                   }
                 }
 
+                val syncVisualState =
+                  remember(
+                    uiState.syncSettings.sheetWebAppUrl,
+                    uiState.syncSettings.lastSyncStatus,
+                    uiState.pendingSyncCount,
+                    uiState.backgroundSyncState,
+                  ) {
+                    resolveSheetSyncVisualState(
+                      uiState.syncSettings,
+                      uiState.pendingSyncCount,
+                      uiState.backgroundSyncState,
+                    )
+                  }
                 IconButton(
                   onClick = onSyncNow,
                   enabled = !uiState.isSyncing,
@@ -659,6 +681,13 @@ fun SmaranScreen(
                     Icon(
                       imageVector = Icons.Rounded.Sync,
                       contentDescription = strings.syncNowDesc,
+                      tint =
+                        when (syncVisualState) {
+                          SheetSyncVisualState.FAILED, SheetSyncVisualState.UNAUTHORIZED ->
+                            MaterialTheme.colorScheme.error
+                          SheetSyncVisualState.PENDING -> MaterialTheme.colorScheme.tertiary
+                          else -> MaterialTheme.colorScheme.onBackground
+                        },
                     )
                   }
                 }
@@ -876,6 +905,8 @@ fun SmaranScreen(
                   onToggleMoneyReturned = onToggleMoneyReturned,
                   onExtendMoneyLoan = { extendingLoanFromToday = it },
                   onOpenHomePreferences = onOpenHomePreferences,
+                  onOpenSheetSettings = onOpenSheetSettings,
+                  onAddClick = onAddClick,
                 )
               }
 
@@ -910,6 +941,7 @@ fun SmaranScreen(
                 MoneyLedgerContent(
                   loans = uiState.moneyLoans,
                   transactions = uiState.moneyTransactions,
+                  isLoading = !uiState.isSettingsLoaded,
                   nowMillis = uiState.currentTimeMillis,
                   language = uiState.syncSettings.language,
                   strings = strings,
@@ -1048,7 +1080,7 @@ private fun VoicePlaybackControlBar(
       ThreeDIconOrb(
         orbSize = 40.dp,
         cornerRadius = 12.dp,
-        topColor = Color(0xFFFF936E),
+        topColor = WarmFabTopDark,
         bottomColor = CoralAccentEnd,
         ledgeColor = CoralLedgeDeep,
       ) {
@@ -1243,15 +1275,11 @@ private fun BottomNavTabItem(
     }
     Text(
       text = label,
-      style =
-        MaterialTheme.typography.labelSmall.copy(
-          fontSize = 10.5.sp,
-          lineHeight = 13.sp,
-          letterSpacing = (-0.15).sp,
-        ),
+      style = MaterialTheme.typography.labelSmall,
       fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
       color = animatedContentColor,
-      maxLines = 1,
+      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
   }

@@ -65,7 +65,7 @@ class DailyMorningSyncWorker(
       }
 
       val sheetDeferred = async {
-        if (settings.sheetWebAppUrl.isNotBlank()) {
+        if (settings.sheetWebAppUrl.isNotBlank() && settings.autoSyncEnabled) {
           when (val outcome = repository.syncWithGoogleSheet()) {
             is SyncOutcome.Success -> true
             is SyncOutcome.RetryableError -> {

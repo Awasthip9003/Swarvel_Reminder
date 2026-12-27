@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -83,8 +84,9 @@ class NewsAndHistoryRepository(
   private val cachedNewsAdapter = moshi.adapter(CachedNewsEntry::class.java)
   private val cachedOnThisDayAdapter = moshi.adapter(CachedOnThisDayEntry::class.java)
 
-  private val newsCache = mutableMapOf<Pair<AppLanguage, NewsTopic>, CachedNewsEntry>()
-  private val onThisDayCache = mutableMapOf<Triple<AppLanguage, Int, Int>, CachedOnThisDayEntry>()
+  private val newsCache = ConcurrentHashMap<Pair<AppLanguage, NewsTopic>, CachedNewsEntry>()
+  private val onThisDayCache = ConcurrentHashMap<Triple<AppLanguage, Int, Int>, CachedOnThisDayEntry>()
+  private val diskCacheLock = Any()
 
   fun loadCachedNews(language: AppLanguage, topic: NewsTopic): Pair<List<NewsArticle>, Long>? {
     val cacheKey = language to topic
@@ -239,26 +241,30 @@ class NewsAndHistoryRepository(
     return File(dir, "otd_${language.code}_${month}_$day.json")
   }
 
-  private fun readNewsDiskCache(language: AppLanguage, topic: NewsTopic): CachedNewsEntry? {
-    val file = newsDiskFile(language, topic) ?: return null
-    if (!file.exists()) return null
-    return runCatching { cachedNewsAdapter.fromJson(file.readText()) }.getOrNull()
-  }
+  private fun readNewsDiskCache(language: AppLanguage, topic: NewsTopic): CachedNewsEntry? =
+    synchronized(diskCacheLock) {
+      val file = newsDiskFile(language, topic) ?: return null
+      if (!file.exists()) return null
+      return runCatching { cachedNewsAdapter.fromJson(file.readText()) }.getOrNull()
+    }
 
   private fun writeNewsDiskCache(language: AppLanguage, topic: NewsTopic, entry: CachedNewsEntry) {
-    val file = newsDiskFile(language, topic) ?: return
-    runCatching { file.writeText(cachedNewsAdapter.toJson(entry)) }
+    synchronized(diskCacheLock) {
+      val file = newsDiskFile(language, topic) ?: return
+      runCatching { file.writeText(cachedNewsAdapter.toJson(entry)) }
+    }
   }
 
   private fun readOnThisDayDiskCache(
     language: AppLanguage,
     month: Int,
     day: Int,
-  ): CachedOnThisDayEntry? {
-    val file = onThisDayDiskFile(language, month, day) ?: return null
-    if (!file.exists()) return null
-    return runCatching { cachedOnThisDayAdapter.fromJson(file.readText()) }.getOrNull()
-  }
+  ): CachedOnThisDayEntry? =
+    synchronized(diskCacheLock) {
+      val file = onThisDayDiskFile(language, month, day) ?: return null
+      if (!file.exists()) return null
+      return runCatching { cachedOnThisDayAdapter.fromJson(file.readText()) }.getOrNull()
+    }
 
   private fun writeOnThisDayDiskCache(
     language: AppLanguage,
@@ -266,8 +272,10 @@ class NewsAndHistoryRepository(
     day: Int,
     entry: CachedOnThisDayEntry,
   ) {
-    val file = onThisDayDiskFile(language, month, day) ?: return
-    runCatching { file.writeText(cachedOnThisDayAdapter.toJson(entry)) }
+    synchronized(diskCacheLock) {
+      val file = onThisDayDiskFile(language, month, day) ?: return
+      runCatching { file.writeText(cachedOnThisDayAdapter.toJson(entry)) }
+    }
   }
 
   private fun fetchWikimediaOnThisDayDto(

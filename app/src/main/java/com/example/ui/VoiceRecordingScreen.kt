@@ -147,11 +147,7 @@ fun VoiceRecordingScreen(
   val isDisposedRef = remember { mutableStateOf(false) }
   val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-  var recognitionLang by remember(initialLanguage) {
-    mutableStateOf(
-      if (initialLanguage == AppLanguage.ENGLISH) AppLanguage.ENGLISH else AppLanguage.MARATHI
-    )
-  }
+  var recognitionLang by remember(initialLanguage) { mutableStateOf(initialLanguage) }
   var spokenText by remember { mutableStateOf("") }
   var isListening by remember { mutableStateOf(false) }
   var rmsLevel by remember { mutableFloatStateOf(0f) }
@@ -542,14 +538,9 @@ fun VoiceRecordingScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        // Language Selector Pills (Marathi / English, plus Hindi if active)
-        val langOptions = remember(initialLanguage) {
-          if (initialLanguage == AppLanguage.HINDI) {
-            listOf(AppLanguage.MARATHI, AppLanguage.ENGLISH, AppLanguage.HINDI)
-          } else {
-            listOf(AppLanguage.MARATHI, AppLanguage.ENGLISH)
-          }
-        }
+        // Language Selector Pills (Marathi / Hindi / English)
+        val langOptions =
+          remember { listOf(AppLanguage.MARATHI, AppLanguage.HINDI, AppLanguage.ENGLISH) }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
@@ -888,10 +879,10 @@ fun VoiceRecordingScreen(
 
           val quickPhrases =
             remember(recognitionLang) {
-              if (recognitionLang == AppLanguage.ENGLISH) {
-                listOf("Medicine at 7:30 am", "Call client in 15 minutes")
-              } else {
-                listOf("सकाळी ७ वाजता औषध घ्या", "१० मिनिटांनी पाणी प्या")
+              when (recognitionLang) {
+                AppLanguage.ENGLISH -> listOf("Medicine at 7:30 am", "Call client in 15 minutes")
+                AppLanguage.HINDI -> listOf("सुबह 7 बजे दवा लें", "10 मिनट बाद पानी पिएं")
+                AppLanguage.MARATHI -> listOf("सकाळी ७ वाजता औषध घ्या", "१० मिनिटांनी पाणी प्या")
               }
             }
           quickPhrases.forEachIndexed { idx, phrase ->

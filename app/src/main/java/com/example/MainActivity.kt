@@ -50,18 +50,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alarm.ReminderReceiver
 import com.example.alarm.VoiceSelector
 import com.example.alarm.VoiceSpeaker
 import com.example.alarm.VoiceTaskParser
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
-import com.example.data.MoneyLoanEntity
 import com.example.data.MoneyLoanSmsHelper
 import com.example.data.MoneyPdfExporter
 import com.example.data.MoneySmsType
 import com.example.data.MoneyTransactionType
 import com.example.data.SmsLaunchOutcome
-import com.example.data.TaskEntity
 import java.io.OutputStream
 import com.example.panchang.HinduPanchangEngine
 import com.example.panchang.RashiBhavishyaEngine
@@ -79,6 +78,7 @@ import com.example.ui.UserProfileDialog
 import com.example.ui.VoiceCommandHelpSheet
 import com.example.ui.VoiceRecordingScreen
 import com.example.ui.VoiceSettingsDialog
+import com.example.ui.VoiceTestScreen
 import com.example.ui.theme.SmaranTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -102,11 +102,14 @@ class MainActivity : ComponentActivity() {
   }
 
   private val widgetActionFlow = MutableStateFlow<String?>(null)
+  private val notificationTaskIdFlow = MutableStateFlow<String?>(null)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     widgetActionFlow.value =
       intent?.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
+    notificationTaskIdFlow.value =
+      intent?.getStringExtra(ReminderReceiver.EXTRA_TASK_ID)?.takeIf { it.isNotBlank() }
     enableEdgeToEdge()
 
     setContent {
@@ -133,24 +136,30 @@ class MainActivity : ComponentActivity() {
 
         var showSplash by rememberSaveable { mutableStateOf(true) }
         var showContactPage by rememberSaveable { mutableStateOf(false) }
-        var showAddSheet by remember { mutableStateOf(false) }
-        var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
-        var showAddMoneySheet by remember { mutableStateOf(false) }
-        var editingMoneyLoan by remember { mutableStateOf<MoneyLoanEntity?>(null) }
-        var prefilledTitle by remember { mutableStateOf("") }
-        var prefilledTriggerAtMillis by remember { mutableStateOf<Long?>(null) }
-        var showSheetDialog by remember { mutableStateOf(false) }
-        var showEditNameDialog by remember { mutableStateOf(false) }
-        var showVoiceDialog by remember { mutableStateOf(false) }
-        var showVoiceHelpSheet by remember { mutableStateOf(false) }
-        var showVoiceCaptureDialog by remember { mutableStateOf(false) }
-        var showHomePreferencesDialog by remember { mutableStateOf(false) }
-        var showMorningPanchangTimeDialog by remember { mutableStateOf(false) }
-        var showExitConfirmDialog by remember { mutableStateOf(false) }
-        var voiceDialogStatus by remember { mutableStateOf<String?>(null) }
+        var showAddSheet by rememberSaveable { mutableStateOf(false) }
+        var editingTaskId by rememberSaveable { mutableStateOf<String?>(null) }
+        var showAddMoneySheet by rememberSaveable { mutableStateOf(false) }
+        var editingMoneyLoanId by rememberSaveable { mutableStateOf<String?>(null) }
+        var prefilledTitle by rememberSaveable { mutableStateOf("") }
+        var prefilledTriggerAtMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+        var showSheetDialog by rememberSaveable { mutableStateOf(false) }
+        var showEditNameDialog by rememberSaveable { mutableStateOf(false) }
+        var showVoiceDialog by rememberSaveable { mutableStateOf(false) }
+        var showVoiceHelpSheet by rememberSaveable { mutableStateOf(false) }
+        var showVoiceTestScreen by rememberSaveable { mutableStateOf(false) }
+        var showVoiceCaptureDialog by rememberSaveable { mutableStateOf(false) }
+        var showHomePreferencesDialog by rememberSaveable { mutableStateOf(false) }
+        var showMorningPanchangTimeDialog by rememberSaveable { mutableStateOf(false) }
+        var showExitConfirmDialog by rememberSaveable { mutableStateOf(false) }
+        var voiceDialogStatus by rememberSaveable { mutableStateOf<String?>(null) }
+        var voiceTestStatus by rememberSaveable { mutableStateOf<String?>(null) }
         var pendingPdfWriter by remember { mutableStateOf<((OutputStream) -> Unit)?>(null) }
         var pendingBackupPayload by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
         val pendingWidgetAction by widgetActionFlow.collectAsStateWithLifecycle()
+        val pendingNotificationTaskId by notificationTaskIdFlow.collectAsStateWithLifecycle()
+        val editingTask = editingTaskId?.let { id -> uiState.tasks.firstOrNull { it.id == id } }
+        val editingMoneyLoan =
+          editingMoneyLoanId?.let { id -> uiState.moneyLoans.firstOrNull { it.id == id } }
 
         val voiceSpeaker = remember { VoiceSpeaker(applicationContext) }
         val isSpeaking by voiceSpeaker.isSpeaking.collectAsStateWithLifecycle()
@@ -281,13 +290,44 @@ class MainActivity : ComponentActivity() {
             intent?.removeExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
             when (action) {
               com.example.widget.SmaranHomeWidgetProvider.ACTION_ADD_TASK -> {
-                editingTask = null
+                editingTaskId = null
                 prefilledTitle = ""
                 prefilledTriggerAtMillis = null
                 showAddSheet = true
               }
               com.example.widget.SmaranHomeWidgetProvider.ACTION_VOICE_ADD -> {
                 showVoiceCaptureDialog = true
+              }
+            }
+          }
+        }
+
+        LaunchedEffect(
+          entryStage,
+          pendingNotificationTaskId,
+          uiState.tasks,
+          uiState.moneyLoans,
+        ) {
+          val notifTaskId = pendingNotificationTaskId
+          if (entryStage == EntryStage.HOME && !notifTaskId.isNullOrBlank()) {
+            if (notifTaskId.startsWith("money_pre_")) {
+              val loanId = notifTaskId.removePrefix("money_pre_")
+              val matchedLoan = uiState.moneyLoans.firstOrNull { it.id == loanId }
+              if (matchedLoan != null) {
+                notificationTaskIdFlow.value = null
+                intent?.removeExtra(ReminderReceiver.EXTRA_TASK_ID)
+                editingMoneyLoanId = matchedLoan.id
+                showAddMoneySheet = true
+              }
+            } else {
+              val matchedTask = uiState.tasks.firstOrNull { it.id == notifTaskId }
+              if (matchedTask != null) {
+                notificationTaskIdFlow.value = null
+                intent?.removeExtra(ReminderReceiver.EXTRA_TASK_ID)
+                editingTaskId = matchedTask.id
+                prefilledTitle = ""
+                prefilledTriggerAtMillis = null
+                showAddSheet = true
               }
             }
           }
@@ -353,13 +393,13 @@ class MainActivity : ComponentActivity() {
                 },
                 onSelectFilter = viewModel::setFilter,
                 onAddClick = {
-                  editingTask = null
+                  editingTaskId = null
                   prefilledTitle = ""
                   prefilledTriggerAtMillis = null
                   showAddSheet = true
                 },
                 onAddTaskForDate = { triggerMillis ->
-                  editingTask = null
+                  editingTaskId = null
                   prefilledTitle = ""
                   prefilledTriggerAtMillis = triggerMillis
                   showAddSheet = true
@@ -368,7 +408,7 @@ class MainActivity : ComponentActivity() {
                   showVoiceCaptureDialog = true
                 },
                 onEditTask = { task ->
-                  editingTask = task
+                  editingTaskId = task.id
                   prefilledTitle = ""
                   prefilledTriggerAtMillis = null
                   showAddSheet = true
@@ -473,7 +513,7 @@ class MainActivity : ComponentActivity() {
                   ) { status -> viewModel.showMessage(status) }
                 },
                 onAddNewsReminder = { headline ->
-                  editingTask = null
+                  editingTaskId = null
                   prefilledTitle = headline.take(90)
                   prefilledTriggerAtMillis = System.currentTimeMillis() + 60 * 60_000L
                   showAddSheet = true
@@ -487,7 +527,7 @@ class MainActivity : ComponentActivity() {
                   )
                 },
                 onAddFestivalReminder = { festivalTitle, triggerMillis ->
-                  editingTask = null
+                  editingTaskId = null
                   prefilledTitle = festivalTitle
                   prefilledTriggerAtMillis = triggerMillis
                   showAddSheet = true
@@ -502,6 +542,10 @@ class MainActivity : ComponentActivity() {
                 onPickMorningPanchangTime = { showMorningPanchangTimeDialog = true },
                 onOpenSheetSettings = { showSheetDialog = true },
                 onOpenVoiceSettings = { showVoiceDialog = true },
+                onOpenVoiceTest = {
+                  voiceTestStatus = null
+                  showVoiceTestScreen = true
+                },
                 onOpenVoiceHelp = { showVoiceHelpSheet = true },
                 onSelectThemeMode = viewModel::setThemeMode,
                 onEditUserName = { showEditNameDialog = true },
@@ -513,8 +557,8 @@ class MainActivity : ComponentActivity() {
                 isSpeaking = isSpeaking,
                 speakingLabel = speakingLabel,
                 onStopSpeaking = voiceSpeaker::stop,
-                onToggleInternetAutoSync = {
-                  viewModel.setInternetAutoSync(allowed = true, asked = true)
+                onToggleInternetAutoSync = { allowed ->
+                  viewModel.setInternetAutoSync(allowed = allowed, asked = true)
                 },
                 onExportLocalBackup = {
                   val strings = AppStrings.forLanguage(uiState.syncSettings.language)
@@ -539,11 +583,11 @@ class MainActivity : ComponentActivity() {
                 },
                 onEnsureOnlineContentLoaded = viewModel::ensureOnlineContentLoaded,
                 onAddMoneyLoan = {
-                  editingMoneyLoan = null
+                  editingMoneyLoanId = null
                   showAddMoneySheet = true
                 },
                 onEditMoneyLoan = { loan ->
-                  editingMoneyLoan = loan
+                  editingMoneyLoanId = loan.id
                   showAddMoneySheet = true
                 },
                 onSendMoneySms = { loan ->
@@ -760,13 +804,13 @@ class MainActivity : ComponentActivity() {
                   onDeleteTask = { toDelete ->
                     viewModel.deleteTask(toDelete)
                     showAddSheet = false
-                    editingTask = null
+                    editingTaskId = null
                     prefilledTitle = ""
                     prefilledTriggerAtMillis = null
                   },
                   onDismiss = {
                     showAddSheet = false
-                    editingTask = null
+                    editingTaskId = null
                     prefilledTitle = ""
                     prefilledTriggerAtMillis = null
                   },
@@ -780,7 +824,7 @@ class MainActivity : ComponentActivity() {
                       isDailyRepeat = isDailyRepeat,
                     )
                     showAddSheet = false
-                    editingTask = null
+                    editingTaskId = null
                     prefilledTitle = ""
                     prefilledTriggerAtMillis = null
                   },
@@ -795,11 +839,11 @@ class MainActivity : ComponentActivity() {
                   onDeleteLoan = { toDelete ->
                     viewModel.deleteMoneyLoan(toDelete)
                     showAddMoneySheet = false
-                    editingMoneyLoan = null
+                    editingMoneyLoanId = null
                   },
                   onDismiss = {
                     showAddMoneySheet = false
-                    editingMoneyLoan = null
+                    editingMoneyLoanId = null
                   },
                   onSave = {
                     existingId,
@@ -838,7 +882,7 @@ class MainActivity : ComponentActivity() {
                       }
                     }
                     showAddMoneySheet = false
-                    editingMoneyLoan = null
+                    editingMoneyLoanId = null
                   },
                 )
               }
@@ -848,11 +892,13 @@ class MainActivity : ComponentActivity() {
                   settings = uiState.syncSettings,
                   pendingSyncCount = uiState.pendingSyncCount,
                   backgroundSyncState = uiState.backgroundSyncState,
+                  isSyncing = uiState.isSyncing,
                   onDismiss = { showSheetDialog = false },
-                  onSaveAndSync = { url, autoSync ->
-                    viewModel.saveSheetSettingsAndSync(url, autoSync)
+                  onSaveAndSync = { url, autoSync, token ->
+                    viewModel.saveSheetSettingsAndSync(url, autoSync, token)
                     showSheetDialog = false
                   },
+                  onRetrySync = { viewModel.triggerManualSync() },
                   onCopiedMessage = viewModel::showMessage,
                 )
               }
@@ -899,6 +945,11 @@ class MainActivity : ComponentActivity() {
                   statusMessage = voiceDialogStatus,
                   onDownloadHdVoices = {
                     VoiceSelector.openInstallVoiceDataOrSettings(this@MainActivity)
+                  },
+                  onOpenVoiceTest = {
+                    showVoiceDialog = false
+                    voiceTestStatus = null
+                    showVoiceTestScreen = true
                   },
                   onDismiss = { showVoiceDialog = false },
                   onPreview = { gender, preferredVoiceName ->
@@ -947,7 +998,7 @@ class MainActivity : ComponentActivity() {
             onConfirmText = { spoken ->
               showVoiceCaptureDialog = false
               val parsed = VoiceTaskParser.parseSpokenTask(spoken)
-              editingTask = null
+              editingTaskId = null
               prefilledTitle = parsed.title
               prefilledTriggerAtMillis = parsed.triggerAtMillis
               showAddSheet = true
@@ -967,13 +1018,50 @@ class MainActivity : ComponentActivity() {
             onSelectPhrase = { phrase ->
               showVoiceHelpSheet = false
               val parsed = VoiceTaskParser.parseSpokenTask(phrase)
-              editingTask = null
+              editingTaskId = null
               prefilledTitle = parsed.title
               prefilledTriggerAtMillis = parsed.triggerAtMillis
               showAddSheet = true
               if (parsed.triggerAtMillis != null) {
                 viewModel.showMessage(strings.speakTimeDetectedBanner)
               }
+            },
+          )
+        }
+
+        if (showVoiceTestScreen) {
+          VoiceTestScreen(
+            uiLanguage = uiState.syncSettings.language,
+            initialGender = uiState.syncSettings.voiceGender,
+            availableVoices = availableVoices,
+            isSpeaking = isSpeaking,
+            statusMessage = voiceTestStatus,
+            onLanguageChanged = { lang ->
+              voiceSpeaker.refreshAvailableVoices(lang)
+            },
+            onDownloadHdVoices = {
+              VoiceSelector.openInstallVoiceDataOrSettings(this@MainActivity)
+            },
+            onPlayTest = { lang, gender, message, volume ->
+              voiceSpeaker.speakTask(
+                taskTitle = message,
+                userName = uiState.syncSettings.userName,
+                language = lang,
+                voiceGender = gender,
+                preferredVoiceName = "",
+                label = message,
+                volumeOverride = volume,
+                onStatus = { status -> voiceTestStatus = status },
+              )
+            },
+            onStopTest = {
+              voiceSpeaker.stop()
+              voiceTestStatus = null
+            },
+            onClose = {
+              voiceSpeaker.stop()
+              voiceTestStatus = null
+              showVoiceTestScreen = false
             },
           )
         }
@@ -1065,6 +1153,10 @@ class MainActivity : ComponentActivity() {
       intent.getStringExtra(com.example.widget.SmaranHomeWidgetProvider.EXTRA_WIDGET_ACTION)
     if (!action.isNullOrBlank()) {
       widgetActionFlow.value = action
+    }
+    val taskId = intent.getStringExtra(ReminderReceiver.EXTRA_TASK_ID)
+    if (!taskId.isNullOrBlank()) {
+      notificationTaskIdFlow.value = taskId
     }
   }
 }

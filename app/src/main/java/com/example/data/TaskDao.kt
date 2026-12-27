@@ -23,7 +23,7 @@ interface TaskDao {
   suspend fun markAllActiveUnsynced()
 
   @Query(
-    "SELECT * FROM tasks WHERE pendingDelete = 0 AND isCompleted = 0 AND triggerAtMillis > :nowMillis ORDER BY triggerAtMillis ASC"
+    "SELECT * FROM tasks WHERE pendingDelete = 0 AND isCompleted = 0 AND isSkipped = 0 AND triggerAtMillis > :nowMillis ORDER BY triggerAtMillis ASC"
   )
   suspend fun getUpcomingAlarms(nowMillis: Long): List<TaskEntity>
 

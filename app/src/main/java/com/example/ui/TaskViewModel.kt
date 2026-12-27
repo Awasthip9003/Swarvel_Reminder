@@ -128,6 +128,7 @@ class TaskViewModel(
   private val _newsUiState = MutableStateFlow(NewsUiState())
   val newsUiState: StateFlow<NewsUiState> = _newsUiState.asStateFlow()
 
+  private val currentLanguageFlow = MutableStateFlow(AppLanguage.MARATHI)
   private var lastKnownDayKey: Int = dayKeyFor(System.currentTimeMillis())
   private var lastAppOpenSyncMillis: Long = 0L
   private var isNetworkCallbackRegistered = false
@@ -241,6 +242,7 @@ class TaskViewModel(
         .map { it.language }
         .distinctUntilChanged()
         .collect { lang ->
+          currentLanguageFlow.value = lang
           val current = _newsUiState.value
           val cachedNews = newsRepository.loadCachedNews(lang, current.selectedTopic)
           val cachedOtd =
@@ -248,9 +250,11 @@ class TaskViewModel(
           _newsUiState.update { state ->
             state.copy(
               articles = cachedNews?.first.orEmpty(),
+              isLoadingNews = false,
               lastNewsUpdatedMillis = cachedNews?.second ?: 0L,
               newsError = null,
               onThisDayFeed = cachedOtd?.first,
+              isLoadingOnThisDay = false,
               lastOnThisDayUpdatedMillis = cachedOtd?.second ?: 0L,
               onThisDayError = null,
             )
@@ -639,10 +643,15 @@ class TaskViewModel(
     }
   }
 
-  fun saveSheetSettingsAndSync(webAppUrl: String, autoSyncEnabled: Boolean) {
+  fun saveSheetSettingsAndSync(
+    webAppUrl: String,
+    autoSyncEnabled: Boolean,
+    syncToken: String = uiState.value.syncSettings.sheetSyncToken,
+  ) {
     val strings = AppStrings.forLanguage(uiState.value.syncSettings.language)
     viewModelScope.launch {
       repository.saveSheetWebAppUrl(webAppUrl)
+      repository.saveSheetSyncToken(syncToken)
       repository.setAutoSyncEnabled(autoSyncEnabled)
       if (webAppUrl.isNotBlank()) {
         triggerManualSync()
@@ -716,15 +725,12 @@ class TaskViewModel(
   }
 
   fun triggerManualSync() {
-    if (isSyncingFlow.value) return
-    viewModelScope.launch {
-      synchronizeAllData(forceRefresh = true, showCompletionBanner = true)
-    }
+    synchronizeAllData(forceRefresh = true, showCompletionBanner = true)
   }
 
   fun synchronizeAllData(forceRefresh: Boolean = false, showCompletionBanner: Boolean = false) {
     viewModelScope.launch {
-      if (isSyncingFlow.value && !forceRefresh) return@launch
+      if (!forceRefresh && fullSyncMutex.isLocked) return@launch
       fullSyncMutex.withLock {
         val settings = repository.settingsFlow.first()
         val strings = AppStrings.forLanguage(settings.language)
@@ -882,7 +888,7 @@ class TaskViewModel(
           } else {
             cached?.first
           },
-        lastOnThisDayUpdatedMillis = cached?.second ?: current.lastOnThisDayUpdatedMillis,
+        lastOnThisDayUpdatedMillis = cached?.second ?: 0L,
         onThisDayError = null,
       )
     }
@@ -928,8 +934,11 @@ class TaskViewModel(
     forceRefresh: Boolean,
   ): Boolean {
     _newsUiState.update { current ->
-      if (current.selectedTopic == topic) current.copy(isLoadingNews = true, newsError = null)
-      else current
+      if (current.selectedTopic == topic && currentLanguageFlow.value == language) {
+        current.copy(isLoadingNews = true, newsError = null)
+      } else {
+        current
+      }
     }
     val result = newsRepository.fetchDailyNews(language, topic, forceRefresh = forceRefresh)
     var succeeded = false
@@ -939,7 +948,7 @@ class TaskViewModel(
         val now = System.currentTimeMillis()
         currentTimeMillisFlow.value = now
         _newsUiState.update { current ->
-          if (current.selectedTopic == topic) {
+          if (current.selectedTopic == topic && currentLanguageFlow.value == language) {
             current.copy(
               articles = items,
               isLoadingNews = false,
@@ -954,7 +963,7 @@ class TaskViewModel(
       onFailure = { err ->
         val cached = newsRepository.loadCachedNews(language, topic)
         _newsUiState.update { current ->
-          if (current.selectedTopic == topic) {
+          if (current.selectedTopic == topic && currentLanguageFlow.value == language) {
             current.copy(
               articles = if (current.articles.isEmpty() && cached != null) cached.first else current.articles,
               isLoadingNews = false,
@@ -992,7 +1001,11 @@ class TaskViewModel(
     forceRefresh: Boolean,
   ): Boolean {
     _newsUiState.update { current ->
-      if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+      if (
+        current.onThisDayMonth == month &&
+          current.onThisDayDay == day &&
+          currentLanguageFlow.value == language
+      ) {
         current.copy(isLoadingOnThisDay = true, onThisDayError = null)
       } else {
         current
@@ -1012,7 +1025,11 @@ class TaskViewModel(
         val now = System.currentTimeMillis()
         currentTimeMillisFlow.value = now
         _newsUiState.update { current ->
-          if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+          if (
+            current.onThisDayMonth == month &&
+              current.onThisDayDay == day &&
+              currentLanguageFlow.value == language
+          ) {
             current.copy(
               onThisDayFeed = feed,
               isLoadingOnThisDay = false,
@@ -1027,7 +1044,11 @@ class TaskViewModel(
       onFailure = { err ->
         val cached = newsRepository.loadCachedOnThisDay(month, day, language)
         _newsUiState.update { current ->
-          if (current.onThisDayMonth == month && current.onThisDayDay == day) {
+          if (
+            current.onThisDayMonth == month &&
+              current.onThisDayDay == day &&
+              currentLanguageFlow.value == language
+          ) {
             current.copy(
               onThisDayFeed = current.onThisDayFeed ?: cached?.first,
               isLoadingOnThisDay = false,

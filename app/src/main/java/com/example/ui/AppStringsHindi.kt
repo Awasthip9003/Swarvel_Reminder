@@ -95,6 +95,7 @@ internal object HindiUiStrings : UiStrings {
   override val githubLabel = "GitHub"
   override val instagramLabel = "Instagram"
   override val contactFooterDesc = "सुझाव, प्रतिक्रिया या सहयोग के लिए सीधे संपर्क करें।"
+  override val privacyPolicyLabel = "गोपनीयता नीति (Privacy Policy)"
   override val copiedLabel: (String) -> String = { item -> "$item कॉपी किया गया!" }
   override val themeToggleDesc = "डार्क / लाइट मोड बदलें"
   override val currentProgressTitle = "वर्तमान प्रगति"
@@ -483,4 +484,52 @@ internal object HindiUiStrings : UiStrings {
   override val voiceScreenQuickExamplesLabel = "तुरंत आज़माएँ"
   override val voiceScreenServiceUnavailable =
     "इस डिवाइस पर लाइव स्पीच सेवा उपलब्ध नहीं है। नीचे टाइप करें या कीबोर्ड माइक उपयोग करें।"
+  override val voiceTestTitle = "वॉइस रिमाइंडर टेस्ट"
+  override val voiceTestSubtitle = "मराठी और अंग्रेज़ी आवाज़ मनचाहे वॉल्यूम पर जांचें"
+  override val voiceTestDrawerSubtitle = "आवाज़ और वॉल्यूम तुरंत जांचें"
+  override val voiceTestOpenBtn = "वॉइस टेस्टर"
+  override val voiceTestLanguageLabel = "टेस्ट भाषा"
+  override val voiceTestVolumeLabel = "ऑडियो वॉल्यूम"
+  override val voiceTestAlarmMutedWarning = "आपके फ़ोन का अलार्म वॉल्यूम बंद है — सुनने के लिए आवाज़ बढ़ाएँ।"
+  override val voiceTestDeviceAlarmLevel: (Int) -> String = { pct -> "फ़ोन अलार्म वॉल्यूम: $pct%" }
+  override val voiceTestCustomPhraseLabel = "रिमाइंडर संदेश"
+  override val voiceTestCustomPhraseHint = "सुनने के लिए कोई भी काम लिखें…"
+  override val voiceTestSampleLabel = "त्वरित नमूना वाक्य"
+  override val voiceTestPlayBtn = "आवाज़ टेस्ट करें"
+  override val voiceTestStopBtn = "रोकें"
+  override val voiceTestSpeakingBadge = "आवाज़ चल रही है…"
+  override val voiceTestReadyBadge = "टेस्ट के लिए तैयार"
+  override val syncStateNotLinked = "लिंक नहीं है"
+  override val syncStateSynced = "सिंक पूर्ण"
+  override val syncStatePending = "सिंक बाकी"
+  override val syncStateFailed = "सिंक विफल"
+  override val syncStateUnauthorized = "टोकन अमान्य / अनधिकृत"
+  override val syncLastSyncedAt: (String) -> String = { time -> "आखिरी सिंक: $time" }
+  override val syncNeverSyncedLabel = "अभी तक सिंक नहीं हुआ"
+  override val syncDashboardChipNotLinked = "शीट लिंक करें"
+  override val syncRetryBtn = "फिर से सिंक करें"
+  override val syncStatusHeading = "बैकअप स्थिति"
+  override val sheetTokenLabel = "सिंक सुरक्षा टोकन (Sync Token)"
+  override val sheetTokenPlaceholder = "Apps Script का सीक्रेट टोकन पेस्ट करें"
+  override val sheetTokenHelper =
+    "Google Sheet में Extensions → Apps Script खोलकर SYNC_TOKEN का मान यहाँ पेस्ट करें।"
+  override val sheetTokenShowDesc = "टोकन दिखाएँ"
+  override val sheetTokenHideDesc = "टोकन छिपाएँ"
+  override val sheetTokenMissingWarning =
+    "चेतावनी: वेब URL सेव है लेकिन सिंक टोकन खाली है। टोकन के बिना आपका बैकअप सुरक्षित नहीं है।"
+  override val moneyPrincipalLabel = "मूलधन"
+  override val moneyReturnedOnLabel: (String) -> String = { date -> "वापस मिला: $date" }
+  override val moneyReminderOnLabel: (String) -> String = { time -> "रिमाइंडर चालू • $time" }
+  override val moneyReminderOffLabel = "रिमाइंडर बंद"
+  override val moneyReminderDueTimeLabel: (String) -> String = { time -> "वापसी समय: $time" }
+  override val clearSearchDesc = "खोज साफ़ करें"
+  override val prevDayDesc = "पिछला दिन"
+  override val nextDayDesc = "अगला दिन"
+  override val newsEmptyTitle = "अभी कोई ख़बर उपलब्ध नहीं है"
+  override val newsEmptyDesc =
+    "ताज़ा ख़बरें लोड करने के लिए रीफ़्रेश करें या कोई दूसरा विषय चुनें।"
+  override val panchangShowFullYearBtn = "पूरा साल देखें"
+  override val loadingDataLabel = "आपकी सूची लोड हो रही है…"
+  override val brandLogoSwitchDesc = "SwarVel लोगो रंग शैली बदलें"
+  override val paletteStyleLabel: (Int) -> String = { idx -> "रंग शैली $idx" }
 }

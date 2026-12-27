@@ -95,6 +95,7 @@ interface UiStrings {
   val githubLabel: String
   val instagramLabel: String
   val contactFooterDesc: String
+  val privacyPolicyLabel: String
   val copiedLabel: (String) -> String
   val themeToggleDesc: String
   val currentProgressTitle: String
@@ -433,6 +434,51 @@ interface UiStrings {
   val voiceScreenNoTimeHint: String
   val voiceScreenQuickExamplesLabel: String
   val voiceScreenServiceUnavailable: String
+  val voiceTestTitle: String
+  val voiceTestSubtitle: String
+  val voiceTestDrawerSubtitle: String
+  val voiceTestOpenBtn: String
+  val voiceTestLanguageLabel: String
+  val voiceTestVolumeLabel: String
+  val voiceTestAlarmMutedWarning: String
+  val voiceTestDeviceAlarmLevel: (Int) -> String
+  val voiceTestCustomPhraseLabel: String
+  val voiceTestCustomPhraseHint: String
+  val voiceTestSampleLabel: String
+  val voiceTestPlayBtn: String
+  val voiceTestStopBtn: String
+  val voiceTestSpeakingBadge: String
+  val voiceTestReadyBadge: String
+  val syncStateNotLinked: String
+  val syncStateSynced: String
+  val syncStatePending: String
+  val syncStateFailed: String
+  val syncStateUnauthorized: String
+  val syncLastSyncedAt: (String) -> String
+  val syncNeverSyncedLabel: String
+  val syncDashboardChipNotLinked: String
+  val syncRetryBtn: String
+  val syncStatusHeading: String
+  val sheetTokenLabel: String
+  val sheetTokenPlaceholder: String
+  val sheetTokenHelper: String
+  val sheetTokenShowDesc: String
+  val sheetTokenHideDesc: String
+  val sheetTokenMissingWarning: String
+  val moneyPrincipalLabel: String
+  val moneyReturnedOnLabel: (String) -> String
+  val moneyReminderOnLabel: (String) -> String
+  val moneyReminderOffLabel: String
+  val moneyReminderDueTimeLabel: (String) -> String
+  val clearSearchDesc: String
+  val prevDayDesc: String
+  val nextDayDesc: String
+  val newsEmptyTitle: String
+  val newsEmptyDesc: String
+  val panchangShowFullYearBtn: String
+  val loadingDataLabel: String
+  val brandLogoSwitchDesc: String
+  val paletteStyleLabel: (Int) -> String
 }
 
 object AppStrings {

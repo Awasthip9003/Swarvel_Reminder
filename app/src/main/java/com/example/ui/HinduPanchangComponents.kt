@@ -121,7 +121,7 @@ fun HinduPanchangTodayCard(
           ThreeDIconOrb(
             orbSize = 40.dp,
             cornerRadius = 12.dp,
-            topColor = if (info.isAmavasya) Azure3DTop else AmberAccent,
+            topColor = if (info.isAmavasya) Azure3DTop else GoldTertiary,
             bottomColor = if (info.isAmavasya) Azure3DDeep else CoralAccentEnd,
             ledgeColor = if (info.isAmavasya) HeroStartLight else CoralLedgeDeep,
           ) {
@@ -546,12 +546,30 @@ fun UpcomingFestivalsSection(
         elevation = 3.dp,
         modifier = Modifier.fillMaxWidth().testTag("calendar_no_festivals_card"),
       ) {
-        Text(
-          text = strings.calendarNoFestivalsInMonth,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.fillMaxWidth().padding(16.dp),
-        )
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(18.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = strings.calendarNoFestivalsInMonth,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          ThreeDSoftPill(
+            onClick = { selectedFilter = PanchangListFilter.FULL_YEAR_FESTIVALS },
+            selected = false,
+            modifier = Modifier.testTag("panchang_empty_full_year_btn"),
+          ) {
+            Text(
+              text = strings.panchangShowFullYearBtn,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+            )
+          }
+        }
       }
     } else {
       filteredItems.forEachIndexed { idx, item ->
@@ -646,7 +664,7 @@ private fun UpcomingFestivalCard(
         topColor =
           when {
             item.info.isAmavasya -> Azure3DTop
-            item.info.isPurnima -> AmberAccent
+            item.info.isPurnima -> GoldTertiary
             else -> CoralAccentStart
           },
         bottomColor =
@@ -810,7 +828,7 @@ fun MorningPanchangSettingsCard(
         ThreeDIconOrb(
           orbSize = 42.dp,
           cornerRadius = 13.dp,
-          topColor = AmberAccent,
+          topColor = GoldTertiary,
           bottomColor = CoralAccentStart,
           ledgeColor = CoralLedgeDeep,
         ) {

@@ -460,6 +460,7 @@ class VoiceSpeaker(context: Context) {
     val rawText: String? = null,
     val label: String = "",
     val speechRateOverride: Float? = null,
+    val volumeOverride: Float = 1.0f,
   )
 
   private var pendingSpeech: PendingSpeech? = null
@@ -494,6 +495,7 @@ class VoiceSpeaker(context: Context) {
                 preferredVoiceName = req.preferredVoiceName,
                 label = req.label,
                 speechRateOverride = req.speechRateOverride,
+                volumeOverride = req.volumeOverride,
                 onStatus = req.onStatus,
               )
             } else {
@@ -504,6 +506,7 @@ class VoiceSpeaker(context: Context) {
                 voiceGender = req.gender,
                 preferredVoiceName = req.preferredVoiceName,
                 label = req.label,
+                volumeOverride = req.volumeOverride,
                 onStatus = req.onStatus,
               )
             }
@@ -539,9 +542,11 @@ class VoiceSpeaker(context: Context) {
     voiceGender: VoiceGender = VoiceGender.FEMALE,
     preferredVoiceName: String = "",
     label: String = taskTitle,
+    volumeOverride: Float = 1.0f,
     onStatus: ((String) -> Unit)? = null,
   ) {
     lastRequestedLanguage = language
+    val clampedVolume = volumeOverride.coerceIn(0.0f, 1.0f)
     if (!isReady) {
       pendingSpeech =
         PendingSpeech(
@@ -552,6 +557,7 @@ class VoiceSpeaker(context: Context) {
           preferredVoiceName = preferredVoiceName,
           onStatus = onStatus,
           label = label,
+          volumeOverride = clampedVolume,
         )
       _speakingLabel.value = label.ifBlank { taskTitle }
       _isSpeaking.value = true
@@ -576,6 +582,7 @@ class VoiceSpeaker(context: Context) {
       voiceGender = voiceGender,
       preferredVoiceName = preferredVoiceName,
       label = label.ifBlank { taskTitle },
+      volumeOverride = clampedVolume,
       onStatus = onStatus,
     )
   }
@@ -587,9 +594,11 @@ class VoiceSpeaker(context: Context) {
     preferredVoiceName: String = "",
     label: String = "",
     speechRateOverride: Float? = null,
+    volumeOverride: Float = 1.0f,
     onStatus: ((String) -> Unit)? = null,
   ) {
     lastRequestedLanguage = language
+    val clampedVolume = volumeOverride.coerceIn(0.0f, 1.0f)
     if (!isReady) {
       pendingSpeech =
         PendingSpeech(
@@ -602,6 +611,7 @@ class VoiceSpeaker(context: Context) {
           rawText = rawText,
           label = label,
           speechRateOverride = speechRateOverride,
+          volumeOverride = clampedVolume,
         )
       _speakingLabel.value = label.ifBlank { rawText.take(40) }
       _isSpeaking.value = true
@@ -618,6 +628,7 @@ class VoiceSpeaker(context: Context) {
       preferredVoiceName = preferredVoiceName,
       label = label.ifBlank { rawText.take(40) },
       speechRateOverride = speechRateOverride,
+      volumeOverride = clampedVolume,
       onStatus = onStatus,
     )
   }
@@ -666,6 +677,7 @@ class VoiceSpeaker(context: Context) {
     preferredVoiceName: String,
     label: String,
     speechRateOverride: Float? = null,
+    volumeOverride: Float = 1.0f,
     onStatus: ((String) -> Unit)?,
   ) {
     val smoothedText = NaturalSpeechFormatter.smoothForSpeech(text)
@@ -742,9 +754,10 @@ class VoiceSpeaker(context: Context) {
       }
     )
 
+    val clampedVolume = volumeOverride.coerceIn(0.0f, 1.0f)
     val params =
       Bundle().apply {
-        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, clampedVolume)
         putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
       }
     val result =

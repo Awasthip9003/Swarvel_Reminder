@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Verified
@@ -86,8 +87,10 @@ import com.example.data.AppLanguage
 import com.example.ui.theme.AmberAccent
 import com.example.ui.theme.CoralAccentEnd
 import com.example.ui.theme.CoralAccentStart
+import com.example.ui.theme.DevRoseAccentLight
 import com.example.ui.theme.GoldDarkTertiary
 import com.example.ui.theme.GoldGlow
+import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.HeroEndDark
 import com.example.ui.theme.HeroEndLight
 import com.example.ui.theme.HeroMidDark
@@ -98,6 +101,7 @@ import com.example.ui.theme.PeachSpark
 import com.example.ui.theme.RubyPrimary
 import com.example.ui.theme.ThreeDCardSurface
 import com.example.ui.theme.ThreeDIconOrb
+import com.example.ui.theme.swarVelColors
 import com.example.ui.theme.ThreeDSoftPill
 import com.example.ui.theme.threeDAuraBackdrop
 import com.example.ui.theme.threeDTopGloss
@@ -463,8 +467,7 @@ fun DeveloperContactScreen(
                     QuickActionPill(
                       label = strings.instagramLabel,
                       icon = Icons.Rounded.PhotoCamera,
-                      accentColor =
-                        if (isDark) Color(0xFFFDBA74) else Color(0xFFE11D48),
+                      accentColor = MaterialTheme.swarVelColors.devAccent,
                       modifier = Modifier.weight(1f),
                       onClick = { openExternalUri(DEV_INSTAGRAM_URL, DEV_INSTAGRAM_HANDLE) },
                     )
@@ -526,14 +529,28 @@ fun DeveloperContactScreen(
             label = strings.instagramLabel,
             value = DEV_INSTAGRAM_HANDLE,
             icon = Icons.Rounded.PhotoCamera,
-            accentColor = if (isDark) Color(0xFFFDBA74) else Color(0xFFE11D48),
-            badgeColors = listOf(Color(0xFFF59E0B), Color(0xFFEA580C), Color(0xFFE11D48)),
+            accentColor = MaterialTheme.swarVelColors.devAccent,
+            badgeColors = listOf(GoldTertiary, CoralAccentStart, DevRoseAccentLight),
             isDark = isDark,
             cardTag = "contact_instagram_card",
             copyTag = "copy_instagram_button",
             copyContentDesc = strings.copyBtn,
             onOpen = { openExternalUri(DEV_INSTAGRAM_URL, DEV_INSTAGRAM_HANDLE) },
             onCopy = { copyAndNotify(DEV_INSTAGRAM_HANDLE) },
+          )
+
+          ContactChannelCard(
+            label = strings.privacyPolicyLabel,
+            value = "sites.google.com/view/swarvel-privacy-policy",
+            icon = Icons.Rounded.Lock,
+            accentColor = MaterialTheme.colorScheme.primary,
+            badgeColors = listOf(HeroStartLight, RubyPrimary),
+            isDark = isDark,
+            cardTag = "contact_privacy_card",
+            copyTag = "copy_privacy_button",
+            copyContentDesc = strings.copyBtn,
+            onOpen = { openExternalUri("https://sites.google.com/view/swarvel-privacy-policy/home", "https://sites.google.com/view/swarvel-privacy-policy/home") },
+            onCopy = { copyAndNotify("https://sites.google.com/view/swarvel-privacy-policy/home") },
           )
 
           Spacer(Modifier.height(18.dp))
@@ -576,7 +593,7 @@ private fun QuickActionPill(
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
     }

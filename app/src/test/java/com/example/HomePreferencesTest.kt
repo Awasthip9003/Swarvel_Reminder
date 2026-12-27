@@ -90,4 +90,17 @@ class HomePreferencesTest {
     assertTrue(loadedEmpty.showPanchangCard)
     assertFalse(loadedEmpty.showRashifalCard)
   }
+
+  @Test
+  fun `setInternetAutoSync persists both disabled and enabled user preferences`() = runTest {
+    prefs.setInternetAutoSync(allowed = false, asked = true)
+    val disabled = prefs.getCurrentSettings()
+    assertFalse(disabled.internetAutoSyncAllowed)
+    assertTrue(disabled.internetConsentAsked)
+
+    prefs.setInternetAutoSync(allowed = true, asked = false)
+    val reEnabled = prefs.getCurrentSettings()
+    assertTrue(reEnabled.internetAutoSyncAllowed)
+    assertFalse(reEnabled.internetConsentAsked)
+  }
 }
