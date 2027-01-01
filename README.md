@@ -31,6 +31,14 @@
 
 ---
 
+## Download the Latest APK
+
+The newest debug APK is published automatically through GitHub Releases after each successful build on the `main` branch.
+
+- **[Download SwarVel Reminder Latest APK](https://github.com/Awasthip9003/Swarvel_Reminder/releases/tag/latest)**
+- [Open the Latest APK Release Page](https://github.com/Awasthip9003/Swarvel_Reminder/releases/latest)
+- [View GitHub Actions Build History](https://github.com/Awasthip9003/Swarvel_Reminder/actions)
+
 ## Project Details
 
 | Property | Value |
